@@ -38,6 +38,7 @@ dist/
 # ==============================
 .env
 dev.py
+vault.bin
 util/helper/database/db_vault.pyx
 util/helper/database/db_vault.c
 util/helper/database/*.pyd
@@ -47,6 +48,7 @@ build/
 *.db-journal
 *.db-wal
 *.db-shm
+*.tmp
 
 # ==============================
 # 6. File Hasil Compile PySide6 (Opsional)
