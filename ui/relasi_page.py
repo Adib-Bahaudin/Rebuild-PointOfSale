@@ -12,20 +12,44 @@ from dataclasses import dataclass
 import sys
 from typing import Literal
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QFontMetrics, QKeySequence, QShortcut
+from PySide6.QtCore import (
+    QModelIndex,
+    QPersistentModelIndex,
+    QPointF,
+    QRectF,
+    QSize,
+    Qt,
+    QTimer,
+    Signal,
+)
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetrics,
+    QKeySequence,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+    QPen,
+    QShortcut,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QComboBox,
     QFrame,
+    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
+    QListView,
     QPushButton,
     QSizePolicy,
     QStackedWidget,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -36,6 +60,102 @@ from ui.customwindowtitlebar import (
     FramelessMainWindow,
     ICON_PATHS,
     TitleBarIconConfig,
+)
+from util.helper.formatrupiah import format_rupiah
+from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
+
+_SVG_TEMPLATE = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="{stroke}" stroke-linecap="round" '
+    'stroke-linejoin="round">{body}</svg>'
+)
+_SVG_USERS = _SVG_TEMPLATE.format(
+    color="{color}",
+    stroke="2.0",
+    body='<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>'
+    '<circle cx="9" cy="7" r="4"/>'
+    '<path d="M22 21v-2a4 4 0 0 0-3-3.87"/>'
+    '<path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+)
+_SVG_TRUCK = _SVG_TEMPLATE.format(
+    color="{color}",
+    stroke="2.0",
+    body='<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>'
+    '<path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62'
+    'l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>'
+    '<circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+)
+_SVG_USER_PLUS = _SVG_TEMPLATE.format(
+    color="{color}",
+    stroke="2.2",
+    body='<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>'
+    '<circle cx="9" cy="7" r="4"/>'
+    '<line x1="19" x2="19" y1="8" y2="14"/>'
+    '<line x1="22" x2="16" y1="11" y2="11"/>',
+)
+_SVG_SEARCH = _SVG_TEMPLATE.format(
+    color="{color}",
+    stroke="2.1",
+    body='<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+)
+_SVG_REFRESH = _SVG_TEMPLATE.format(
+    color="{color}",
+    stroke="2.1",
+    body='<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>'
+    '<path d="M21 3v5h-5"/>'
+    '<path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>'
+    '<path d="M8 16H3v5"/>',
+)
+_SVG_WALLET = _SVG_TEMPLATE.format(
+    color="{color}",
+    stroke="2.0",
+    body='<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3'
+    'a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/>'
+    '<path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+)
+_SVG_ALERT = _SVG_TEMPLATE.format(
+    color="{color}",
+    stroke="2.0",
+    body='<circle cx="12" cy="12" r="9"/>'
+    '<path d="M12 7v5l3 2"/>',
+)
+_SVG_EYE = _SVG_TEMPLATE.format(
+    color="{color}",
+    stroke="2.0",
+    body='<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>'
+    '<circle cx="12" cy="12" r="3"/>',
+)
+_SVG_EDIT = _SVG_TEMPLATE.format(
+    color="{color}",
+    stroke="2.0",
+    body='<path d="M12 20h9"/>'
+    '<path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506'
+    'l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>',
+)
+_SVG_ARCHIVE = _SVG_TEMPLATE.format(
+    color="{color}",
+    stroke="2.0",
+    body='<rect width="20" height="5" x="2" y="3" rx="1"/>'
+    '<path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/>'
+    '<path d="M10 12h4"/>',
+)
+_SVG_CHECK = _SVG_TEMPLATE.format(
+    color="{color}",
+    stroke="2.2",
+    body='<path d="M20 6 9 17l-5-5"/>',
+)
+_SVG_COPY = _SVG_TEMPLATE.format(
+    color="{color}",
+    stroke="2.0",
+    body='<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>'
+    '<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+)
+_SVG_INBOX = _SVG_TEMPLATE.format(
+    color="{color}",
+    stroke="1.8",
+    body='<path d="M22 12h-6l-2 3h-4l-2-3H2"/>'
+    '<path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89'
+    'A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
 )
 
 RelationType = Literal["customer", "supplier"]
@@ -106,20 +226,6 @@ class RelationFilterState:
     sort_by: str = "name_asc"
 
 
-def format_rupiah(amount: int) -> str:
-    """Memformat bilangan bulat nominal ke format mata uang Rupiah.
-
-    Args:
-        amount: Nilai nominal dalam bilangan bulat.
-
-    Returns:
-        String terformat dengan pemisah ribuan titik, contoh 'Rp 1.250.000'.
-    """
-    prefix = "-Rp " if amount < 0 else "Rp "
-    formatted_number = f"{abs(amount):,}".replace(",", ".")
-    return f"{prefix}{formatted_number}"
-
-
 def refresh_widget_style(widget: QWidget) -> None:
     """Memaksa pembaruan tampilan QSS saat properti dinamis widget berubah.
 
@@ -133,53 +239,245 @@ def refresh_widget_style(widget: QWidget) -> None:
     widget.update()
 
 
+def _apply_glow_effect(
+    widget: QWidget,
+    color_hex: str,
+    alpha: int = 70,
+    blur_radius: float = 18.0,
+    offset_y: float = 2.0,
+) -> None:
+    """Menambahkan efek pendar lembut pada elemen fokus utama.
+
+    Args:
+        widget: Widget target yang diberi efek bayangan berpendar.
+        color_hex: Kode warna heksadesimal pendar.
+        alpha: Tingkat transparansi pendar (0-255).
+        blur_radius: Radius keburaman bayangan.
+        offset_y: Pergeseran vertikal bayangan.
+    """
+    shadow = QGraphicsDropShadowEffect(widget)
+    glow_color = QColor(color_hex)
+    glow_color.setAlpha(alpha)
+    shadow.setColor(glow_color)
+    shadow.setBlurRadius(blur_radius)
+    shadow.setOffset(0.0, offset_y)
+    widget.setGraphicsEffect(shadow)
+
+
+class _ComboPopupDelegate(QStyledItemDelegate):
+    """Delegate kustom untuk merender opsi dropdown filter dengan highlight neon."""
+
+    def __init__(
+        self,
+        combo: QComboBox,
+        parent: QWidget | None = None,
+    ) -> None:
+        """Menginisialisasi delegate popup combobox."""
+        super().__init__(parent)
+        self._combo = combo
+
+    def sizeHint(
+        self,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> QSize:
+        """Menentukan tinggi baris ideal opsi dropdown."""
+        base = super().sizeHint(option, index)
+        return QSize(base.width(), max(32, base.height()))
+
+    def paint(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> None:
+        """Menggambar item dropdown dengan pembedaan opsi aktif dan hover."""
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        is_active = index.row() == self._combo.currentIndex()
+        is_hovered = bool(
+            option.state
+            & (QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_MouseOver)
+        )
+        item_rect = QRectF(option.rect).adjusted(2.0, 2.0, -2.0, -2.0)
+
+        if is_active and is_hovered:
+            painter.setBrush(QColor("#1E3A8A"))
+            painter.setPen(QPen(QColor("#38BDF8"), 1.2))
+            painter.drawRoundedRect(item_rect, 6.0, 6.0)
+            text_color = QColor("#FFFFFF")
+            weight = QFont.Weight.Bold
+        elif is_hovered:
+            painter.setBrush(QColor("#172554"))
+            painter.setPen(QPen(QColor("#60A5FA"), 1.0))
+            painter.drawRoundedRect(item_rect, 6.0, 6.0)
+            text_color = QColor("#F8FAFC")
+            weight = QFont.Weight.DemiBold
+        elif is_active:
+            painter.setBrush(QColor("#172038"))
+            painter.setPen(QPen(QColor("#3B82F6"), 1.0))
+            painter.drawRoundedRect(item_rect, 6.0, 6.0)
+            text_color = QColor("#7DD3FC")
+            weight = QFont.Weight.DemiBold
+        else:
+            text_color = QColor("#CBD5E1")
+            weight = QFont.Weight.Normal
+
+        if is_active:
+            dot = QPointF(item_rect.right() - 10.0, item_rect.center().y())
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor("#22D3EE"))
+            painter.drawEllipse(dot, 3.0, 3.0)
+
+        item_font = QFont(option.font)
+        item_font.setWeight(weight)
+        painter.setFont(item_font)
+        painter.setPen(text_color)
+
+        right_pad = -20.0 if is_active else -8.0
+        text_rect = item_rect.adjusted(9.0, 0.0, right_pad, 0.0)
+        text = str(index.data(Qt.ItemDataRole.DisplayRole) or "")
+        elided = painter.fontMetrics().elidedText(
+            text, Qt.TextElideMode.ElideRight, int(text_rect.width())
+        )
+        painter.drawText(
+            text_rect,
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+            elided,
+        )
+        painter.restore()
+
+
+class _ModernFilterComboBox(QComboBox):
+    """QComboBox kustom dengan panah chevron vektor dan popup bertema gelap."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        """Menginisialisasi combobox dengan QListView dan delegate kustom."""
+        super().__init__(parent)
+        popup = QListView(self)
+        popup.setObjectName("FilterComboPopup")
+        popup.setMouseTracking(True)
+        popup.setCursor(Qt.CursorShape.PointingHandCursor)
+        popup.setFrameShape(QFrame.Shape.NoFrame)
+        popup.setStyleSheet(
+            """
+            QListView#FilterComboPopup {
+                background-color: #0D1326;
+                border: 1px solid #2563EB;
+                border-radius: 8px;
+                padding: 4px;
+                outline: none;
+            }
+            """
+        )
+        self.setView(popup)
+        self.setItemDelegate(_ComboPopupDelegate(self, self))
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """Menggambar combobox standar beserta panah chevron modern di kanan."""
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        pen = QPen(QColor("#38BDF8" if self.hasFocus() else "#94A3B8"), 1.8)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+
+        cx = float(self.width() - 14)
+        cy = float(self.height()) / 2.0
+        chevron = QPainterPath()
+        chevron.moveTo(cx - 3.5, cy - 1.8)
+        chevron.lineTo(cx, cy + 2.0)
+        chevron.lineTo(cx + 3.5, cy - 1.8)
+        painter.drawPath(chevron)
+        painter.end()
+
+
 class KpiCardWidget(QFrame):
-    """Komponen kartu metrik ringkas dengan judul, nilai utama, dan subteks.
+    """Komponen kartu metrik ringkas dengan judul, nilai utama, ikon SVG, dan subteks.
 
     Attributes:
-        accent_role: Peran warna aksen kartu ('primary', 'warning', 'danger').
+        accent_role: Peran warna aksen kartu ('primary', 'warning', 'danger', 'success').
     """
+
+    _ROLE_PALETTE: dict[str, tuple[str, str]] = {
+        "primary": ("#38BDF8", _SVG_USERS),
+        "warning": ("#FBBF24", _SVG_WALLET),
+        "danger": ("#FB7185", _SVG_ALERT),
+        "success": ("#34D399", _SVG_CHECK),
+    }
 
     def __init__(
         self,
         title: str,
         accent_role: str = "primary",
+        svg_template: str | None = None,
         parent: QWidget | None = None,
     ) -> None:
         """Menginisialisasi instance KpiCardWidget.
 
         Args:
             title: Label judul kartu yang menjelaskan metrik.
-            accent_role: Kategori warna aksen nilai ('primary', 'warning', 'danger').
+            accent_role: Kategori warna aksen nilai ('primary', 'warning', 'danger', 'success').
+            svg_template: Template ikon SVG opsional untuk mengganti ikon bawaan peran.
             parent: Widget induk opsional.
         """
         super().__init__(parent)
         self.accent_role = accent_role
+        self._custom_svg = svg_template
         self.setObjectName("KpiCard")
+        self.setProperty("accentRole", accent_role)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setFixedHeight(84)
+        self.setFixedHeight(88)
 
         self._title_label = QLabel(title, self)
         self._value_label = QLabel("0", self)
         self._hint_label = QLabel("-", self)
+        self._icon_badge = QLabel(self)
 
         self._setup_ui()
+        self._sync_role_visuals(accent_role)
 
     def _setup_ui(self) -> None:
-        """Menyusun tata letak vertikal internal kartu KPI."""
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 11, 16, 11)
-        layout.setSpacing(3)
+        """Menyusun tata letak kartu KPI dengan teks kiri dan badge ikon kanan."""
+        row = QHBoxLayout(self)
+        row.setContentsMargins(16, 12, 14, 12)
+        row.setSpacing(12)
+
+        text_col = QVBoxLayout()
+        text_col.setContentsMargins(0, 0, 0, 0)
+        text_col.setSpacing(2)
 
         self._title_label.setObjectName("KpiTitle")
         self._value_label.setObjectName("KpiValue")
         self._value_label.setProperty("accentRole", self.accent_role)
         self._hint_label.setObjectName("KpiHint")
 
-        layout.addWidget(self._title_label)
-        layout.addWidget(self._value_label)
-        layout.addWidget(self._hint_label)
+        text_col.addWidget(self._title_label)
+        text_col.addWidget(self._value_label)
+        text_col.addWidget(self._hint_label)
+
+        self._icon_badge.setObjectName("KpiIconBadge")
+        self._icon_badge.setFixedSize(40, 40)
+        self._icon_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        row.addLayout(text_col, 1)
+        row.addWidget(self._icon_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+
+    def _sync_role_visuals(self, role: str) -> None:
+        """Menyesuaikan warna ikon badge dan properti aksen kartu."""
+        color_hex, default_svg = self._ROLE_PALETTE.get(role, ("#38BDF8", _SVG_USERS))
+        svg_markup = (self._custom_svg or default_svg).replace("{color}", color_hex)
+        self._icon_badge.setPixmap(render_svg_pixmap(svg_markup, size=20, dpr=2.0))
+        self.setProperty("accentRole", role)
+        self._icon_badge.setProperty("accentRole", role)
+        self._value_label.setProperty("accentRole", role)
+        refresh_widget_style(self)
+        refresh_widget_style(self._icon_badge)
+        refresh_widget_style(self._value_label)
 
     def set_metrics(
         self,
@@ -198,8 +496,7 @@ class KpiCardWidget(QFrame):
         self._hint_label.setText(hint_text)
         if accent_role is not None and accent_role != self.accent_role:
             self.accent_role = accent_role
-            self._value_label.setProperty("accentRole", accent_role)
-            refresh_widget_style(self._value_label)
+            self._sync_role_visuals(accent_role)
 
 
 class RelationSwitcherWidget(QFrame):
@@ -244,8 +541,9 @@ class RelationSwitcherWidget(QFrame):
         for button in (self._customer_button, self._supplier_button):
             button.setObjectName("SwitcherButton")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setFixedHeight(32)
-            button.setMinimumWidth(134)
+            button.setFixedHeight(34)
+            button.setMinimumWidth(144)
+            button.setIconSize(QSize(15, 15))
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             layout.addWidget(button)
 
@@ -259,13 +557,19 @@ class RelationSwitcherWidget(QFrame):
         )
 
     def _sync_button_visuals(self) -> None:
-        """Menyinkronkan label angka dan status properti aktif kedua tombol."""
+        """Menyinkronkan label angka, ikon SVG, dan status properti aktif kedua tombol."""
         self._customer_button.setText(f"Pelanggan  ·  {self._badge_counts['customer']}")
         self._supplier_button.setText(f"Supplier  ·  {self._badge_counts['supplier']}")
 
         is_customer = self._active_mode == "customer"
         self._customer_button.setProperty("active", is_customer)
         self._supplier_button.setProperty("active", not is_customer)
+        self._customer_button.setIcon(
+            build_svg_icon(_SVG_USERS, "#FFFFFF" if is_customer else "#38BDF8", 15)
+        )
+        self._supplier_button.setIcon(
+            build_svg_icon(_SVG_TRUCK, "#FFFFFF" if not is_customer else "#C084FC", 15)
+        )
         refresh_widget_style(self._customer_button)
         refresh_widget_style(self._supplier_button)
 
@@ -334,9 +638,9 @@ class RelationFilterBar(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         self._search_input = QLineEdit(self)
-        self._status_combo = QComboBox(self)
-        self._billing_combo = QComboBox(self)
-        self._sort_combo = QComboBox(self)
+        self._status_combo: QComboBox = _ModernFilterComboBox(self)
+        self._billing_combo: QComboBox = _ModernFilterComboBox(self)
+        self._sort_combo: QComboBox = _ModernFilterComboBox(self)
         self._refresh_button = QPushButton("Muat Ulang", self)
 
         self._search_debounce = QTimer(self)
@@ -360,17 +664,21 @@ class RelationFilterBar(QFrame):
             f"Cari nama, nomor telepon, atau alamat {entity_label}... (Ctrl+F)"
         )
         self._search_input.setClearButtonEnabled(True)
-        self._search_input.setFixedHeight(34)
+        self._search_input.addAction(
+            build_svg_icon(_SVG_SEARCH, "#38BDF8", 15),
+            QLineEdit.ActionPosition.LeadingPosition,
+        )
+        self._search_input.setFixedHeight(35)
 
         self._status_combo.setObjectName("FilterCombo")
-        self._status_combo.setFixedHeight(34)
+        self._status_combo.setFixedHeight(35)
         self._status_combo.setMinimumWidth(124)
         self._status_combo.addItem("Status: Aktif", "active")
         self._status_combo.addItem("Status: Nonaktif", "inactive")
         self._status_combo.addItem("Status: Semua", "all")
 
         self._billing_combo.setObjectName("FilterCombo")
-        self._billing_combo.setFixedHeight(34)
+        self._billing_combo.setFixedHeight(35)
         self._billing_combo.setMinimumWidth(164)
         self._billing_combo.addItem(f"{debt_label}: Semua", "all")
         self._billing_combo.addItem(f"Ada {debt_label}", "outstanding")
@@ -378,7 +686,7 @@ class RelationFilterBar(QFrame):
         self._billing_combo.addItem("Lunas", "paid")
 
         self._sort_combo.setObjectName("FilterCombo")
-        self._sort_combo.setFixedHeight(34)
+        self._sort_combo.setFixedHeight(35)
         self._sort_combo.setMinimumWidth(182)
         self._sort_combo.addItem("Urut: Nama (A-Z)", "name_asc")
         self._sort_combo.addItem("Urut: Nama (Z-A)", "name_desc")
@@ -387,9 +695,11 @@ class RelationFilterBar(QFrame):
         self._sort_combo.addItem("Urut: Transaksi Terbanyak", "transaction_desc")
 
         self._refresh_button.setObjectName("SecondaryButton")
+        self._refresh_button.setIcon(build_svg_icon(_SVG_REFRESH, "#38BDF8", 14))
+        self._refresh_button.setIconSize(QSize(14, 14))
         self._refresh_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._refresh_button.setFixedHeight(34)
-        self._refresh_button.setMinimumWidth(96)
+        self._refresh_button.setFixedHeight(35)
+        self._refresh_button.setMinimumWidth(104)
         self._refresh_button.setToolTip("Muat ulang data (F5)")
 
         layout.addWidget(self._search_input, 3)
@@ -506,6 +816,7 @@ class RelationTableView(QTableWidget):
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setWordWrap(False)
+        self.setIconSize(QSize(16, 16))
 
         debt_header = "Piutang" if self._relation_type == "customer" else "Utang"
         self.setHorizontalHeaderLabels(
@@ -557,8 +868,8 @@ class RelationTableView(QTableWidget):
         self.setColumnWidth(self.COLUMN_PHONE, 162)
         self.setColumnWidth(self.COLUMN_TRANSACTIONS, 146)
         self.setColumnWidth(self.COLUMN_OUTSTANDING, 158)
-        self.setColumnWidth(self.COLUMN_STATUS, 88)
-        self.setColumnWidth(self.COLUMN_ACTIONS, 232)
+        self.setColumnWidth(self.COLUMN_STATUS, 94)
+        self.setColumnWidth(self.COLUMN_ACTIONS, 274)
 
     def _handle_double_click(self, row: int, _column: int) -> None:
         """Membuka detail relasi ketika pengguna melakukan klik ganda pada baris.
@@ -618,6 +929,8 @@ class RelationTableView(QTableWidget):
         if record.phone.strip():
             copy_button = QPushButton("Salin", container)
             copy_button.setObjectName("InlineCopyButton")
+            copy_button.setIcon(build_svg_icon(_SVG_COPY, "#38BDF8", 11))
+            copy_button.setIconSize(QSize(11, 11))
             copy_button.setCursor(Qt.CursorShape.PointingHandCursor)
             copy_button.setFixedHeight(22)
             copy_button.setToolTip(f"Salin nomor {record.phone}")
@@ -721,8 +1034,10 @@ class RelationTableView(QTableWidget):
 
         detail_button = QPushButton("Detail", container)
         detail_button.setObjectName("RowActionNeutral")
+        detail_button.setIcon(build_svg_icon(_SVG_EYE, "#93C5FD", 13))
+        detail_button.setIconSize(QSize(13, 13))
         detail_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        detail_button.setFixedHeight(26)
+        detail_button.setFixedHeight(27)
         detail_button.clicked.connect(
             lambda _checked=False, rid=record.relation_id: (
                 self.detail_requested.emit(rid)
@@ -732,8 +1047,11 @@ class RelationTableView(QTableWidget):
         pay_label = "Terima" if self._relation_type == "customer" else "Bayar"
         pay_button = QPushButton(pay_label, container)
         pay_button.setObjectName("RowActionAccent")
+        pay_color = "#22D3EE" if record.outstanding_amount > 0 else "#475569"
+        pay_button.setIcon(build_svg_icon(_SVG_WALLET, pay_color, 13))
+        pay_button.setIconSize(QSize(13, 13))
         pay_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        pay_button.setFixedHeight(26)
+        pay_button.setFixedHeight(27)
         pay_button.setEnabled(record.outstanding_amount > 0)
         pay_button.setToolTip(
             "Catat pembayaran atau cicilan"
@@ -748,8 +1066,10 @@ class RelationTableView(QTableWidget):
 
         edit_button = QPushButton("Edit", container)
         edit_button.setObjectName("RowActionNeutral")
+        edit_button.setIcon(build_svg_icon(_SVG_EDIT, "#C4B5FD", 13))
+        edit_button.setIconSize(QSize(13, 13))
         edit_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        edit_button.setFixedHeight(26)
+        edit_button.setFixedHeight(27)
         edit_button.clicked.connect(
             lambda _checked=False, rid=record.relation_id: (
                 self.edit_requested.emit(rid)
@@ -761,8 +1081,12 @@ class RelationTableView(QTableWidget):
         archive_button.setObjectName(
             "RowActionDanger" if record.is_active else "RowActionSuccess"
         )
+        archive_icon_tpl = _SVG_ARCHIVE if record.is_active else _SVG_CHECK
+        archive_icon_clr = "#FDA4AF" if record.is_active else "#34D399"
+        archive_button.setIcon(build_svg_icon(archive_icon_tpl, archive_icon_clr, 13))
+        archive_button.setIconSize(QSize(13, 13))
         archive_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        archive_button.setFixedHeight(26)
+        archive_button.setFixedHeight(27)
         target_active = not record.is_active
         archive_button.clicked.connect(
             lambda _checked=False, rid=record.relation_id, state=target_active: (
@@ -787,11 +1111,19 @@ class RelationTableView(QTableWidget):
         self._row_ids = []
         self.setRowCount(len(records))
 
+        name_font = QFont(self.font())
+        name_font.setBold(True)
+        row_icon_tpl = _SVG_USERS if self._relation_type == "customer" else _SVG_TRUCK
+        row_icon_clr = "#38BDF8" if self._relation_type == "customer" else "#C084FC"
+        row_icon = build_svg_icon(row_icon_tpl, row_icon_clr, 15)
+
         metrics = QFontMetrics(self.font())
         for row_index, record in enumerate(records):
             self._row_ids.append(record.relation_id)
 
             name_item = self._create_text_item(record.name, tooltip=record.name)
+            name_item.setFont(name_font)
+            name_item.setIcon(row_icon)
             address_raw = record.address.strip() or "-"
             elided_address = metrics.elidedText(
                 address_raw, Qt.TextElideMode.ElideRight, 260
@@ -875,13 +1207,22 @@ class RelationPanelWidget(QWidget):
         )
 
         self._population_card = KpiCardWidget(
-            f"{entity_title} Aktif", accent_role="primary", parent=self
+            f"{entity_title} Aktif",
+            accent_role="primary",
+            svg_template=_SVG_USERS if relation_type == "customer" else _SVG_TRUCK,
+            parent=self,
         )
         self._outstanding_card = KpiCardWidget(
-            debt_title, accent_role="warning", parent=self
+            debt_title,
+            accent_role="warning",
+            svg_template=_SVG_WALLET,
+            parent=self,
         )
         self._overdue_card = KpiCardWidget(
-            overdue_title, accent_role="danger", parent=self
+            overdue_title,
+            accent_role="danger",
+            svg_template=_SVG_ALERT,
+            parent=self,
         )
         self._filter_bar = RelationFilterBar(relation_type, self)
         self._table_stack = QStackedWidget(self)
@@ -907,7 +1248,15 @@ class RelationPanelWidget(QWidget):
         container.setObjectName("EmptyStateCard")
         layout = QVBoxLayout(container)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.setSpacing(6)
+        layout.setSpacing(10)
+
+        icon_holder = QLabel(container)
+        icon_holder.setObjectName("EmptyStateIcon")
+        icon_holder.setFixedSize(64, 64)
+        icon_holder.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        icon_holder.setPixmap(
+            render_svg_pixmap(_SVG_INBOX.replace("{color}", "#38BDF8"), size=30, dpr=2.0)
+        )
 
         title = QLabel(f"Belum ada data {entity_title.lower()} yang cocok", container)
         title.setObjectName("EmptyStateTitle")
@@ -921,6 +1270,7 @@ class RelationPanelWidget(QWidget):
         subtitle.setObjectName("EmptyStateSubtitle")
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
+        layout.addWidget(icon_holder, 0, Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
         layout.addWidget(subtitle)
         return container
@@ -1073,6 +1423,7 @@ class RelationManagementPage(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
         self._active_mode: RelationType = "customer"
+        self._header_badge = QLabel(self)
         self._title_label = QLabel("Pelanggan & Supplier", self)
         self._subtitle_label = QLabel(self)
         self._switcher = RelationSwitcherWidget(self)
@@ -1106,25 +1457,40 @@ class RelationManagementPage(QWidget):
         root_layout.setContentsMargins(18, 14, 18, 12)
         root_layout.setSpacing(12)
 
-        header_layout = QHBoxLayout()
-        header_layout.setContentsMargins(0, 0, 0, 0)
+        header_card = QFrame(self)
+        header_card.setObjectName("HeaderBannerCard")
+        header_layout = QHBoxLayout(header_card)
+        header_layout.setContentsMargins(16, 12, 16, 12)
         header_layout.setSpacing(14)
+
+        self._header_badge.setParent(header_card)
+        self._header_badge.setObjectName("HeaderIconBadge")
+        self._header_badge.setFixedSize(44, 44)
+        self._header_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         title_column = QVBoxLayout()
         title_column.setContentsMargins(0, 0, 0, 0)
         title_column.setSpacing(2)
 
+        self._title_label.setParent(header_card)
         self._title_label.setObjectName("PageTitle")
+        self._subtitle_label.setParent(header_card)
         self._subtitle_label.setObjectName("PageSubtitle")
         title_column.addWidget(self._title_label)
         title_column.addWidget(self._subtitle_label)
 
+        self._switcher.setParent(header_card)
+        self._add_button.setParent(header_card)
         self._add_button.setObjectName("PrimaryButton")
         self._add_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._add_button.setFixedHeight(38)
-        self._add_button.setMinimumWidth(168)
+        self._add_button.setMinimumWidth(178)
+        self._add_button.setIcon(build_svg_icon(_SVG_USER_PLUS, "#022C22", 16))
+        self._add_button.setIconSize(QSize(16, 16))
         self._add_button.setToolTip("Tambah data baru sesuai mode aktif (Ctrl+N)")
+        _apply_glow_effect(self._add_button, "#06B6D4", alpha=85, blur_radius=16.0, offset_y=2.0)
 
+        header_layout.addWidget(self._header_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         header_layout.addLayout(title_column, 1)
         header_layout.addWidget(self._switcher, 0, Qt.AlignmentFlag.AlignVCenter)
         header_layout.addWidget(self._add_button, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -1149,7 +1515,7 @@ class RelationManagementPage(QWidget):
         footer_layout.addWidget(self._footer_feedback_label, 1)
         footer_layout.addWidget(shortcut_hint, 0)
 
-        root_layout.addLayout(header_layout)
+        root_layout.addWidget(header_card)
         root_layout.addWidget(self._content_stack, 1)
         root_layout.addLayout(footer_layout)
 
@@ -1255,20 +1621,30 @@ class RelationManagementPage(QWidget):
         self._footer_feedback_label.setText("")
 
     def _sync_mode_ui(self) -> None:
-        """Menyinkronkan indeks QStackedWidget, label dinamis, dan footer."""
+        """Menyinkronkan indeks QStackedWidget, ikon header, label dinamis, dan footer."""
         is_customer = self._active_mode == "customer"
         self._content_stack.setCurrentIndex(0 if is_customer else 1)
 
+        self._header_badge.setProperty("mode", self._active_mode)
+        refresh_widget_style(self._header_badge)
         if is_customer:
+            self._header_badge.setPixmap(
+                render_svg_pixmap(_SVG_USERS.replace("{color}", "#FFFFFF"), size=22, dpr=2.0)
+            )
             self._subtitle_label.setText(
                 "Kelola profil pelanggan, pantau piutang berjalan, dan catat pelunasan."
             )
-            self._add_button.setText("+ Tambah Pelanggan")
+            self._add_button.setText("Tambah Pelanggan")
+            self._add_button.setIcon(build_svg_icon(_SVG_USER_PLUS, "#042F2E", 16))
         else:
+            self._header_badge.setPixmap(
+                render_svg_pixmap(_SVG_TRUCK.replace("{color}", "#FFFFFF"), size=22, dpr=2.0)
+            )
             self._subtitle_label.setText(
                 "Kelola data pemasok, pantau utang pembelian, dan jadwalkan pembayaran."
             )
-            self._add_button.setText("+ Tambah Supplier")
+            self._add_button.setText("Tambah Supplier")
+            self._add_button.setIcon(build_svg_icon(_SVG_USER_PLUS, "#042F2E", 16))
 
         self._update_footer_count()
 
@@ -1386,362 +1762,463 @@ class RelationManagementPage(QWidget):
         self._panels[relation_type].clear_search()
 
     def _apply_styles(self) -> None:
-        """Menerapkan lembar gaya QSS tema gelap yang selaras dengan title bar."""
+        """Menerapkan lembar gaya QSS tema gelap bergradiasi neon yang hidup dan modern."""
         self.setStyleSheet(
             """
             QWidget#RelationManagementPage {
-                background-color: #11111B;
-                color: #CDD6F4;
-                font-family: "Segoe UI";
+                background: qlineargradient(
+                    spread:pad, x1:0, y1:0, x2:0, y2:1,
+                    stop:0 #0F1326, stop:1 #090B14
+                );
+                color: #E2E8F0;
+                font-family: "Segoe UI", "Inter", sans-serif;
+            }
+            QFrame#HeaderBannerCard {
+                background: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #141B35, stop:0.55 #131930, stop:1 #1A1635
+                );
+                border: 1px solid #26345C;
+                border-radius: 14px;
+            }
+            QLabel#HeaderIconBadge {
+                background: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #06B6D4, stop:1 #3B82F6
+                );
+                border: 1px solid #67E8F9;
+                border-radius: 12px;
+            }
+            QLabel#HeaderIconBadge[mode="supplier"] {
+                background: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #8B5CF6, stop:1 #EC4899
+                );
+                border: 1px solid #F472B6;
             }
             QLabel#PageTitle {
-                color: #CDD6F4;
+                color: #F8FAFC;
                 font-size: 20px;
-                font-weight: 700;
+                font-weight: 800;
                 background: transparent;
             }
             QLabel#PageSubtitle {
-                color: #9399B2;
+                color: #94A3B8;
                 font-size: 12px;
                 background: transparent;
             }
             QFrame#RelationSwitcher {
-                background-color: #181825;
-                border: 1px solid #313244;
-                border-radius: 10px;
+                background-color: #0B1020;
+                border: 1.5px solid #253256;
+                border-radius: 11px;
             }
             QPushButton#SwitcherButton {
                 background-color: transparent;
-                color: #A6ADC8;
-                border: none;
-                border-radius: 7px;
-                padding: 0px 14px;
-                font-size: 12px;
-                font-weight: 600;
-            }
-            QPushButton#SwitcherButton:hover {
-                color: #CDD6F4;
-                background-color: rgba(205, 214, 244, 0.06);
-            }
-            QPushButton#SwitcherButton[active="true"] {
-                background-color: #313244;
-                color: #89B4FA;
-            }
-            QPushButton#PrimaryButton {
-                background-color: #3B82F6;
-                color: #FFFFFF;
+                color: #94A3B8;
                 border: none;
                 border-radius: 8px;
+                padding: 0px 14px;
+                font-size: 12px;
+                font-weight: 700;
+            }
+            QPushButton#SwitcherButton:hover {
+                color: #F8FAFC;
+                background-color: rgba(56, 189, 248, 0.10);
+            }
+            QPushButton#SwitcherButton[active="true"] {
+                background: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #06B6D4, stop:1 #2563EB
+                );
+                color: #FFFFFF;
+                border: 1px solid #38BDF8;
+            }
+            QPushButton#PrimaryButton {
+                background: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #22D3EE, stop:1 #10B981
+                );
+                color: #022C22;
+                border: 1px solid #6EE7B7;
+                border-radius: 10px;
                 padding: 0px 16px;
                 font-size: 13px;
-                font-weight: 600;
+                font-weight: 800;
             }
             QPushButton#PrimaryButton:hover {
-                background-color: #2563EB;
+                background: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #67E8F9, stop:1 #34D399
+                );
             }
             QPushButton#PrimaryButton:pressed {
-                background-color: #1D4ED8;
+                background: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #06B6D4, stop:1 #059669
+                );
             }
             QPushButton#SecondaryButton {
-                background-color: #1E1E2E;
-                color: #CDD6F4;
-                border: 1px solid #313244;
-                border-radius: 7px;
+                background-color: #131B32;
+                color: #E2E8F0;
+                border: 1.5px solid #2D406E;
+                border-radius: 8px;
                 padding: 0px 12px;
                 font-size: 12px;
-                font-weight: 600;
+                font-weight: 700;
             }
             QPushButton#SecondaryButton:hover {
-                background-color: #2A2A40;
-                border-color: #45475A;
+                background-color: #1A2648;
+                border-color: #38BDF8;
+                color: #FFFFFF;
             }
             QPushButton#SecondaryButton:disabled {
-                color: #6C7086;
-                border-color: #262637;
+                color: #64748B;
+                border-color: #1E293B;
             }
             QFrame#KpiCard {
-                background-color: #181825;
-                border: 1px solid #2A2A40;
+                background: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #141B33, stop:1 #0F1426
+                );
+                border: 1px solid #25335A;
+                border-top: 3px solid #38BDF8;
+                border-radius: 12px;
+            }
+            QFrame#KpiCard[accentRole="warning"] {
+                border-top: 3px solid #FBBF24;
+            }
+            QFrame#KpiCard[accentRole="danger"] {
+                border-top: 3px solid #FB7185;
+            }
+            QFrame#KpiCard[accentRole="success"] {
+                border-top: 3px solid #34D399;
+            }
+            QLabel#KpiIconBadge {
+                background-color: rgba(56, 189, 248, 0.14);
+                border: 1px solid rgba(56, 189, 248, 0.35);
                 border-radius: 10px;
             }
-            QLabel#KpiTitle {
-                color: #9399B2;
-                font-size: 11px;
-                font-weight: 600;
-                background: transparent;
+            QLabel#KpiIconBadge[accentRole="warning"] {
+                background-color: rgba(251, 191, 36, 0.14);
+                border: 1px solid rgba(251, 191, 36, 0.38);
             }
-            QLabel#KpiValue {
-                color: #CDD6F4;
-                font-size: 20px;
+            QLabel#KpiIconBadge[accentRole="danger"] {
+                background-color: rgba(251, 113, 133, 0.14);
+                border: 1px solid rgba(251, 113, 133, 0.38);
+            }
+            QLabel#KpiIconBadge[accentRole="success"] {
+                background-color: rgba(52, 211, 153, 0.14);
+                border: 1px solid rgba(52, 211, 153, 0.38);
+            }
+            QLabel#KpiTitle {
+                color: #94A3B8;
+                font-size: 11px;
                 font-weight: 700;
                 background: transparent;
             }
+            QLabel#KpiValue {
+                color: #F8FAFC;
+                font-size: 21px;
+                font-weight: 800;
+                background: transparent;
+            }
             QLabel#KpiValue[accentRole="primary"] {
-                color: #89B4FA;
+                color: #38BDF8;
             }
             QLabel#KpiValue[accentRole="warning"] {
-                color: #FAB387;
+                color: #FBBF24;
             }
             QLabel#KpiValue[accentRole="danger"] {
-                color: #F38BA8;
+                color: #FB7185;
             }
             QLabel#KpiValue[accentRole="success"] {
-                color: #A6E3A1;
+                color: #34D399;
             }
             QLabel#KpiHint {
-                color: #6C7086;
+                color: #64748B;
                 font-size: 11px;
                 background: transparent;
             }
             QFrame#FilterBar {
-                background-color: #181825;
-                border: 1px solid #2A2A40;
-                border-radius: 10px;
+                background: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #131A30, stop:1 #111629
+                );
+                border: 1px solid #25335A;
+                border-radius: 12px;
             }
             QLineEdit#SearchInput {
-                background-color: #11111B;
-                color: #CDD6F4;
-                border: 1px solid #313244;
-                border-radius: 7px;
-                padding: 0px 10px;
+                background-color: #0B1020;
+                color: #F8FAFC;
+                border: 1.5px solid #26345C;
+                border-radius: 8px;
+                padding: 0px 10px 0px 4px;
                 font-size: 12px;
-                selection-background-color: #3B82F6;
+                selection-background-color: #0EA5E9;
+            }
+            QLineEdit#SearchInput:hover {
+                border-color: #3B82F6;
             }
             QLineEdit#SearchInput:focus {
-                border-color: #89B4FA;
+                border-color: #22D3EE;
+                background-color: #0F172E;
             }
             QComboBox#FilterCombo {
-                background-color: #11111B;
-                color: #CDD6F4;
-                border: 1px solid #313244;
-                border-radius: 7px;
-                padding: 0px 10px;
+                background-color: #0B1020;
+                color: #E2E8F0;
+                border: 1.5px solid #26345C;
+                border-radius: 8px;
+                padding: 0px 26px 0px 10px;
                 font-size: 12px;
+                font-weight: 600;
             }
             QComboBox#FilterCombo:hover {
-                border-color: #45475A;
+                border-color: #3B82F6;
+                background-color: #101932;
             }
             QComboBox#FilterCombo:focus {
-                border-color: #89B4FA;
+                border-color: #22D3EE;
             }
             QComboBox#FilterCombo::drop-down {
                 border: none;
-                width: 22px;
+                width: 24px;
+                background: transparent;
             }
-            QComboBox#FilterCombo QAbstractItemView {
-                background-color: #1E1E2E;
-                color: #CDD6F4;
-                border: 1px solid #313244;
-                selection-background-color: #313244;
-                selection-color: #89B4FA;
-                outline: 0;
+            QComboBox#FilterCombo::down-arrow {
+                image: none;
+                width: 0px;
+                height: 0px;
             }
             QFrame#TableContainer {
-                background-color: #181825;
-                border: 1px solid #2A2A40;
-                border-radius: 10px;
+                background-color: #111629;
+                border: 1px solid #25335A;
+                border-radius: 12px;
             }
             QTableWidget#RelationTable {
                 background-color: transparent;
-                alternate-background-color: #161622;
-                color: #CDD6F4;
+                alternate-background-color: #141B31;
+                color: #E2E8F0;
                 border: none;
-                border-radius: 10px;
+                border-radius: 12px;
                 font-size: 12px;
-                selection-background-color: rgba(137, 180, 250, 0.14);
-                selection-color: #CDD6F4;
+                selection-background-color: rgba(56, 189, 248, 0.16);
+                selection-color: #FFFFFF;
                 outline: 0;
             }
             QTableWidget#RelationTable::item {
                 padding: 0px 10px;
-                border-bottom: 1px solid #242436;
+                border-bottom: 1px solid #1E2947;
             }
             QTableWidget#RelationTable::item:selected {
-                background-color: rgba(137, 180, 250, 0.14);
-                color: #CDD6F4;
+                background-color: rgba(56, 189, 248, 0.16);
+                color: #FFFFFF;
             }
             QHeaderView::section {
-                background-color: #1E1E2E;
-                color: #A6ADC8;
+                background-color: #16203B;
+                color: #7DD3FC;
                 border: none;
-                border-bottom: 1px solid #313244;
+                border-bottom: 2px solid #2563EB;
                 padding: 10px 10px;
                 font-size: 11px;
-                font-weight: 700;
+                font-weight: 800;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
             }
             QWidget#TransparentCell {
                 background-color: transparent;
                 border: none;
             }
             QLabel#CellPhoneText {
-                color: #BAC2DE;
+                color: #CBD5E1;
                 font-size: 12px;
                 background: transparent;
             }
             QPushButton#InlineCopyButton {
-                background-color: rgba(137, 180, 250, 0.10);
-                color: #89B4FA;
-                border: none;
-                border-radius: 5px;
+                background-color: rgba(56, 189, 248, 0.12);
+                color: #38BDF8;
+                border: 1px solid rgba(56, 189, 248, 0.30);
+                border-radius: 6px;
                 padding: 0px 7px;
                 font-size: 10px;
-                font-weight: 600;
+                font-weight: 700;
             }
             QPushButton#InlineCopyButton:hover {
-                background-color: rgba(137, 180, 250, 0.22);
+                background-color: rgba(56, 189, 248, 0.25);
+                border-color: #38BDF8;
             }
             QLabel#OutstandingAmount {
                 font-size: 12px;
-                font-weight: 700;
+                font-weight: 800;
                 background: transparent;
             }
             QLabel#OutstandingAmount[billingState="clear"] {
-                color: #6C7086;
-                font-weight: 500;
+                color: #34D399;
+                font-weight: 600;
             }
             QLabel#OutstandingAmount[billingState="pending"] {
-                color: #FAB387;
+                color: #FBBF24;
             }
             QLabel#OutstandingAmount[billingState="overdue"] {
-                color: #F38BA8;
+                color: #FB7185;
             }
             QLabel#DueDateSubtext {
-                color: #9399B2;
+                color: #94A3B8;
                 font-size: 10px;
                 background: transparent;
             }
             QLabel#DueDateSubtext[overdue="true"] {
-                color: #F38BA8;
+                color: #FDA4AF;
+                font-weight: 700;
             }
             QLabel#StatusBadge {
                 border-radius: 12px;
                 font-size: 11px;
-                font-weight: 600;
+                font-weight: 700;
                 padding: 0px 8px;
             }
             QLabel#StatusBadge[active="true"] {
-                background-color: rgba(166, 227, 161, 0.14);
-                color: #A6E3A1;
+                background-color: rgba(52, 211, 153, 0.15);
+                border: 1px solid rgba(52, 211, 153, 0.45);
+                color: #34D399;
             }
             QLabel#StatusBadge[active="false"] {
-                background-color: rgba(108, 112, 134, 0.20);
-                color: #A6ADC8;
+                background-color: rgba(148, 163, 184, 0.14);
+                border: 1px solid rgba(148, 163, 184, 0.30);
+                color: #94A3B8;
             }
             QPushButton#RowActionNeutral {
-                background-color: rgba(205, 214, 244, 0.08);
-                color: #CDD6F4;
-                border: none;
-                border-radius: 6px;
-                padding: 0px 9px;
+                background-color: rgba(148, 163, 184, 0.10);
+                color: #E2E8F0;
+                border: 1px solid rgba(148, 163, 184, 0.25);
+                border-radius: 7px;
+                padding: 0px 8px;
                 font-size: 11px;
-                font-weight: 600;
+                font-weight: 700;
             }
             QPushButton#RowActionNeutral:hover {
-                background-color: rgba(205, 214, 244, 0.16);
+                background-color: rgba(56, 189, 248, 0.18);
+                border-color: #38BDF8;
+                color: #FFFFFF;
             }
             QPushButton#RowActionAccent {
-                background-color: rgba(137, 180, 250, 0.16);
-                color: #89B4FA;
-                border: none;
-                border-radius: 6px;
-                padding: 0px 9px;
+                background-color: rgba(34, 211, 238, 0.14);
+                color: #22D3EE;
+                border: 1px solid rgba(34, 211, 238, 0.40);
+                border-radius: 7px;
+                padding: 0px 8px;
                 font-size: 11px;
-                font-weight: 600;
+                font-weight: 700;
             }
             QPushButton#RowActionAccent:hover {
-                background-color: rgba(137, 180, 250, 0.28);
+                background-color: rgba(34, 211, 238, 0.28);
+                border-color: #67E8F9;
+                color: #FFFFFF;
             }
             QPushButton#RowActionAccent:disabled {
-                background-color: rgba(108, 112, 134, 0.08);
-                color: #585B70;
+                background-color: rgba(30, 41, 59, 0.35);
+                border-color: rgba(51, 65, 85, 0.35);
+                color: #475569;
             }
             QPushButton#RowActionDanger {
-                background-color: rgba(243, 139, 168, 0.14);
-                color: #F38BA8;
-                border: none;
-                border-radius: 6px;
-                padding: 0px 9px;
+                background-color: rgba(251, 113, 133, 0.12);
+                color: #FDA4AF;
+                border: 1px solid rgba(251, 113, 133, 0.35);
+                border-radius: 7px;
+                padding: 0px 8px;
                 font-size: 11px;
-                font-weight: 600;
+                font-weight: 700;
             }
             QPushButton#RowActionDanger:hover {
-                background-color: rgba(243, 139, 168, 0.26);
+                background-color: rgba(251, 113, 133, 0.26);
+                border-color: #FB7185;
+                color: #FFFFFF;
             }
             QPushButton#RowActionSuccess {
-                background-color: rgba(166, 227, 161, 0.14);
-                color: #A6E3A1;
-                border: none;
-                border-radius: 6px;
-                padding: 0px 9px;
+                background-color: rgba(52, 211, 153, 0.12);
+                color: #34D399;
+                border: 1px solid rgba(52, 211, 153, 0.38);
+                border-radius: 7px;
+                padding: 0px 8px;
                 font-size: 11px;
-                font-weight: 600;
+                font-weight: 700;
             }
             QPushButton#RowActionSuccess:hover {
-                background-color: rgba(166, 227, 161, 0.26);
+                background-color: rgba(52, 211, 153, 0.26);
+                border-color: #6EE7B7;
+                color: #FFFFFF;
             }
             QFrame#EmptyStateCard {
                 background-color: transparent;
                 border: none;
             }
+            QLabel#EmptyStateIcon {
+                background: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:1,
+                    stop:0 rgba(56, 189, 248, 0.18),
+                    stop:1 rgba(139, 92, 246, 0.18)
+                );
+                border: 1.5px solid rgba(56, 189, 248, 0.40);
+                border-radius: 32px;
+            }
             QLabel#EmptyStateTitle {
-                color: #BAC2DE;
+                color: #E2E8F0;
                 font-size: 15px;
-                font-weight: 600;
+                font-weight: 700;
                 background: transparent;
             }
             QLabel#EmptyStateSubtitle {
-                color: #6C7086;
+                color: #64748B;
                 font-size: 12px;
                 background: transparent;
             }
             QLabel#FooterMeta {
-                color: #9399B2;
+                color: #94A3B8;
                 font-size: 11px;
-                font-weight: 600;
+                font-weight: 700;
                 background: transparent;
             }
             QLabel#FooterFeedback {
-                color: #A6E3A1;
+                color: #34D399;
                 font-size: 11px;
-                font-weight: 600;
+                font-weight: 700;
                 background: transparent;
             }
             QLabel#FooterHint {
-                color: #6C7086;
+                color: #64748B;
                 font-size: 11px;
                 background: transparent;
             }
             QScrollBar:vertical {
-                background-color: #161622;
+                background-color: #0D1224;
                 width: 8px;
                 margin: 0px;
                 border-radius: 4px;
             }
             QScrollBar::handle:vertical {
-                background-color: #313244;
+                background-color: #2D3E6B;
                 min-height: 28px;
                 border-radius: 4px;
             }
             QScrollBar::handle:vertical:hover {
-                background-color: #45475A;
+                background-color: #38BDF8;
             }
             QScrollBar::add-line:vertical,
             QScrollBar::sub-line:vertical {
                 height: 0px;
             }
             QScrollBar:horizontal {
-                background-color: #161622;
+                background-color: #0D1224;
                 height: 8px;
                 margin: 0px;
                 border-radius: 4px;
             }
             QScrollBar::handle:horizontal {
-                background-color: #313244;
+                background-color: #2D3E6B;
                 min-width: 28px;
                 border-radius: 4px;
             }
             QScrollBar::handle:horizontal:hover {
-                background-color: #45475A;
+                background-color: #38BDF8;
             }
             QScrollBar::add-line:horizontal,
             QScrollBar::sub-line:horizontal {

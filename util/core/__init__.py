@@ -20,7 +20,7 @@ from util.core.riwayat_transaksi_helper import (
     create_connected_riwayat_page,
     create_connected_riwayat_window,
 )
-from util.core.tambah_stok import (
+from util.core.tambah_stok_helper import (
     bind_tambah_stok_backend,
     create_connected_tambah_stok_page,
     create_connected_tambah_stok_window,
