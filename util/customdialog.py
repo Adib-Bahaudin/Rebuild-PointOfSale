@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QSize, Qt
-from PySide6.QtGui import QIcon, QMouseEvent, QPixmap, QShowEvent
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer
+from PySide6.QtGui import QIcon, QMouseEvent, QPixmap, QResizeEvent, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -171,6 +171,8 @@ class _CustomTitleBar(QFrame):
             event: Event penekanan tombol mouse.
         """
         if event.button() == Qt.MouseButton.LeftButton:
+            if isinstance(self._dialog, CustomDialog):
+                self._dialog._pending_recenter = False
             self._drag_offset = (
                 event.globalPosition().toPoint()
                 - self._dialog.frameGeometry().topLeft()
@@ -274,6 +276,8 @@ class CustomDialog(QDialog):
         outer_layout.addWidget(self._container)
         super().setLayout(outer_layout)
 
+        self._centered_once: bool = False
+        self._pending_recenter: bool = False
         self._update_titlebar_icon()
 
     @property
@@ -395,32 +399,99 @@ class CustomDialog(QDialog):
         self._update_titlebar_icon()
 
     def _center_on_screen(self) -> None:
-        """Memposisikan dialog tepat di tengah layar aktif."""
-        screen = self.screen()
-        if screen is None:
+        """Memposisikan dialog tepat di tengah jendela induk atau layar aktif."""
+        try:
             parent = self.parentWidget()
-            if parent is not None:
+            parent_win = parent.window() if parent is not None else None
+            screen = (
+                parent_win.screen()
+                if parent_win is not None and parent_win.isVisible()
+                else self.screen()
+            )
+            if screen is None and parent is not None:
                 screen = parent.screen()
-        if screen is None:
-            screen = QApplication.primaryScreen()
-        if screen is None:
+            if screen is None:
+                screen = QApplication.primaryScreen()
+            if screen is None:
+                return
+
+            self.ensurePolished()
+            outer_layout = super().layout()
+            if outer_layout is not None:
+                outer_layout.activate()
+            container_layout = self._container.layout()
+            if container_layout is not None:
+                container_layout.activate()
+            content_layout = self._content_widget.layout()
+            if content_layout is not None:
+                content_layout.activate()
+
+            available_geo = screen.availableGeometry()
+            dialog_geo = self.frameGeometry()
+            if dialog_geo.width() <= 0 or dialog_geo.height() <= 0:
+                self.adjustSize()
+                dialog_geo = self.frameGeometry()
+
+            if parent_win is not None and parent_win.isVisible():
+                target_center = parent_win.frameGeometry().center()
+            else:
+                target_center = available_geo.center()
+
+            dialog_geo.moveCenter(target_center)
+            x = max(
+                available_geo.left(),
+                min(dialog_geo.left(), available_geo.right() - dialog_geo.width() + 1),
+            )
+            y = max(
+                available_geo.top(),
+                min(dialog_geo.top(), available_geo.bottom() - dialog_geo.height() + 1),
+            )
+            self.move(x, y)
+        except RuntimeError:
             return
 
-        available_geo = screen.availableGeometry()
-        dialog_geo = self.frameGeometry()
-        if dialog_geo.width() <= 0 or dialog_geo.height() <= 0:
-            self.adjustSize()
-            dialog_geo = self.frameGeometry()
-        dialog_geo.moveCenter(available_geo.center())
-        self.move(dialog_geo.topLeft())
+    def _clear_pending_recenter(self) -> None:
+        """Menghentikan auto-centering lanjutan setelah layout awal selesai."""
+        self._pending_recenter = False
+
+    def _recenter_after_layout(self) -> None:
+        """Memposisikan ulang dialog setelah event LayoutRequest selesai."""
+        try:
+            if self.isVisible():
+                self._pending_recenter = True
+                self._center_on_screen()
+                QTimer.singleShot(100, self._clear_pending_recenter)
+        except RuntimeError:
+            return
+
+    def event(self, event: QEvent) -> bool:
+        """Memastikan dialog tetap terpusat jika LayoutRequest mengubah ukuran."""
+        result = super().event(event)
+        if (
+            event.type() == QEvent.Type.LayoutRequest
+            and self.isVisible()
+            and self._pending_recenter
+        ):
+            self._center_on_screen()
+        return result
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        """Menyesuaikan posisi tengah dialog ketika ukuran berubah saat inisialisasi."""
+        super().resizeEvent(event)
+        if self.isVisible() and self._pending_recenter:
+            self._center_on_screen()
 
     def showEvent(self, event: QShowEvent) -> None:
-        """Memastikan ikon title bar diperbarui dan dialog muncul di tengah layar.
+        """Memastikan ikon title bar diperbarui dan dialog muncul tepat di tengah.
 
         Args:
             event: Event kemunculan jendela dialog.
         """
         self._update_titlebar_icon()
         super().showEvent(event)
-        if not event.spontaneous():
+        if not event.spontaneous() and not self._centered_once:
+            self._centered_once = True
+            self._pending_recenter = True
             self._center_on_screen()
+            QTimer.singleShot(0, self._recenter_after_layout)
+            QTimer.singleShot(100, self._clear_pending_recenter)

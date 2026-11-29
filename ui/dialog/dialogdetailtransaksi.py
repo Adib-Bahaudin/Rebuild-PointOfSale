@@ -13,8 +13,8 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QIcon, QImageWriter, QPainter, QPixmap
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QEnterEvent, QFont, QIcon, QImageWriter, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
@@ -194,10 +194,10 @@ class _HoverIconButton(QPushButton):
         self.setIconSize(QSize(icon_size, icon_size))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
-    def enterEvent(self, event: QEvent) -> None:  # type: ignore[override]
+    def enterEvent(self, event: QEnterEvent) -> None:
         """Mengganti ikon ke varian hover."""
         self.setIcon(self._icon_hover)
-        super().enterEvent(event)  # type: ignore[arg-type]
+        super().enterEvent(event)
 
     def leaveEvent(self, event: QEvent) -> None:
         """Mengembalikan ikon ke varian normal."""
@@ -581,27 +581,33 @@ class TransactionDetailDialog(CustomDialog):
         footer_layout.setContentsMargins(0, 2, 0, 0)
         footer_layout.setSpacing(8)
 
-        self.pay_debt_btn = _HoverIconButton("Bayar Hutang", "wallet", "#FFFFFF", "#FFFFFF", self)
+        self.pay_debt_btn = _HoverIconButton(
+            "Bayar Hutang", "wallet", "#FFFFFF", "#FFFFFF", self.content_widget
+        )
         self.pay_debt_btn.setObjectName("PayDebtButton")
         self.pay_debt_btn.setFixedHeight(34)
         self.pay_debt_btn.clicked.connect(self._on_pay_debt_clicked)
         self.pay_debt_btn.setVisible(self._is_unpaid())
 
         self.view_payments_btn = _HoverIconButton(
-            "Lihat Pembayaran", "history", _C.GREEN, "#FFFFFF", self
+            "Lihat Pembayaran", "history", _C.GREEN, "#FFFFFF", self.content_widget
         )
         self.view_payments_btn.setObjectName("ViewPaymentsButton")
         self.view_payments_btn.setFixedHeight(34)
         self.view_payments_btn.clicked.connect(self._on_view_payments_clicked)
         self.view_payments_btn.setVisible(self._can_view_payments())
 
-        print_btn = _HoverIconButton("Cetak Struk", "printer", "#FFFFFF", "#FFFFFF", self)
+        print_btn = _HoverIconButton(
+            "Cetak Struk", "printer", "#FFFFFF", "#FFFFFF", self.content_widget
+        )
         print_btn.setObjectName("PrintButton")
         print_btn.setFixedHeight(34)
         print_btn.setMinimumWidth(130)
         print_btn.clicked.connect(self._on_print_clicked)
 
-        close_btn = _HoverIconButton("Tutup", "close", _C.SUBTEXT, "#FFFFFF", self, icon_size=14)
+        close_btn = _HoverIconButton(
+            "Tutup", "close", _C.SUBTEXT, "#FFFFFF", self.content_widget, icon_size=14
+        )
         close_btn.setObjectName("CloseButton")
         close_btn.setFixedHeight(34)
         close_btn.setMinimumWidth(96)
@@ -674,7 +680,7 @@ class TransactionDetailDialog(CustomDialog):
     def _build_header_card(self) -> QFrame:
         """Membangun kartu informasi metadata faktur."""
         meta = self.detail.metadata
-        card = QFrame(self)
+        card = QFrame(self.content_widget)
         card.setObjectName("DetailHeaderCard")
         outer = QVBoxLayout(card)
         outer.setContentsMargins(12, 8, 12, 10)
@@ -777,7 +783,7 @@ class TransactionDetailDialog(CustomDialog):
         Returns:
             Frame kartu berisi judul seksi dan tabel.
         """
-        card = QFrame(self)
+        card = QFrame(self.content_widget)
         card.setObjectName("ItemsCard")
         layout = QVBoxLayout(card)
         layout.setContentsMargins(10, 8, 10, 8)
@@ -808,7 +814,7 @@ class TransactionDetailDialog(CustomDialog):
 
     def _build_items_table(self) -> QTableWidget:
         """Membangun tabel daftar barang dan jasa pada faktur (read-only)."""
-        table = QTableWidget(self)
+        table = QTableWidget(self.content_widget)
         table.setObjectName("DetailItemsTable")
         table.setColumnCount(5)
         table.setHorizontalHeaderLabels(["NO", "BARANG / JASA", "QTY", "HARGA", "SUBTOTAL"])
@@ -952,7 +958,7 @@ class TransactionDetailDialog(CustomDialog):
 
     def _build_totals_card(self) -> QFrame:
         """Membangun kartu ringkasan nominal subtotal, diskon, pembulatan, dan total."""
-        card = QFrame(self)
+        card = QFrame(self.content_widget)
         card.setObjectName("DetailTotalsCard")
         layout = QHBoxLayout(card)
         layout.setContentsMargins(10, 8, 10, 8)
@@ -1088,6 +1094,7 @@ class TransactionDetailDialog(CustomDialog):
 
         self.pay_debt_btn.setVisible(self._is_unpaid())
         self.view_payments_btn.setVisible(self._can_view_payments())
+        QTimer.singleShot(0, self._recenter_after_layout)
 
     def _on_view_payments_clicked(self) -> None:
         """Membuka dialog riwayat pembayaran dalam mode baca-saja."""
