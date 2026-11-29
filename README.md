@@ -1,3 +1,23 @@
+<div align="center">
+  <h1>
+  <picture>
+    <img src="assets/git%20/banner.svg" alt="Point Of Sale" width="610">
+  </picture>
+  </h1>
+
+[![LICENSE](https://img.shields.io/badge/LICENSE-GPL%20v3-red?style=flat&logo=gplv3&logoColor=%23BD0000&logoSize=auto&labelColor=white)](https://github.com/Adib-Bahaudin/Rebuild-Point_Of_Sale/blob/main/LICENSE)
+[![PYTHON](https://img.shields.io/badge/PYTHON-3.12-informational?style=flat&logo=python&logoColor=%233776AB&logoSize=auto&labelColor=white)](https://www.python.org/downloads/latest/python3.12/)
+[![DATABASE](https://img.shields.io/badge/DATABASE-SQLite-informational?style=flat&logo=sqlite&logoColor=%23003B57&logoSize=auto&labelColor=white&color=%23003B57)](https://www.sqlite.org/)
+[![SECURITY](https://img.shields.io/badge/SECURITY-SQLCipher-informational?style=flat&logo=letsencrypt&logoColor=%23003A70&logoSize=auto&labelColor=white&color=%23003A70)](https://www.zetetic.net/sqlcipher/)
+[![GUI](https://img.shields.io/badge/GUI-PYSide6-informational?style=flat&logo=pypi&logoColor=%233775A9&logoSize=auto&labelColor=white&color=%2341CD52)](https://pypi.org/project/PySide6/)
+</div>
+
+<p align="center">
+  <em>Didedikasikan untuk UMKM dalam negeri, tidak untuk diperjualbelikan</em>
+</p>
+
+### '
+
 # Build App Milikmu Sendiri
 
 ## 1. Prasyarat dan Instalasi Library
