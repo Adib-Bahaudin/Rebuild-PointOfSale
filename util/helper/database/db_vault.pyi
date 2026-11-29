@@ -13,3 +13,10 @@ def open_secure_connection(db_path: Path) -> Any:
     Returns:
         Objek koneksi database SQLCipher yang aktif.
     """
+
+def get_dpapi_entropy() -> bytes:
+    """Mengambil nilai entropy biner 32-byte untuk proteksi DPAPI.
+
+    Returns:
+        Bytes sepanjang 32 byte hasil derivasi kunci dari brankas terkompilasi.
+    """

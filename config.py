@@ -116,6 +116,11 @@ DEFAULT_DB_PATH: Final[Path] = (
     DATABASE_DIR / DATABASE_NAME if IS_PRODUCTION else APP_DATA_DIR / DATABASE_NAME
 )
 
+VAULT_KEY_NAME: Final[str] = "vault.bin"
+VAULT_KEY_PATH: Final[Path] = (
+    DATABASE_DIR / VAULT_KEY_NAME if IS_PRODUCTION else APP_DATA_DIR / VAULT_KEY_NAME
+)
+
 DATABASE_DIR.mkdir(parents=True, exist_ok=True)
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 

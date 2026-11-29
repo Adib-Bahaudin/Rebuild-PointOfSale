@@ -20,23 +20,29 @@ _SALT_MASKED = bytes([
 ])
 
 
-def _assemble_raw_hex_key() -> str:
-    """Merakit bahan kunci ter-XOR dan menurunkannya menjadi kunci AES-256.
+def _assemble_entropy_bytes() -> bytes:
+    """Merakit bahan rahasia ter-XOR dan menurunkannya menjadi 32-byte entropy.
 
     Returns:
-        String heksadesimal 64 karakter untuk PRAGMA key SQLCipher.
+        Bytes sepanjang 32 byte sebagai entropy tambahan untuk Windows DPAPI.
     """
     seed = bytes(byte ^ _MASK for byte in (_PART_A + _PART_B))
     salt = bytes(byte ^ _MASK for byte in _SALT_MASKED)
-    raw_key = hashlib.pbkdf2_hmac(
+    return hashlib.pbkdf2_hmac(
         hash_name="sha512",
         password=seed,
         salt=salt,
         iterations=256000,
         dklen=32,
     )
-    return raw_key.hex()
 
+def get_dpapi_entropy() -> bytes:
+    """Mengambil nilai entropy biner 32-byte untuk proteksi DPAPI.
+
+    Returns:
+        Bytes sepanjang 32 byte hasil derivasi kunci dari brankas terkompilasi.
+    """
+    return _assemble_entropy_bytes()
 
 def open_secure_connection(db_path: Path) -> Any:
     """Membuka koneksi SQLCipher terverifikasi tanpa mengembalikan nilai kunci.
@@ -50,7 +56,7 @@ def open_secure_connection(db_path: Path) -> Any:
     Raises:
         RuntimeError: Jika dekripsi database gagal saat verifikasi skema.
     """
-    hex_key = _assemble_raw_hex_key()
+    hex_key = _assemble_entropy_bytes().hex()
     conn = sqlcipher.connect(str(db_path))
     try:
         conn.execute(f"PRAGMA key = \"x'{hex_key}'\";")
