@@ -1,7 +1,7 @@
 <div align="center">
   <h1>
   <picture>
-    <img src="assets/git%20/banner.svg" alt="Point Of Sale" width="610">
+    <img src="assets/git/banner.svg" alt="Point Of Sale" width="610">
   </picture>
   </h1>
 
