@@ -19,12 +19,14 @@ from PySide6.QtGui import (
     QBrush,
     QColor,
     QIcon,
+    QKeySequence,
     QLinearGradient,
     QPainter,
     QPainterPath,
     QPaintEvent,
     QPen,
     QRadialGradient,
+    QShortcut,
 )
 from PySide6.QtWidgets import (
     QFrame,
@@ -524,11 +526,17 @@ class LoginContent(QFrame):
         )
 
     def _connect_signals(self) -> None:
-        """Menghubungkan klik internal tombol ke sinyal emisi publik class."""
+        """Menghubungkan klik tombol dan shortcut Enter/Numpad Enter ke sinyal publik."""
         self.login_button.clicked.connect(
             lambda: self.login_requested.emit(self.key_input.get_key())
         )
         self.create_key_button.clicked.connect(self.create_key_requested.emit)
+
+        self._return_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Return), self)
+        self._return_shortcut.activated.connect(self.login_button.click)
+
+        self._enter_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Enter), self)
+        self._enter_shortcut.activated.connect(self.login_button.click)
 
 
 class LoginFooter(QWidget):
@@ -664,7 +672,6 @@ class LoginPage(QWidget):
         base_grad.setColorAt(1.0, QColor("#0B0F20"))
         painter.fillRect(rect, QBrush(base_grad))
 
-        # Pendaran neon cyan di kiri atas
         cyan_glow = QRadialGradient(
             QPointF(rect.width() * 0.22, rect.height() * 0.22),
             max(rect.width(), rect.height()) * 0.48,
@@ -674,7 +681,6 @@ class LoginPage(QWidget):
         cyan_glow.setColorAt(1.0, QColor(6, 182, 212, 0))
         painter.fillRect(rect, QBrush(cyan_glow))
 
-        # Pendaran neon ungu di kanan bawah
         purple_glow = QRadialGradient(
             QPointF(rect.width() * 0.78, rect.height() * 0.78),
             max(rect.width(), rect.height()) * 0.5,
@@ -684,7 +690,6 @@ class LoginPage(QWidget):
         purple_glow.setColorAt(1.0, QColor(168, 85, 247, 0))
         painter.fillRect(rect, QBrush(purple_glow))
 
-        # Pola titik halus agar latar tidak terasa polos
         dot_pen = QPen(QColor(148, 163, 184, 18), 1.4)
         painter.setPen(dot_pen)
         step = 34
@@ -692,7 +697,6 @@ class LoginPage(QWidget):
             for y in range(18, int(rect.height()), step):
                 painter.drawPoint(x, y)
 
-        # Garis dekoratif lengkung tipis di sudut
         arc_pen = QPen(QColor(56, 189, 248, 22), 1.2)
         painter.setPen(arc_pen)
         arc_path = QPainterPath()
