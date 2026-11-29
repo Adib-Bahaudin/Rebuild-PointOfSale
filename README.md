@@ -16,10 +16,29 @@
   <em>Didedikasikan untuk UMKM dalam negeri, tidak untuk diperjualbelikan</em>
 </p>
 
-### '
+</br>
+
+## Fitur Unggulan
+- 🛂 Login cepat, hanya menggunakan satu form
+- 🚧 Offline dan Enkripsi database dengan sangat kuat
+- 📈 Dibangun untuk memenuhi kebutuhan kasir UMKM
+- 🏷️ Menggunakan metode FIFO dalam mengelolaan item
+- 🌱 Tersedia ringkasan penjualan
+
+## Screenshot
+
+<p align="center">
+  <img src="assets\git\jendela_sales.png" width="48%" alt="Jendela Sales" />
+  <img src="assets\git\Jendela_Belanja.png" width="48%" alt="Jendela Belanja" />
+  <img src="assets\git\Jendela_laporan.png" width="48%" alt="Jendela Laporan" />
+  <img src="assets\git\Jendela_stok.png" width="48%" alt="Jendela Stok" />
+</p>
+
+## Informasi
+![Status Build](https://img.shields.io/badge/Windows_.exe-Belum_Tersedia_(WIP)-orange?style=for-the-badge)
+> **Catatan Pengembangan:** Paket instalasi `.exe` saat ini belum tersedia karena aplikasi masih dalam tahap pengembangan aktif. Sementara waktu, aplikasi hanya dapat dijalankan langsung dari *source code*.
 
 # Build App Milikmu Sendiri
-
 ## 1. Prasyarat dan Instalasi Library
 
 Pastikan Anda menggunakan **Python 3.12+** di dalam *virtual environment* proyek, lalu instal dependensi berikut:
