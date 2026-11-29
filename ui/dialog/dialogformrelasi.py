@@ -31,9 +31,6 @@ from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
 RelationType = Literal["customer", "supplier"]
 
-# ---------------------------------------------------------------------------
-# Palet warna (Catppuccin Mocha, selaras dengan default CustomDialog)
-# ---------------------------------------------------------------------------
 _BASE = "#1E1E2E"
 _MANTLE = "#181825"
 _CRUST = "#11111B"
@@ -60,9 +57,6 @@ _TITLEBAR_CONFIG = DialogTitleBarConfig(
     background_color=_BASE,
 )
 
-# ---------------------------------------------------------------------------
-# Ikon SVG inline (gaya outline)
-# ---------------------------------------------------------------------------
 _SVG_TEMPLATE = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
     'stroke="{color}" stroke-width="{stroke}" stroke-linecap="round" '
@@ -388,9 +382,6 @@ class _ToggleSwitch(QCheckBox):
         painter.end()
 
 
-# ---------------------------------------------------------------------------
-# QSS dialog (diterapkan pada content_widget agar tidak bocor ke title bar)
-# ---------------------------------------------------------------------------
 _DIALOG_QSS = f"""
 QWidget#CustomDialogContent {{
     background-color: transparent;
@@ -713,7 +704,6 @@ class RelationFormDialog(CustomDialog):
         entity = "Pelanggan" if relation_type == "customer" else "Supplier"
         is_edit = profile is not None
 
-        # Aksen: pelanggan teal→hijau, supplier biru→ungu.
         if relation_type == "customer":
             accent, accent_end, head_icon = _TEAL, _GREEN, _ICON_USER
             glow = QColor(148, 226, 213, 110)
@@ -734,7 +724,6 @@ class RelationFormDialog(CustomDialog):
         layout.setSpacing(14)
         self.setLayout(layout)
 
-        # ---------------- Header ----------------
         header = QFrame(self.content_widget)
         header.setObjectName("headerCard")
         header_row = QHBoxLayout(header)
@@ -779,7 +768,6 @@ class RelationFormDialog(CustomDialog):
         header_row.addLayout(title_col, 1)
         layout.addWidget(header)
 
-        # ---------------- Kartu form ----------------
         card = QFrame(self.content_widget)
         card.setObjectName("formCard")
         form_layout = QVBoxLayout(card)
@@ -845,7 +833,6 @@ class RelationFormDialog(CustomDialog):
             form_layout.addWidget(self._build_status_row(card))
         layout.addWidget(card)
 
-        # ---------------- Pesan error ----------------
         self.error_label = QLabel("", self.content_widget)
         self.error_label.setObjectName("errorLabel")
         self.error_label.setWordWrap(True)
@@ -861,7 +848,6 @@ class RelationFormDialog(CustomDialog):
             self.address_input.setPlainText(profile.address)
             self.active_check.setChecked(profile.is_active)
 
-        # ---------------- Footer & tombol ----------------
         btn_row = QHBoxLayout()
         btn_row.setSpacing(10)
         btn_row.addWidget(_icon_label(self.content_widget, _ICON_INFO, _OVERLAY1, 13))
@@ -897,9 +883,6 @@ class RelationFormDialog(CustomDialog):
         self.name_input.textChanged.connect(self._clear_name_invalid)
         self.name_input.setFocus()
 
-    # ------------------------------------------------------------------
-    # Pembangun komponen UI
-    # ------------------------------------------------------------------
     @staticmethod
     def _build_field(
         parent: QWidget,
@@ -976,7 +959,6 @@ class RelationFormDialog(CustomDialog):
         box.addWidget(self._status_icon, 0, Qt.AlignmentFlag.AlignVCenter)
         box.addLayout(text_col, 1)
 
-        # Hanya memperbarui tampilan ikon/keterangan; nilai tetap dari QCheckBox.
         self.active_check.toggled.connect(self._refresh_status_row)
         self._refresh_status_row(self.active_check.isChecked())
         return row
@@ -1009,9 +991,6 @@ class RelationFormDialog(CustomDialog):
             self.name_input.setProperty("invalid", False)
             _repolish(self.name_input)
 
-    # ------------------------------------------------------------------
-    # Logika (tidak berubah)
-    # ------------------------------------------------------------------
     def _validate_and_accept(self) -> None:
         """Memastikan nama relasi terisi sebelum menutup dialog."""
         if not self.name_input.text().strip():
@@ -1074,7 +1053,6 @@ class RelationArchiveConfirmDialog(CustomDialog):
         layout.setSpacing(14)
         self.setLayout(layout)
 
-        # ---------------- Header ----------------
         header = QFrame(self.content_widget)
         header.setObjectName("headerCard")
         header_row = QHBoxLayout(header)
@@ -1107,7 +1085,6 @@ class RelationArchiveConfirmDialog(CustomDialog):
         header_row.addLayout(title_col, 1)
         layout.addWidget(header)
 
-        # ---------------- Kartu profil ----------------
         profile_card = QFrame(self.content_widget)
         profile_card.setObjectName("profileCard")
         profile_row = QHBoxLayout(profile_card)
@@ -1145,7 +1122,6 @@ class RelationArchiveConfirmDialog(CustomDialog):
         profile_row.addLayout(info_col, 1)
         layout.addWidget(profile_card)
 
-        # ---------------- Peringatan tagihan ----------------
         if not target_active and impact.outstanding_amount > 0:
             bill_label = "piutang" if impact.relation_type == "customer" else "utang"
             warn_card = QFrame(self.content_widget)
