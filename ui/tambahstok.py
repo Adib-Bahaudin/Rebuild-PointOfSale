@@ -3912,7 +3912,8 @@ class TambahStokPage(QWidget):
             Widget kontainer transparan yang berisi QLabel badge status terpusat.
         """
         container = QWidget(self.history_table)
-        container.setStyleSheet("background: transparent;")
+        container.setObjectName("statusBadgeCell")
+        container.setStyleSheet("QWidget#statusBadgeCell { background: transparent; }")
         layout = QHBoxLayout(container)
         layout.setContentsMargins(6, 4, 6, 4)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)

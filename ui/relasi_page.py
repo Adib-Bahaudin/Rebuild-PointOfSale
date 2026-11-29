@@ -865,11 +865,11 @@ class RelationTableView(QTableWidget):
                 self.COLUMN_ACTIONS, QHeaderView.ResizeMode.Fixed
             )
 
-        self.setColumnWidth(self.COLUMN_PHONE, 162)
-        self.setColumnWidth(self.COLUMN_TRANSACTIONS, 146)
-        self.setColumnWidth(self.COLUMN_OUTSTANDING, 158)
-        self.setColumnWidth(self.COLUMN_STATUS, 94)
-        self.setColumnWidth(self.COLUMN_ACTIONS, 274)
+        self.setColumnWidth(self.COLUMN_PHONE, 152)
+        self.setColumnWidth(self.COLUMN_TRANSACTIONS, 100)
+        self.setColumnWidth(self.COLUMN_OUTSTANDING, 150)
+        self.setColumnWidth(self.COLUMN_STATUS, 95)
+        self.setColumnWidth(self.COLUMN_ACTIONS, 300)
 
     def _handle_double_click(self, row: int, _column: int) -> None:
         """Membuka detail relasi ketika pengguna melakukan klik ganda pada baris.
@@ -927,7 +927,7 @@ class RelationTableView(QTableWidget):
         layout.addWidget(phone_label, 1)
 
         if record.phone.strip():
-            copy_button = QPushButton("Salin", container)
+            copy_button = QPushButton(container)
             copy_button.setObjectName("InlineCopyButton")
             copy_button.setIcon(build_svg_icon(_SVG_COPY, "#38BDF8", 11))
             copy_button.setIconSize(QSize(11, 11))
@@ -1134,7 +1134,8 @@ class RelationTableView(QTableWidget):
                 f"{record.transaction_count} nota · "
                 f"{format_rupiah(record.transaction_total)}"
             )
-            tx_item = self._create_text_item(tx_summary, tooltip=tx_summary)
+            tx_text = (f"{record.transaction_count} nota")
+            tx_item = self._create_text_item(tx_text, tooltip=tx_summary)
 
             self.setItem(row_index, self.COLUMN_NAME, name_item)
             self.setCellWidget(
