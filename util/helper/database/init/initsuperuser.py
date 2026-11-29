@@ -26,7 +26,6 @@ from util.helper.database.db_connection import create_sqlite_connection
 
 logger = logging.getLogger(__name__)
 
-
 class SuperUserInitializer:
     """Kelas untuk menangani pembuatan akun super user secara aman.
 
@@ -127,7 +126,8 @@ class SuperUserInitializer:
                 """, (name, 'SUPERUSER', key_hash, key_salt, 1))
                 
                 conn.commit()
-                logger.info("Super User '%s' berhasil dibuat dan disimpan dengan aman.", name)
+                print("")
+                print("Super User '" + name + "' berhasil dibuat dan disimpan dengan aman.")
                 print("=============================================\n")
 
         except sqlite3.Error:
@@ -170,6 +170,28 @@ def run_superuser_in_cmd(db_path: Optional[str | Path] = None) -> None:
             )
             sys.exit(1)
 
+        with closing(
+            create_sqlite_connection(
+                resolved_db_path,
+                require_exists=True,
+                row_factory=False,
+                foreign_keys=True,
+            )
+        ) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT name FROM users WHERE role = 'SUPERUSER' LIMIT 1"
+            )
+            row = cursor.fetchone()
+
+        if not row or not row[0]:
+            logger.error(
+                "Verifikasi gagal: Super User tidak ditemukan di basis data."
+            )
+            sys.exit(1)
+
+        verified_username = row[0]
+        logger.info("Super User '%s' berhasil dibuat dan disimpan dengan aman.", verified_username)
         logger.info("Proses inisialisasi Super User di CMD selesai")
             
     except Exception:
@@ -191,7 +213,7 @@ if __name__ == "__main__":
         
         print("\nProses pendaftaran berhasil. Jendela akan menutup secara otomatis...")
         import time
-        time.sleep(2)
+        time.sleep(4)
         
     except SystemExit as e:
         if e.code != 0:

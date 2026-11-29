@@ -581,86 +581,6 @@ class TransaksiDatabaseInitializer:
 
         return {"existing": existing, "missing": missing}
 
-    def _migrate_sales_columns(self, conn: sqlite3.Connection) -> None:
-        """Memastikan kolom lama & baru pada tabel sales lengkap serta melakukan backfill data lama."""
-        cursor = conn.execute("PRAGMA table_info(sales);")
-        existing_cols = {row[1] for row in cursor.fetchall()}
-        if not existing_cols:
-            return
-
-        added_cols: set[str] = set()
-        column_defs = [
-            ("rounding", "INTEGER NOT NULL DEFAULT 0"),
-            ("tip", "INTEGER NOT NULL DEFAULT 0 CHECK (tip >= 0)"),
-            ("payment_method", "TEXT NOT NULL DEFAULT 'Tunai'"),
-            ("amount_paid", "INTEGER NOT NULL DEFAULT 0 CHECK (amount_paid >= 0)"),
-            ("remaining_amount", "INTEGER NOT NULL DEFAULT 0 CHECK (remaining_amount >= 0)"),
-            ("change_amount", "INTEGER NOT NULL DEFAULT 0 CHECK (change_amount >= 0)"),
-            (
-                "payment_status",
-                "TEXT NOT NULL DEFAULT 'PAID' CHECK (payment_status IN ('PAID', 'PARTIAL', 'UNPAID'))",
-            ),
-            ("due_date", "TEXT NULL"),
-            ("cashier_name", "TEXT NOT NULL DEFAULT 'KASIR'"),
-        ]
-        for col_name, col_type in column_defs:
-            if col_name not in existing_cols:
-                conn.execute(f"ALTER TABLE sales ADD COLUMN {col_name} {col_type};")
-                added_cols.add(col_name)
-                logger.info("Kolom '%s' berhasil ditambahkan ke tabel sales", col_name)
-
-        if {"remaining_amount", "payment_status"} & added_cols:
-            conn.execute(
-                """
-                UPDATE sales
-                SET remaining_amount = CASE
-                        WHEN total > amount_paid THEN total - amount_paid
-                        ELSE 0
-                    END,
-                    payment_status = CASE
-                        WHEN amount_paid >= total THEN 'PAID'
-                        WHEN amount_paid > 0 THEN 'PARTIAL'
-                        ELSE 'UNPAID'
-                    END;
-                """
-            )
-            logger.info("Sinkronisasi data pelunasan transaksi lama pada tabel sales selesai")
-
-    def _migrate_purchases_columns(self, conn: sqlite3.Connection) -> None:
-        """Memastikan kolom pembayaran pada tabel purchases lengkap tanpa merusak data lama."""
-        cursor = conn.execute("PRAGMA table_info(purchases);")
-        existing_cols = {row[1] for row in cursor.fetchall()}
-        if not existing_cols:
-            return
-
-        added_cols: set[str] = set()
-        column_defs = [
-            ("payment_method", "TEXT NOT NULL DEFAULT 'Tunai'"),
-            ("amount_paid", "INTEGER NOT NULL DEFAULT 0 CHECK (amount_paid >= 0)"),
-            ("remaining_amount", "INTEGER NOT NULL DEFAULT 0 CHECK (remaining_amount >= 0)"),
-            (
-                "payment_status",
-                "TEXT NOT NULL DEFAULT 'PAID' CHECK (payment_status IN ('PAID', 'PARTIAL', 'UNPAID'))",
-            ),
-            ("due_date", "TEXT NULL"),
-        ]
-        for col_name, col_type in column_defs:
-            if col_name not in existing_cols:
-                conn.execute(f"ALTER TABLE purchases ADD COLUMN {col_name} {col_type};")
-                added_cols.add(col_name)
-                logger.info("Kolom '%s' berhasil ditambahkan ke tabel purchases", col_name)
-
-        if "amount_paid" in added_cols:
-            conn.execute(
-                """
-                UPDATE purchases
-                SET amount_paid = total,
-                    remaining_amount = 0,
-                    payment_status = 'PAID';
-                """
-            )
-            logger.info("Sinkronisasi data pembayaran lama pada tabel purchases selesai")
-
     def initialize(self) -> dict[str, Any]:
         """Menjalankan verifikasi awal, migrasi kolom, dan pembuatan tabel/indeks/trigger."""
         try:
@@ -691,9 +611,6 @@ class TransaksiDatabaseInitializer:
                         conn.execute(self.TABLE_SCHEMAS[table_name])
                         created_tables.append(table_name)
                         logger.info("Tabel '%s' berhasil dibuat", table_name)
-
-                self._migrate_sales_columns(conn)
-                self._migrate_purchases_columns(conn)
 
                 for index_sql in self.INDEX_STATEMENTS:
                     conn.execute(index_sql)
