@@ -20,7 +20,7 @@ Ikuti tahap di bawah ini untuk membangun modul kunci secara lokal sebelum menjal
 
 > ### A. Membangkitkan Bahan Kunci & Recovery Key
 > Jalankan skrip utilitas berikut satu kali untuk menghasilkan byte kunci ter-XOR acak beserta *Recovery Key*:
-> ```bash
+> ```python
 > python util/helper/database/init/generate_vault_bytes.py
 >```
 > Skrip akan mencetak:
@@ -29,12 +29,22 @@ Ikuti tahap di bawah ini untuk membangun modul kunci secara lokal sebelum menjal
 > * `_PART_B`
 > * `_SALT_MASKED`
 > * `RECOVERY_KEY_HEX` (64 karakter heksadesimal)
-> **Penting:** Simpan `RECOVERY_KEY_HEX` secara luring di tempat yang aman (misalnya pengelola sandi atau catatan cetak). Kunci ini diperlukan jika suatu saat Anda harus membuka atau memulihkan file `.db` menggunakan *DB Browser for SQLite* (mode *Raw key* `x'...'`).
+> **Penting:** Simpan `RECOVERY_KEY_HEX` secara luring di tempat yang aman (misalnya pengelola sandi atau catatan cetak). Kunci ini diperlukan jika suatu saat Anda harus membuka atau memulihkan file `.db` diluar aplikasi ([*DB Browser for SQLite*]()).
 > ### B. Menyiapkan `util/helper/database/db_vault.pyx`
 > 1. Salin file templat `database/db_vault.example.py` dan ubah namanya menjadi `database/db_vault.pyx`.
 > 2. Buka `database/db_vault.pyx`, lalu ganti nilai `_MASK`, `_PART_A`, `_PART_B`, dan `_SALT_MASKED` dengan hasil dari Tahap A.
+> ```bash
+> # Contoh Ilustrasi
+> _MASK = 0x3D
+> _PART_A = bytes([0x35, 0x85, 0x87, 0x29, 0xF6, 0x70, 0xF2, 0x4D])
+> _PART_B = bytes([0x44, 0xA9, 0x52, 0x34, 0xAD, 0x8F, 0x32, 0xC0])
+> _SALT_MASKED = bytes([
+>     0xEE, 0xA2, 0x11, 0xE6, 0xA7, 0xA8, 0x4A, 0x1E, 
+>     0x03, 0xC8, 0xB7, 0x82, 0x9A, 0xB9, 0x64, 0x58
+>     ])
+> ```
 > 3. Ubah definisi fungsi perakit kunci agar menjadi fungsi internal C (`cdef`) sehingga tidak dapat dipanggil dari luar modul Python:
-> ```cython
+> ```bash
 > cdef str _assemble_raw_hex_key():
 >    cdef bytes seed = bytes(byte ^ _MASK for byte in (_PART_A + _PART_B))
 >    cdef bytes salt = bytes(byte ^ _MASK for byte in _SALT_MASKED)
@@ -48,8 +58,52 @@ Ikuti tahap di bawah ini untuk membangun modul kunci secara lokal sebelum menjal
 >    return raw_key.hex()
 > ```
 > 4. Pada fungsi `open_secure_connection`, pastikan variabel kunci juga bertipe `cdef str`:
-> ```cython
->    cdef str hex_key = _assemble_raw_hex_key()
+> ```bash
+> cdef str hex_key = _assemble_raw_hex_key()
+> ```
+> 5. hasil akhir tampak seperti berikut:
+> ```bash
+> # cara cepat: cukup copy dan paste kode ini untuk ke-2 fungsi
+> cdef str _assemble_raw_hex_key():
+>     """Merakit bahan kunci ter-XOR dan menurunkannya menjadi kunci AES-256.
+> 
+>     Returns:
+>         String heksadesimal 64 karakter untuk PRAGMA key SQLCipher.
+>     """
+>     cdef bytes seed = bytes(byte ^ _MASK for byte in (_PART_A + _PART_B))
+>     cdef bytes salt = bytes(byte ^ _MASK for byte in _SALT_MASKED)
+>     cdef bytes raw_key = hashlib.pbkdf2_hmac(
+>         hash_name="sha512",
+>         password=seed,
+>         salt=salt,
+>         iterations=256000,
+>         dklen=32,
+>     )
+>     return raw_key.hex()
+>
+>
+> def open_secure_connection(db_path: Path) -> Any:
+>     """Membuka koneksi SQLCipher terverifikasi tanpa mengembalikan nilai kunci.
+> 
+>     Args:
+>         db_path: Lokasi file database SQLCipher.
+> 
+>     Returns:
+>         Objek koneksi database SQLCipher yang aktif.
+> 
+>     Raises:
+>         RuntimeError: Jika dekripsi database gagal saat verifikasi skema.
+>     """
+>     cdef str hex_key = _assemble_raw_hex_key()
+>     conn = sqlcipher.connect(str(db_path))
+>     try:
+>         conn.execute(f"PRAGMA key = \"x'{hex_key}'\";")
+>         conn.execute("PRAGMA cipher_compatibility = 4;")
+>         conn.execute("SELECT count(*) FROM sqlite_master;").fetchone()
+>     except sqlcipher.DatabaseError as exc:
+>         conn.close()
+>         raise RuntimeError("Gagal membuka koneksi database terenkripsi.") from exc
+>     return conn
 > ```
 > ### C. Kompilasi Modul Kunci ke Biner (`.pyd`)
 > Jalankan perintah kompilasi Cython dari direktori akar proyek:
@@ -67,9 +121,12 @@ Remove-Item -Recurse -Force build -ErrorAction SilentlyContinue
 Remove-Item -Force util/helper/database/db_vault.c -ErrorAction SilentlyContinue
 ```
 
-**Catatan Git:** Jangan pernah menghapus aturan `database/db_vault.pyx`, `database/db_vault.c`, dan `database/*.pyd` dari `.gitignore` agar bahan kunci rahasia tidak ikut terunggah ke repositori.
-
 ## 3. App Siap
+Konfigurasi Dasar yang harus kamu tau
+* mengganti ikon taskbar buka `main.py` line 102
+* mengganti ikon & title titlebar buka `customwindowtitlebar.py` line 365-367
+
+lalu jalankan
 ```bash
 python main.py
 ```
