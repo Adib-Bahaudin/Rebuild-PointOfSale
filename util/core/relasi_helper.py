@@ -11,26 +11,48 @@ import logging
 from pathlib import Path
 from typing import Optional, cast
 
-from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QDialog, QWidget
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from config import DEFAULT_DB_PATH
 from core.relasi_backend import (
     BillingFilterType,
+    PaymentInputDTO,
     PaymentResultDTO,
     RelasiBackend,
     RelationBackendError,
     RelationFilterDTO,
+    RelationInvoiceDTO,
     RelationKpiDTO,
     RelationPageBundleDTO,
+    RelationPaymentDTO,
     RelationProfileDTO,
     RelationSummaryDTO,
     RelationType,
     SortByType,
     StatusFilterType,
 )
+from core.riwayat_backend import (
+    RiwayatRepository,
+    SaleAmounts,
+    SaleMetadata,
+    SalePaymentSummary,
+    TransactionFullDetail,
+    TransactionPaymentRecord,
+)
+from core.tambah_stok_backend import PurchaseDetailBundle, TambahStokService
 from ui.customwindowtitlebar import ICON_PATHS, TitleBarIconConfig
-from ui.dialog.dialogbayarrelasi import RelationPaymentDialog
+from ui.dialog.dialogbayarhutang import DialogBayarHutang
+from ui.dialog.dialogbayarsupplier import PurchasePaymentDialog
 from ui.dialog.dialogdetailrelasi import RelationDetailDialog
 from ui.dialog.dialogformrelasi import (
     RelationArchiveConfirmDialog,
@@ -43,6 +65,7 @@ from ui.relasi_page import (
     RelationManagementWindow,
     RelationRecord,
 )
+from util.customdialog import CustomDialog, DialogTitleBarConfig
 from util.helper.formatrupiah import format_rupiah
 from util.helper.toast_helper import show_toast as display_toast
 
@@ -102,6 +125,233 @@ def _to_ui_kpi(dto: RelationKpiDTO) -> RelationKpiData:
         outstanding_relation_count=dto.outstanding_relation_count,
         overdue_invoice_count=dto.overdue_invoice_count,
     )
+
+
+_SELECTOR_TITLEBAR = DialogTitleBarConfig(
+    titlebar_color="#181825",
+    title_text_color="#CDD6F4",
+    border_color="#313244",
+    background_color="#1E1E2E",
+)
+
+
+class _InvoiceSelectorDialog(CustomDialog):
+    """Dialog pemilih nota belum lunas ketika relasi memiliki lebih dari satu tagihan."""
+
+    def __init__(
+        self,
+        relation_type: RelationType,
+        profile: RelationProfileDTO,
+        unpaid_invoices: list[RelationInvoiceDTO],
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent, titlebar_config=_SELECTOR_TITLEBAR)
+        self._invoices = unpaid_invoices
+        entity = "Piutang Pelanggan" if relation_type == "customer" else "Hutang Supplier"
+        self.setWindowTitle(f"Pilih Nota {entity} - {profile.name}")
+        self.setMinimumWidth(460)
+        self.content_widget.setStyleSheet(
+            """
+            QWidget#CustomDialogContent { background-color: transparent; }
+            QFrame#selectorCard {
+                background-color: #181825;
+                border: 1px solid #313244;
+                border-radius: 10px;
+            }
+            QLabel#selectorTitle { color: #CDD6F4; font-size: 14px; font-weight: 700; }
+            QLabel#selectorHint { color: #A6ADC8; font-size: 12px; }
+            QComboBox#invoiceCombo {
+                background-color: #11111B;
+                color: #CDD6F4;
+                border: 1px solid #45475A;
+                border-radius: 8px;
+                padding: 4px 10px;
+                font-size: 12px;
+            }
+            QComboBox#invoiceCombo QAbstractItemView {
+                background-color: #11111B;
+                color: #CDD6F4;
+                border: 1px solid #45475A;
+                selection-background-color: #313244;
+            }
+            QPushButton#cancelBtn {
+                background-color: transparent;
+                color: #A6ADC8;
+                border: 1px solid #45475A;
+                border-radius: 8px;
+                padding: 0 14px;
+                min-height: 34px;
+                font-weight: 600;
+            }
+            QPushButton#cancelBtn:hover { background-color: #313244; color: #CDD6F4; }
+            QPushButton#nextBtn {
+                background-color: #A6E3A1;
+                color: #11111B;
+                border: none;
+                border-radius: 8px;
+                padding: 0 16px;
+                min-height: 34px;
+                font-weight: 700;
+            }
+            QPushButton#nextBtn:hover { background-color: #94E2D5; }
+            """
+        )
+
+        layout = QVBoxLayout(self.content_widget)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(12)
+
+        card = QFrame(self.content_widget)
+        card.setObjectName("selectorCard")
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(14, 12, 14, 12)
+        card_layout.setSpacing(8)
+
+        total_remaining = sum(inv.remaining_amount for inv in unpaid_invoices)
+        title_lbl = QLabel(
+            f"{profile.name} memiliki {len(unpaid_invoices)} nota belum lunas",
+            card,
+        )
+        title_lbl.setObjectName("selectorTitle")
+        hint_lbl = QLabel(
+            f"Total sisa tagihan: {format_rupiah(total_remaining)}. Pilih nota yang akan dibayar:",
+            card,
+        )
+        hint_lbl.setObjectName("selectorHint")
+        hint_lbl.setWordWrap(True)
+
+        self.invoice_combo = QComboBox(card)
+        self.invoice_combo.setObjectName("invoiceCombo")
+        self.invoice_combo.setFixedHeight(36)
+        for inv in unpaid_invoices:
+            due = f" • Tempo {inv.due_date}" if inv.due_date else ""
+            self.invoice_combo.addItem(
+                f"{inv.invoice_number} — Sisa {format_rupiah(inv.remaining_amount)}{due}",
+                inv.invoice_id,
+            )
+
+        card_layout.addWidget(title_lbl)
+        card_layout.addWidget(hint_lbl)
+        card_layout.addWidget(self.invoice_combo)
+        layout.addWidget(card)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch(1)
+        cancel_btn = QPushButton("Batal", self.content_widget)
+        cancel_btn.setObjectName("cancelBtn")
+        cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        cancel_btn.clicked.connect(self.reject)
+
+        next_btn = QPushButton("Lanjut Bayar", self.content_widget)
+        next_btn.setObjectName("nextBtn")
+        next_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        next_btn.clicked.connect(self.accept)
+
+        btn_row.addWidget(cancel_btn)
+        btn_row.addWidget(next_btn)
+        layout.addLayout(btn_row)
+
+    def selected_invoice(self) -> RelationInvoiceDTO:
+        """Mengembalikan DTO nota yang dipilih pengguna."""
+        idx = max(0, self.invoice_combo.currentIndex())
+        return self._invoices[idx]
+
+
+def _build_customer_detail_fallback(
+    profile: RelationProfileDTO,
+    invoice: RelationInvoiceDTO,
+    cashier_name: str,
+    payments: list[RelationPaymentDTO],
+) -> TransactionFullDetail:
+    """Menyusun TransactionFullDetail dari DTO relasi jika query riwayat tidak tersedia."""
+    invoice_payments = [
+        TransactionPaymentRecord(
+            payment_date=p.payment_date,
+            amount=p.amount,
+            tendered_amount=p.tendered_amount or p.amount,
+            change_given=p.change_given,
+            payment_method=p.payment_method,
+            reference_number=p.reference_number,
+            notes=p.notes,
+            cashier_name=p.cashier_name or cashier_name,
+        )
+        for p in payments
+        if p.invoice_id == invoice.invoice_id
+    ]
+    return TransactionFullDetail(
+        metadata=SaleMetadata(
+            sale_id=invoice.invoice_id,
+            invoice_number=invoice.invoice_number,
+            sale_date=invoice.transaction_date,
+            customer_name=profile.name,
+            customer_phone=profile.phone,
+            cashier_name=cashier_name,
+            notes=invoice.notes,
+        ),
+        amounts=SaleAmounts(
+            subtotal=invoice.subtotal,
+            discount=invoice.discount,
+            rounding=0,
+            tip=0,
+            total=invoice.total,
+        ),
+        payment=SalePaymentSummary(
+            payment_method=invoice.payment_method,
+            payment_status=invoice.payment_status,
+            amount_paid=invoice.amount_paid,
+            remaining_amount=invoice.remaining_amount,
+            change_amount=0,
+            due_date=invoice.due_date,
+        ),
+        items=[],
+        payments=invoice_payments,
+    )
+
+
+def _build_supplier_bundle_fallback(
+    profile: RelationProfileDTO,
+    invoice: RelationInvoiceDTO,
+) -> PurchaseDetailBundle:
+    """Menyusun PurchaseDetailBundle minimal dari DTO relasi jika backend stok gagal dimuat."""
+    return PurchaseDetailBundle(
+        id=invoice.invoice_id,
+        invoice_number=invoice.invoice_number,
+        supplier_id=profile.relation_id,
+        supplier_name=profile.name,
+        purchase_date=invoice.transaction_date,
+        subtotal=invoice.subtotal,
+        discount=invoice.discount,
+        total=invoice.total,
+        payment_method=invoice.payment_method,
+        amount_paid=invoice.amount_paid,
+        remaining_amount=invoice.remaining_amount,
+        payment_status=invoice.payment_status,
+        due_date=invoice.due_date or None,
+        status=invoice.status,
+        notes=invoice.notes,
+        lines=[],
+        payments=[],
+    )
+
+
+def _select_unpaid_invoice(
+    parent: QWidget | None,
+    relation_type: RelationType,
+    profile: RelationProfileDTO,
+    unpaid: list[RelationInvoiceDTO],
+) -> RelationInvoiceDTO | None:
+    """Memilih satu nota belum lunas secara langsung atau lewat dialog pemilih."""
+    if len(unpaid) == 1:
+        return unpaid[0]
+    selector = _InvoiceSelectorDialog(
+        relation_type=relation_type,
+        profile=profile,
+        unpaid_invoices=unpaid,
+        parent=parent,
+    )
+    if selector.exec() != QDialog.DialogCode.Accepted:
+        return None
+    return selector.selected_invoice()
 
 
 class RelasiHelper(QObject):
@@ -363,17 +613,24 @@ class RelasiHelper(QObject):
             )
             return
 
-        dialog = RelationPaymentDialog(
+        selected_invoice = _select_unpaid_invoice(
+            parent=self._dialog_parent(),
             relation_type=mode,
             profile=profile,
-            unpaid_invoices=unpaid,
-            cashier_name=self.cashier_name,
-            parent=self._dialog_parent(),
+            unpaid=unpaid,
         )
-        if dialog.exec() != QDialog.DialogCode.Accepted:
+        if selected_invoice is None:
             return
 
-        payment_input = dialog.get_payment_input()
+        payment_input = self._prompt_payment_input(
+            mode=mode,
+            relation_id=relation_id,
+            profile=profile,
+            invoice=selected_invoice,
+        )
+        if payment_input is None:
+            return
+
         try:
             result: PaymentResultDTO = self.backend.record_payment(
                 mode,
@@ -396,6 +653,90 @@ class RelasiHelper(QObject):
             is_success=True,
         )
         self.refresh(mode)
+
+    def _prompt_payment_input(
+        self,
+        mode: RelationType,
+        relation_id: int,
+        profile: RelationProfileDTO,
+        invoice: RelationInvoiceDTO,
+    ) -> PaymentInputDTO | None:
+        """Membuka dialog pembayaran khusus pelanggan atau supplier yang sudah ada."""
+        db_path = getattr(self.backend, "db_path", None)
+        if mode == "customer":
+            detail: TransactionFullDetail | None = None
+            if db_path is not None:
+                try:
+                    detail = RiwayatRepository(db_path).fetch_transaction_detail(
+                        invoice.invoice_number
+                    )
+                except Exception:
+                    logger.warning(
+                        "Fallback detail piutang untuk invoice %s",
+                        invoice.invoice_number,
+                        exc_info=True,
+                    )
+            if detail is None:
+                try:
+                    rel_detail = self.backend.get_relation_detail(mode, relation_id)
+                    payments = rel_detail.payments
+                except Exception:
+                    payments = []
+                detail = _build_customer_detail_fallback(
+                    profile=profile,
+                    invoice=invoice,
+                    cashier_name=self.cashier_name,
+                    payments=payments,
+                )
+
+            dialog = DialogBayarHutang(
+                detail=detail,
+                parent=self._dialog_parent(),
+                read_only=False,
+            )
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return None
+            return PaymentInputDTO(
+                invoice_id=invoice.invoice_id,
+                amount=dialog.nominal,
+                payment_method=dialog.payment_method,
+                notes=dialog.notes,
+                tendered_amount=dialog.nominal,
+                cashier_name=self.cashier_name,
+            )
+
+        bundle: PurchaseDetailBundle | None = None
+        if db_path is not None:
+            try:
+                bundle = TambahStokService(db_path).get_purchase_detail_bundle(
+                    invoice.invoice_id
+                )
+            except Exception:
+                logger.warning(
+                    "Fallback bundle pembelian untuk invoice %s",
+                    invoice.invoice_number,
+                    exc_info=True,
+                )
+        if bundle is None:
+            bundle = _build_supplier_bundle_fallback(profile=profile, invoice=invoice)
+
+        supplier_dialog = PurchasePaymentDialog(
+            bundle=bundle,
+            parent=self._dialog_parent(),
+        )
+        if supplier_dialog.exec() != QDialog.DialogCode.Accepted:
+            return None
+        amount, payment_method, payment_date, reference_number, notes = (
+            supplier_dialog.get_payment_data()
+        )
+        return PaymentInputDTO(
+            invoice_id=invoice.invoice_id,
+            amount=amount,
+            payment_method=payment_method,
+            reference_number=reference_number or "",
+            notes=notes,
+            payment_date=payment_date,
+        )
 
     def _handle_toggle_active(
         self,
