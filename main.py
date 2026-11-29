@@ -39,6 +39,7 @@ from ui.customwindowtitlebar import (
 from ui.loginpage import LoginPage
 from util.core.manajemen_produk_helper import create_connected_manajemen_produk_page
 from util.core.dashboard_transaksi_helper import create_connected_dashboard
+from util.core.laporan_helper import create_connected_laporan_page
 from util.core.riwayat_transaksi_helper import create_connected_riwayat_page
 from util.core.relasi_helper import create_connected_relasi_page
 from util.core.tambah_stok_helper import create_connected_tambah_stok_page
@@ -177,7 +178,9 @@ def main() -> int:
             )
             dashboard_window.register_page(
                 "report",
-                lambda: create_placeholder_page("Laporan Penjualan"),
+                lambda: create_connected_laporan_page(
+                    db_path=DEFAULT_DB_PATH,
+                ),
                 title="Laporan Penjualan",
             )
             dashboard_window.register_page(

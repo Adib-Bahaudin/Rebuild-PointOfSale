@@ -968,10 +968,10 @@ class MetricCardWidget(QFrame):
             painter.fillRect(rect, QBrush(radial))
 
             accent_bar_rect = QRectF(
-                rect.left() + 1.0,
-                rect.top() + 12.0,
-                4.0,
-                max(rect.height() - 24.0, 12.0),
+                rect.left() + 2.5,
+                rect.top() + 14.0,
+                3.5,
+                max(rect.height() - 28.0, 12.0),
             )
             accent_grad = QLinearGradient(
                 accent_bar_rect.topLeft(), accent_bar_rect.bottomLeft()
@@ -1521,10 +1521,10 @@ class BaseChartCard(QFrame):
             top_shimmer.setColorAt(0.0, _color_with_alpha(self._accent_color, 130))
             top_shimmer.setColorAt(0.45, _color_with_alpha(self._accent_color, 30))
             top_shimmer.setColorAt(1.0, _color_with_alpha("#FFFFFF", 0))
-            painter.setPen(QPen(QBrush(top_shimmer), 2.0))
+            painter.setPen(QPen(QBrush(top_shimmer), 1.5))
             painter.drawLine(
-                QPointF(rect.left() + 10.0, rect.top() + 1.0),
-                QPointF(rect.right() - 10.0, rect.top() + 1.0),
+                QPointF(rect.left() + 14.0, rect.top() + 1.5),
+                QPointF(rect.right() - 14.0, rect.top() + 1.5),
             )
             painter.restore()
 
@@ -2635,6 +2635,9 @@ class LaporanPenjualanWidget(QWidget):
         super().__init__(parent)
         self.setObjectName("LaporanPenjualanWidget")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet(
+            "QWidget#LaporanPenjualanWidget { background-color: #080E1D; border: none; }"
+        )
 
         root_layout = QVBoxLayout(self)
         root_layout.setContentsMargins(18, 16, 18, 14)
@@ -2666,6 +2669,7 @@ class LaporanPenjualanWidget(QWidget):
             Widget kontainer berisi empat kartu ringkasan KPI.
         """
         kpi_panel = QWidget(self)
+        kpi_panel.setStyleSheet("background: transparent; border: none;")
         kpi_panel.setMinimumWidth(260)
         kpi_layout = QVBoxLayout(kpi_panel)
         kpi_layout.setContentsMargins(0, 0, 0, 0)
@@ -2715,6 +2719,7 @@ class LaporanPenjualanWidget(QWidget):
             Widget kontainer berisi grafik Item Terlaris, Jasa PoP, dan Tren Laba.
         """
         charts_panel = QWidget(self)
+        charts_panel.setStyleSheet("background: transparent; border: none;")
         charts_layout = QVBoxLayout(charts_panel)
         charts_layout.setContentsMargins(0, 0, 0, 0)
         charts_layout.setSpacing(14)
