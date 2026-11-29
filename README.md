@@ -9,6 +9,7 @@
 [![PYTHON](https://img.shields.io/badge/PYTHON-3.12-informational?style=flat&logo=python&logoColor=%233776AB&logoSize=auto&labelColor=white)](https://www.python.org/downloads/latest/python3.12/)
 [![DATABASE](https://img.shields.io/badge/DATABASE-SQLite-informational?style=flat&logo=sqlite&logoColor=%23003B57&logoSize=auto&labelColor=white&color=%23003B57)](https://www.sqlite.org/)
 [![SECURITY](https://img.shields.io/badge/SECURITY-SQLCipher-informational?style=flat&logo=letsencrypt&logoColor=%23003A70&logoSize=auto&labelColor=white&color=%23003A70)](https://www.zetetic.net/sqlcipher/)
+[![GUI](https://img.shields.io/badge/GUI-PYSide6-informational?style=flat&logo=pypi&logoColor=%233775A9&logoSize=auto&labelColor=white&color=%2341CD52)](https://pypi.org/project/PySide6/)
 </div>
 
 <p align="center">
