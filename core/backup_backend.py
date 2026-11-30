@@ -21,7 +21,10 @@ from sqlcipher3 import dbapi2 as sqlcipher
 
 from config import DEFAULT_DB_PATH
 from util.helper.database.db_connection import create_sqlite_connection
-from util.helper.database.key_manager import get_or_create_database_key
+from util.helper.database.db_vault import (
+    export_connection_to_local_db,
+    open_encrypted_connection,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -350,11 +353,6 @@ class DatabaseBackupService:
         rollback_created = False
 
         try:
-            local_hex_key = get_or_create_database_key(
-                vault_path=vault_path,
-                allow_create=True,
-            )
-
             with closing(
                 _open_passphrase_connection(source_backup, backup_password)
             ) as backup_conn:
@@ -370,29 +368,26 @@ class DatabaseBackupService:
                         message="File backup tidak valid atau password superuser tidak cocok.",
                     )
 
-                backup_conn.commit()
-                backup_conn.execute(
-                    f"ATTACH DATABASE ? AS restored_db KEY \"x'{local_hex_key}'\";",
-                    (str(staging_path),),
+                export_connection_to_local_db(
+                    backup_conn,
+                    staging_path,
+                    vault_path=vault_path,
+                    allow_create_key=True,
                 )
-                try:
-                    backup_conn.execute("SELECT sqlcipher_export('restored_db');")
-                    backup_conn.commit()
-                finally:
-                    backup_conn.execute("DETACH DATABASE restored_db;")
 
-            verify_conn: Any = sqlcipher.connect(str(staging_path))
-            try:
-                verify_conn.execute(f"PRAGMA key = \"x'{local_hex_key}'\";")
-                verify_conn.execute("PRAGMA cipher_compatibility = 4;")
+            with closing(
+                open_encrypted_connection(
+                    staging_path,
+                    vault_path=vault_path,
+                    allow_create_key=False,
+                )
+            ) as verify_conn:
                 if not _verify_integrity(verify_conn):
                     staging_path.unlink(missing_ok=True)
                     return BackupRestoreResult(
                         is_success=False,
                         message="Database hasil pemulihan gagal melewati uji integritas.",
                     )
-            finally:
-                verify_conn.close()
 
             if self.db_path.exists():
                 os.replace(self.db_path, rollback_path)

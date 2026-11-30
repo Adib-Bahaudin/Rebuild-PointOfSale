@@ -8,44 +8,11 @@ opsional melalui modul brankas terkompilasi.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, cast
 
 from sqlcipher3 import dbapi2 as sqlcipher
 
-from util.helper.database.key_manager import get_or_create_database_key
+from util.helper.database.db_vault import open_encrypted_connection
 
-def _open_encrypted_connection(
-    db_path: Path,
-    *,
-    allow_create_key: bool,
-) -> sqlcipher.Connection:
-    """Membuka koneksi SQLCipher menggunakan kunci DEK dari key_manager.
-
-    Args:
-        db_path: Lokasi file database SQLCipher target.
-        allow_create_key: Jika True, mengizinkan pembuatan vault.bin baru saat
-            belum tersedia.
-
-    Returns:
-        Objek koneksi database terenkripsi yang telah terverifikasi.
-
-    Raises:
-        FileNotFoundError: Jika file vault.bin tidak ditemukan saat
-            allow_create_key bernilai False.
-        RuntimeError: Jika dekripsi database gagal saat verifikasi skema.
-    """
-    hex_key = get_or_create_database_key(allow_create=allow_create_key)
-    conn: Any = sqlcipher.connect(str(db_path))
-    try:
-        conn.execute(f"PRAGMA key = \"x'{hex_key}'\";")
-        conn.execute("PRAGMA cipher_compatibility = 4;")
-        conn.execute("SELECT count(*) FROM sqlite_master;").fetchone()
-    except sqlcipher.DatabaseError as exc:
-        conn.close()
-        raise RuntimeError(
-            "Gagal membuka koneksi database terenkripsi."
-        ) from exc
-    return cast(sqlcipher.Connection, conn)
 
 def create_sqlite_connection(
     db_path: Path,
@@ -69,7 +36,7 @@ def create_sqlite_connection(
 
     Raises:
         FileNotFoundError: Jika require_exists bernilai True dan file tidak
-            ditemukan.
+            ditemukan, atau file vault.bin tidak tersedia untuk database lama.
         RuntimeError: Jika dekripsi database gagal saat verifikasi skema.
     """
     if require_exists and (not db_path.exists() or not db_path.is_file()):
@@ -80,18 +47,25 @@ def create_sqlite_connection(
     if not require_exists:
         db_path.parent.mkdir(parents=True, exist_ok=True)
 
-    db_already_has_data = db_path.exists() and db_path.is_file() and db_path.stat().st_size > 0
+    db_already_has_data = (
+        db_path.exists()
+        and db_path.is_file()
+        and db_path.stat().st_size > 0
+    )
     allow_create_key = not require_exists and not db_already_has_data
 
-    conn = _open_encrypted_connection(
+    conn = open_encrypted_connection(
         db_path,
         allow_create_key=allow_create_key,
     )
-    
-    if row_factory:
-        conn.row_factory = sqlcipher.Row
-    if foreign_keys:
-        conn.execute("PRAGMA foreign_keys = ON;")
-    if wal_mode:
-        conn.execute("PRAGMA journal_mode = WAL;")
-    return cast(sqlcipher.Connection, conn)
+    try:
+        if row_factory:
+            conn.row_factory = sqlcipher.Row
+        if foreign_keys:
+            conn.execute("PRAGMA foreign_keys = ON;")
+        if wal_mode:
+            conn.execute("PRAGMA journal_mode = WAL;")
+    except Exception:
+        conn.close()
+        raise
+    return conn
