@@ -43,6 +43,7 @@ from util.core.laporan_helper import create_connected_laporan_page
 from util.core.riwayat_transaksi_helper import create_connected_riwayat_page
 from util.core.relasi_helper import create_connected_relasi_page
 from util.core.tambah_stok_helper import create_connected_tambah_stok_page
+from util.core.user_helper import create_connected_pengaturan_user_page
 from util.helper.database.initdatabase import InitDatabase
 from util.helper.toast_helper import show_toast
 from util.ui.MainShell import MainShell, create_placeholder_page
@@ -142,6 +143,7 @@ def main() -> int:
             dashboard_window.setWindowIcon(app_icon)
             setattr(app, "active_dashboard_window", dashboard_window)
 
+            user_id = int(result.user_data["id"])
             user_name = result.user_data["name"]
             user_role = result.user_data["role"]
 
@@ -193,8 +195,12 @@ def main() -> int:
             )
             dashboard_window.register_page(
                 "settings",
-                lambda: create_placeholder_page("Pengaturan Sistem"),
-                title="Pengaturan Sistem",
+                lambda: create_connected_pengaturan_user_page(
+                    db_path=DEFAULT_DB_PATH,
+                    current_user_id=user_id,
+                    current_user_role=user_role,
+                ),
+                title="Pengaturan Pengguna",
             )
 
             dashboard_window.navigate_to("dashboard")
