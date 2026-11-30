@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Literal
 
 from PySide6.QtCore import QObject, QThread, Signal
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QDialog, QWidget
 
 from config import DEFAULT_DB_PATH
 from core.backup_backend import BackupRestoreResult, DatabaseBackupService
@@ -31,6 +31,13 @@ from ui.pengaturan_user import (
     UserRecord,
 )
 from util.helper.toast_helper import show_toast
+from ui.dialog.dialogbackuprestore import DialogBackupRestore
+from ui.dialog.dialogkonfirmasihapus import DialogKonfirmasiHapus
+from ui.dialog.dialogtambahedituser import DialogTambahEditUser
+from ui.dialog.dialogubahkunciuser import (
+    DialogUbahKunciUser,
+    DialogVerifikasiSuperUser,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -639,111 +646,151 @@ class PengaturanUserController(QObject):
         self._worker = None
 
     def _handle_add_user_requested(self) -> None:
-        """Titik kait sinyal Tambah User sebelum dialog formulir dipasang."""
+        """Membuka dialog tambah pengguna lalu mengirim hasil input ke backend."""
         if not self._ensure_authorized():
             return
-        logger.info("Sinyal add_user_requested diterima (menunggu integrasi dialog).")
-        self._notify(
-            "Dialog Belum Terpasang",
-            "Formulir tambah pengguna akan dihubungkan pada tahap pembuatan dialog.",
-            is_success=False,
-        )
+        dialog = DialogTambahEditUser(parent=self._resolve_toast_parent())
+        if dialog.exec() == int(QDialog.DialogCode.Accepted):
+            payload = dialog.get_payload()
+            if payload is not None:
+                self.submit_create_user(
+                    payload.name,
+                    payload.role,
+                    payload.access_key,
+                )
 
     def _handle_edit_user_requested(self, user_id: int) -> None:
-        """Titik kait sinyal Edit User sebelum dialog formulir dipasang.
+        """Membuka dialog edit profil pengguna berdasarkan ID terpilih.
 
         Args:
             user_id: Identitas unik pengguna yang akan diubah.
         """
         if not self._ensure_authorized():
             return
-        logger.info(
-            "Sinyal edit_user_requested untuk ID %d diterima (menunggu dialog).",
-            user_id,
+        user_data = self._user_backend.get_user_by_id(user_id)
+        if user_data is None:
+            self._notify(
+                "Pengguna Tidak Ditemukan",
+                "Data pengguna tidak tersedia atau sudah dihapus.",
+                is_success=False,
+            )
+            self.refresh_users()
+            return
+
+        dialog = DialogTambahEditUser(
+            existing_user=_to_user_record(user_data),
+            parent=self._resolve_toast_parent(),
         )
-        self._notify(
-            "Dialog Belum Terpasang",
-            f"Formulir edit pengguna #{user_id} siap dihubungkan ke submit_update_user.",
-            is_success=False,
-        )
+        if dialog.exec() == int(QDialog.DialogCode.Accepted):
+            payload = dialog.get_payload()
+            if payload is not None:
+                self.submit_update_user(user_id, payload.name, payload.role)
 
     def _handle_reset_user_key_requested(self, user_id: int) -> None:
-        """Titik kait sinyal Ubah Kunci sebelum dialog input kunci dipasang.
+        """Membuka dialog ubah kunci akses untuk pengguna terpilih.
 
         Args:
-            user_id: Identitas unik pengguna yang akan diubah kuncinya.
+            user_id: Identitas unik pengguna target.
         """
         if not self._ensure_authorized():
             return
-        logger.info(
-            "Sinyal reset_user_key_requested untuk ID %d diterima (menunggu dialog).",
-            user_id,
+        user_data = self._user_backend.get_user_by_id(user_id)
+        if user_data is None:
+            self._notify(
+                "Pengguna Tidak Ditemukan",
+                "Data pengguna tidak tersedia atau sudah dihapus.",
+                is_success=False,
+            )
+            self.refresh_users()
+            return
+
+        dialog = DialogUbahKunciUser(
+            user_name=user_data.name,
+            user_role=user_data.role,
+            parent=self._resolve_toast_parent(),
         )
-        self._notify(
-            "Dialog Belum Terpasang",
-            f"Dialog ubah kunci pengguna #{user_id} siap dihubungkan ke submit_reset_user_key.",
-            is_success=False,
-        )
+        if dialog.exec() == int(QDialog.DialogCode.Accepted):
+            self.submit_reset_user_key(user_id, dialog.get_new_key())
 
     def _handle_delete_user_requested(self, user_id: int) -> None:
-        """Titik kait sinyal Hapus User sebelum dialog konfirmasi dipasang.
+        """Membuka dialog konfirmasi sebelum menghapus akun pengguna permanen.
 
         Args:
             user_id: Identitas unik pengguna yang akan dihapus.
         """
         if not self._ensure_authorized():
             return
-        logger.info(
-            "Sinyal delete_user_requested untuk ID %d diterima (menunggu dialog).",
-            user_id,
+        user_data = self._user_backend.get_user_by_id(user_id)
+        if user_data is None:
+            self._notify(
+                "Pengguna Tidak Ditemukan",
+                "Data pengguna tidak tersedia atau sudah dihapus.",
+                is_success=False,
+            )
+            self.refresh_users()
+            return
+
+        dialog = DialogKonfirmasiHapus(
+            title="Konfirmasi Hapus Pengguna",
+            headline=f"Hapus akun '{user_data.name}' ({user_data.role})?",
+            description=(
+                "Akun ini akan dihapus permanen dari database dan tidak dapat "
+                "digunakan lagi untuk masuk ke aplikasi."
+            ),
+            confirm_button_text="Ya, Hapus Akun",
+            parent=self._resolve_toast_parent(),
         )
-        self._notify(
-            "Dialog Belum Terpasang",
-            f"Konfirmasi hapus pengguna #{user_id} siap dihubungkan ke submit_delete_user.",
-            is_success=False,
-        )
+        if dialog.exec() == int(QDialog.DialogCode.Accepted):
+            self.submit_delete_user(user_id)
 
     def _handle_clear_logs_requested(self) -> None:
-        """Titik kait sinyal Bersihkan Log sebelum dialog konfirmasi dipasang."""
+        """Membuka dialog konfirmasi sebelum membersihkan seluruh riwayat login."""
         if not self._ensure_authorized():
             return
-        logger.info("Sinyal clear_logs_requested diterima (menunggu dialog).")
-        self._notify(
-            "Dialog Belum Terpasang",
-            "Konfirmasi pembersihan log siap dihubungkan ke submit_clear_logs.",
-            is_success=False,
+        dialog = DialogKonfirmasiHapus(
+            title="Konfirmasi Bersihkan Riwayat Login",
+            headline="Hapus seluruh catatan riwayat login?",
+            description=(
+                "Seluruh catatan keberhasilan dan kegagalan login pada tabel "
+                "login_logs akan dikosongkan secara permanen."
+            ),
+            confirm_button_text="Ya, Bersihkan Log",
+            parent=self._resolve_toast_parent(),
         )
+        if dialog.exec() == int(QDialog.DialogCode.Accepted):
+            self.submit_clear_logs()
 
     def _handle_backup_database_requested(self) -> None:
-        """Titik kait sinyal Backup Database sebelum dialog backup dipasang."""
+        """Membuka dialog backup terenkripsi lalu memulai worker backup."""
         if not self._ensure_authorized():
             return
-        logger.info("Sinyal backup_database_requested diterima (menunggu dialog).")
-        self._notify(
-            "Dialog Belum Terpasang",
-            "Dialog backup terenkripsi siap dihubungkan ke execute_backup.",
-            is_success=False,
+        dialog = DialogBackupRestore(
+            mode="backup",
+            parent=self._resolve_toast_parent(),
         )
+        if dialog.exec() == int(QDialog.DialogCode.Accepted):
+            payload = dialog.get_payload()
+            if payload is not None:
+                self.execute_backup(payload.file_path, payload.password)
 
     def _handle_restore_database_requested(self) -> None:
-        """Titik kait sinyal Restore Database sebelum dialog restore dipasang."""
+        """Membuka dialog restore terenkripsi lalu memulai worker restore."""
         if not self._ensure_authorized():
             return
-        logger.info("Sinyal restore_database_requested diterima (menunggu dialog).")
-        self._notify(
-            "Dialog Belum Terpasang",
-            "Dialog restore terenkripsi siap dihubungkan ke execute_restore.",
-            is_success=False,
+        dialog = DialogBackupRestore(
+            mode="restore",
+            parent=self._resolve_toast_parent(),
         )
+        if dialog.exec() == int(QDialog.DialogCode.Accepted):
+            payload = dialog.get_payload()
+            if payload is not None:
+                self.execute_restore(payload.file_path, payload.password)
 
     def _handle_superuser_reauth_requested(self) -> None:
-        """Titik kait sinyal verifikasi ulang Super User sebelum dialog dipasang."""
-        logger.info("Sinyal superuser_reauth_requested diterima (menunggu dialog).")
-        self._notify(
-            "Dialog Belum Terpasang",
-            "Dialog verifikasi Super User siap dihubungkan ke submit_superuser_reauth.",
-            is_success=False,
-        )
+        """Membuka dialog verifikasi kunci Super User untuk membuka layar terkunci."""
+        dialog = DialogVerifikasiSuperUser(parent=self._resolve_toast_parent())
+        if dialog.exec() == int(QDialog.DialogCode.Accepted):
+            self.submit_superuser_reauth(dialog.get_access_key())
 
 
 def create_connected_pengaturan_user_page(
