@@ -11,7 +11,7 @@ import logging
 from pathlib import Path
 from typing import Literal
 
-from PySide6.QtCore import QObject, QThread, Signal
+from PySide6.QtCore import QObject, QThread, Qt, Signal, Slot
 from PySide6.QtWidgets import QDialog, QWidget
 
 from config import DEFAULT_DB_PATH
@@ -115,10 +115,10 @@ class _BackupRestoreWorker(QObject):
     """Worker latar belakang untuk menjalankan backup atau restore tanpa memblokir UI.
 
     Attributes:
-        completed: Sinyal yang memancarkan objek BackupRestoreResult saat selesai.
+        completed: Sinyal yang memancarkan nama operasi dan objek BackupRestoreResult.
     """
 
-    completed = Signal(object)
+    completed = Signal(str, object)
 
     def __init__(
         self,
@@ -141,6 +141,7 @@ class _BackupRestoreWorker(QObject):
         self._file_path = file_path
         self._password = password
 
+    @Slot()
     def run(self) -> None:
         """Menjalankan proses backup atau restore pada thread terpisah."""
         if self._operation == "backup":
@@ -153,7 +154,7 @@ class _BackupRestoreWorker(QObject):
                 self._file_path,
                 self._password,
             )
-        self.completed.emit(result)
+        self.completed.emit(self._operation, result)
 
 
 class PengaturanUserController(QObject):
@@ -601,7 +602,8 @@ class PengaturanUserController(QObject):
 
         thread.started.connect(worker.run)
         worker.completed.connect(
-            lambda res: self._on_backup_worker_completed(operation, res)
+            self._on_backup_worker_completed,
+            Qt.ConnectionType.QueuedConnection,
         )
         thread.finished.connect(worker.deleteLater)
         thread.finished.connect(thread.deleteLater)
@@ -611,15 +613,16 @@ class PengaturanUserController(QObject):
         self._worker = worker
         thread.start()
 
+    @Slot(str, object)
     def _on_backup_worker_completed(
         self,
-        operation: Literal["backup", "restore"],
+        operation: str,
         result: object,
     ) -> None:
-        """Menangani hasil eksekusi worker backup atau restore pada thread UI.
+        """Menangani hasil eksekusi worker backup atau restore pada thread UI utama.
 
         Args:
-            operation: Jenis operasi yang baru selesai dijalankan.
+            operation: Jenis operasi yang baru selesai dijalankan ('backup' atau 'restore').
             result: Objek hasil BackupRestoreResult dari worker.
         """
         if self._worker_thread is not None:
@@ -640,6 +643,7 @@ class PengaturanUserController(QObject):
             self.refresh_all()
             self.database_restored.emit()
 
+    @Slot()
     def _clear_worker_references(self) -> None:
         """Membersihkan referensi internal thread dan worker setelah selesai."""
         self._worker_thread = None
