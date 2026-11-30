@@ -25,17 +25,17 @@ from config import VAULT_KEY_PATH
 
 logger = logging.getLogger(__name__)
 
-_MASK = 0x00
-_PART_A = bytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
-_PART_B = bytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
-_SALT_MASKED = bytes([
+cdef int _MASK = 0x00
+cdef bytes _PART_A = bytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+cdef bytes _PART_B = bytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+cdef bytes _SALT_MASKED = bytes([
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 ])
 
-_DEK_BYTE_LENGTH: Final[int] = 32
-_CRYPTPROTECT_UI_FORBIDDEN: Final[int] = 0x01
-_PBKDF2_ITERATIONS: Final[int] = 256000
+cdef int _DEK_BYTE_LENGTH = 32
+cdef int _CRYPTPROTECT_UI_FORBIDDEN = 0x01
+cdef int _PBKDF2_ITERATIONS = 256000
 
 __all__ = [
     "export_connection_to_local_db",
@@ -53,7 +53,7 @@ class _DataBlob(ctypes.Structure):
     ]
 
 
-def _ensure_windows_platform() -> None:
+cdef object _ensure_windows_platform():
     """Memastikan modul dijalankan pada sistem operasi Windows.
 
     Raises:
@@ -65,7 +65,7 @@ def _ensure_windows_platform() -> None:
         )
 
 
-def _bytes_to_blob(data: bytes) -> tuple[_DataBlob, ctypes.Array[ctypes.c_char]]:
+cdef tuple _bytes_to_blob(bytes data):
     """Mengonversi objek bytes menjadi struktur _DataBlob beserta buffer-nya.
 
     Args:
@@ -83,10 +83,7 @@ def _bytes_to_blob(data: bytes) -> tuple[_DataBlob, ctypes.Array[ctypes.c_char]]
     return blob, buffer
 
 
-def _zero_ctypes_buffer(
-    buffer: ctypes.Array[ctypes.c_char],
-    length: int,
-) -> None:
+cdef object _zero_ctypes_buffer(object buffer, Py_ssize_t length):
     """Menghapus isi buffer ctypes sensitif di memori dengan angka nol.
 
     Args:
@@ -97,7 +94,7 @@ def _zero_ctypes_buffer(
         ctypes.memset(ctypes.addressof(buffer), 0, length)
 
 
-def _free_dpapi_buffer(blob: _DataBlob, wipe_memory: bool = False) -> None:
+cdef object _free_dpapi_buffer(object blob, bint wipe_memory=False):
     """Membebaskan memori yang dialokasikan oleh Windows DPAPI dengan LocalFree.
 
     Args:
@@ -117,14 +114,14 @@ def _free_dpapi_buffer(blob: _DataBlob, wipe_memory: bool = False) -> None:
     kernel32.LocalFree(ctypes.cast(blob.pbData, ctypes.c_void_p))
 
 
-def _assemble_entropy_bytes() -> bytes:
+cdef bytes _assemble_entropy_bytes():
     """Merakit bahan rahasia ter-XOR dan menurunkannya menjadi 32-byte entropy.
 
     Returns:
         Bytes sepanjang 32 byte sebagai entropy tambahan untuk Windows DPAPI.
     """
-    seed = bytes(byte ^ _MASK for byte in (_PART_A + _PART_B))
-    salt = bytes(byte ^ _MASK for byte in _SALT_MASKED)
+    cdef bytes seed = bytes(byte ^ _MASK for byte in (_PART_A + _PART_B))
+    cdef bytes salt = bytes(byte ^ _MASK for byte in _SALT_MASKED)
     return hashlib.pbkdf2_hmac(
         hash_name="sha512",
         password=seed,
@@ -134,7 +131,7 @@ def _assemble_entropy_bytes() -> bytes:
     )
 
 
-def _protect_bytes(plaintext: bytes, entropy: bytes) -> bytes:
+cdef bytes _protect_bytes(bytes plaintext, bytes entropy):
     """Mengenkripsi data biner secara internal memakai Windows DPAPI.
 
     Args:
@@ -194,7 +191,7 @@ def _protect_bytes(plaintext: bytes, entropy: bytes) -> bytes:
         _free_dpapi_buffer(data_out, False)
 
 
-def _unprotect_bytes(ciphertext: bytes, entropy: bytes) -> bytes:
+cdef bytes _unprotect_bytes(bytes ciphertext, bytes entropy):
     """Mendekripsi data biner DPAPI secara internal dengan pembersihan memori.
 
     Args:
@@ -254,7 +251,7 @@ def _unprotect_bytes(ciphertext: bytes, entropy: bytes) -> bytes:
         _free_dpapi_buffer(data_out, True)
 
 
-def _write_bytes_atomic(target_path: Path, data: bytes) -> None:
+cdef object _write_bytes_atomic(object target_path, bytes data):
     """Menulis data biner secara atomik agar file tidak korup saat terjadi gangguan.
 
     Args:
@@ -279,10 +276,7 @@ def _write_bytes_atomic(target_path: Path, data: bytes) -> None:
         raise
 
 
-def _get_or_create_database_key(
-    vault_path: Path | None,
-    allow_create: bool,
-) -> str:
+cdef str _get_or_create_database_key(object vault_path, bint allow_create):
     """Mengambil atau membuat kunci SQLCipher 256-bit hanya untuk pemakaian internal.
 
     Args:
@@ -297,7 +291,10 @@ def _get_or_create_database_key(
         RuntimeError: Jika dekripsi gagal atau panjang kunci tidak sesuai 32 byte.
     """
     target = vault_path if vault_path is not None else VAULT_KEY_PATH
-    entropy = _assemble_entropy_bytes()
+    cdef bytes entropy = _assemble_entropy_bytes()
+    cdef bytes encrypted_dek
+    cdef bytes raw_dek
+    cdef str hex_key
 
     if target.exists() and target.is_file():
         encrypted_dek = target.read_bytes()
@@ -363,8 +360,8 @@ def open_encrypted_connection(
             allow_create_key bernilai False.
         RuntimeError: Jika dekripsi DPAPI atau validasi skema database gagal.
     """
-    hex_key = _get_or_create_database_key(vault_path, allow_create_key)
-    pragma_sql = f"PRAGMA key = \"x'{hex_key}'\";"
+    cdef str hex_key = _get_or_create_database_key(vault_path, allow_create_key)
+    cdef str pragma_sql = f"PRAGMA key = \"x'{hex_key}'\";"
     del hex_key
 
     conn: Any = sqlcipher.connect(str(db_path))
@@ -402,8 +399,8 @@ def export_connection_to_local_db(
         RuntimeError: Jika proses DPAPI atau pembuatan DEK gagal.
         sqlcipher.Error: Jika operasi ATTACH, sqlcipher_export, atau DETACH gagal.
     """
-    local_hex_key = _get_or_create_database_key(vault_path, allow_create_key)
-    attach_sql = f"ATTACH DATABASE ? AS restored_db KEY \"x'{local_hex_key}'\";"
+    cdef str local_hex_key = _get_or_create_database_key(vault_path, allow_create_key)
+    cdef str attach_sql = f"ATTACH DATABASE ? AS restored_db KEY \"x'{local_hex_key}'\";"
     del local_hex_key
 
     source_conn.commit()
