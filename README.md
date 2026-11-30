@@ -41,6 +41,8 @@
 # Build App Milikmu Sendiri
 ## 1. Prasyarat dan Instalasi Library
 
+> **Tutorial ini sudah tidak valid**: App telah mengupgrade keamanan menggunakan system Random DEK + Windows DPAPI + Entropy app. masih terdapat rencana pengembangan lanjutan sehingga belum terdapat tutorial yang tepat.
+
 Pastikan Anda menggunakan **Python 3.12+** di dalam *virtual environment* proyek, lalu instal dependensi berikut:
 
 ```bash
