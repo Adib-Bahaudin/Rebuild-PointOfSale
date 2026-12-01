@@ -7,7 +7,6 @@ resolusi path terpusat untuk seluruh aset statis dan data dinamis aplikasi.
 
 from __future__ import annotations
 
-import importlib
 import os
 import sys
 from pathlib import Path
@@ -18,17 +17,15 @@ from PySide6.QtCore import QCoreApplication, QStandardPaths
 APP_NAME: Final[str] = "BarokahPOS"
 APP_ID: Final[str] = "BarokahPOS"
 ORGANIZATION_NAME: Final[str] = "Barokah"
-APP_VERSION: Final[str] = "2.0.1"
+APP_VERSION: Final[str] = "2.0.2"
 
 GITHUB_REPO_OWNER: Final[str] = "Adib-Bahaudin"
 GITHUB_REPO_NAME: Final[str] = "Rebuild-PointOfSale"
-UPDATE_FEED_URL: Final[str] = (
+GITHUB_REPO_URL: Final[str] = (
     f"https://github.com/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}"
-    "/releases/latest/download/"
 )
-MANUAL_RELEASE_URL: Final[str] = (
-    f"https://github.com/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}/releases/latest/"
-)
+UPDATE_FEED_URL: Final[str] = GITHUB_REPO_URL
+MANUAL_RELEASE_URL: Final[str] = f"{GITHUB_REPO_URL}/releases/latest/"
 
 MAX_AUTO_UPDATE_MAJOR_GAP: Final[int] = 0
 MAX_AUTO_UPDATE_MINOR_GAP: Final[int] = 3
@@ -41,7 +38,7 @@ def detect_production_mode() -> bool:
         1. Override opsional dari environment variable APP_ENV ('production' / 'development').
         2. Atribut sys.frozen untuk runtime PyInstaller atau cx_Freeze.
         3. Variabel global '__compiled__' untuk distribusi terkompilasi Nuitka.
-        4. Ekstensi file modul saat ini ('.pyd' atau '.so') dan pengecekan cython.compiled.
+        4. Ekstensi file modul saat ini ('.pyd' atau '.so') untuk modul ekstensi terkompilasi.
 
     Returns:
         bool: True jika aplikasi berjalan dalam mode produksi, False jika mode pengembangan.
@@ -61,14 +58,6 @@ def detect_production_mode() -> bool:
     current_suffix = Path(__file__).suffix.lower()
     if current_suffix in {".pyd", ".so"}:
         return True
-
-    try:
-        cython_mod = importlib.import_module("cython")
-
-        if getattr(cython_mod, "compiled", False):
-            return True
-    except (ImportError, AttributeError):
-        pass
 
     return False
 

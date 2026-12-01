@@ -103,10 +103,13 @@ def is_manual_update_required(current_version: str, target_version: str) -> bool
 
 
 def _create_update_manager(feed_url: str) -> object:
-    """Membuat instance Velopack UpdateManager secara dinamis.
+    """Membuat instance Velopack UpdateManager dengan sumber pembaruan yang sesuai.
+
+    Menggunakan GithubSource untuk repositori GitHub agar Velopack mengambil
+    feed rilis melalui GitHub Releases API dan bukan HttpSource statis.
 
     Args:
-        feed_url: URL direktori feed rilis Velopack.
+        feed_url: URL repositori GitHub atau URL direktori feed rilis Velopack.
 
     Returns:
         Instance UpdateManager dari pustaka velopack.
@@ -118,7 +121,35 @@ def _create_update_manager(feed_url: str) -> object:
     manager_cls = getattr(velopack_mod, "UpdateManager", None)
     if not callable(manager_cls):
         raise RuntimeError("Kelas velopack.UpdateManager tidak ditemukan.")
-    return manager_cls(feed_url)
+
+    normalized_url = feed_url.rstrip("/")
+    if "github.com/" in normalized_url:
+        repo_url = normalized_url.split("/releases", maxsplit=1)[0]
+        github_source_cls = getattr(velopack_mod, "GithubSource", None)
+        if callable(github_source_cls):
+            try:
+                source = github_source_cls(repo_url, None, False)
+            except TypeError:
+                source = github_source_cls(repo_url)
+            return manager_cls(source)
+        return manager_cls(repo_url)
+
+    return manager_cls(normalized_url)
+
+
+def _get_target_release(update_info: object) -> object | None:
+    """Mengambil objek TargetFullRelease dari UpdateInfo lintas konvensi penamaan.
+
+    Args:
+        update_info: Objek UpdateInfo hasil check_for_updates.
+
+    Returns:
+        Objek aset rilis target atau None jika tidak ditemukan.
+    """
+    target_release = getattr(update_info, "TargetFullRelease", None)
+    if target_release is None:
+        target_release = getattr(update_info, "target_full_release", None)
+    return target_release
 
 
 def _extract_target_version(update_info: object) -> str:
@@ -130,10 +161,12 @@ def _extract_target_version(update_info: object) -> str:
     Returns:
         String versi target atau string kosong jika tidak ditemukan.
     """
-    target_release = getattr(update_info, "TargetFullRelease", None)
+    target_release = _get_target_release(update_info)
     if target_release is None:
         return ""
     version_value = getattr(target_release, "Version", "")
+    if not version_value:
+        version_value = getattr(target_release, "version", "")
     return str(version_value) if version_value else ""
 
 
@@ -145,7 +178,7 @@ def apply_update_and_restart(
 
     Args:
         update_info: Objek UpdateInfo yang sudah berhasil diunduh.
-        feed_url: URL feed rilis Velopack.
+        feed_url: URL repositori atau feed rilis Velopack.
 
     Raises:
         RuntimeError: Jika metode apply_updates_and_restart gagal dijalankan.
@@ -158,7 +191,7 @@ def apply_update_and_restart(
     try:
         apply_method(update_info)
     except TypeError:
-        target_release = getattr(update_info, "TargetFullRelease", None)
+        target_release = _get_target_release(update_info)
         if target_release is None:
             raise
         apply_method(target_release)

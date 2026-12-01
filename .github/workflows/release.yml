@@ -106,7 +106,7 @@ jobs:
               file_path.unlink(missing_ok=True)
 
       - name: Upload hasil build Velopack sebagai Artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: barokahpos-velopack-releases
           path: releases/*
