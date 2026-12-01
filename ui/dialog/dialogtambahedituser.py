@@ -7,14 +7,15 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
     QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QLineEdit,
     QListView,
     QProgressBar,
@@ -23,19 +24,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-try:
-    from PySide6.QtSvg import QSvgRenderer
-except ImportError:  # pragma: no cover - QtSvg normalnya ikut terpasang
-    QSvgRenderer = None  # type: ignore[assignment,misc]
-
 from core.user_backend import MIN_ACCESS_KEY_LENGTH
 from ui.pengaturan_user import UserRecord
 from util.customdialog import CustomDialog
+from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
 
-# ---------------------------------------------------------------------------
-# Palet warna (Catppuccin Mocha + aksen neon)
-# ---------------------------------------------------------------------------
 NEON_VIOLET = "#A78BFA"
 NEON_INDIGO = "#6366F1"
 NEON_CYAN = "#22D3EE"
@@ -52,9 +46,6 @@ ROLE_META: dict[str, tuple[str, str]] = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Ikon SVG inline (gaya garis, viewBox 24x24)
-# ---------------------------------------------------------------------------
 SVG_USER = (
     '<circle cx="12" cy="8" r="4"/>'
     '<path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>'
@@ -127,30 +118,7 @@ def _svg_pixmap(svg: str, size: int, scale: float = 2.0) -> QPixmap:
     Returns:
         QPixmap transparan berisi ikon.
     """
-    px = max(1, int(size * scale))
-    pixmap = QPixmap(px, px)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    data = QByteArray(svg.encode("utf-8"))
-
-    if QSvgRenderer is not None:
-        renderer = QSvgRenderer(data)
-        if renderer.isValid():
-            painter = QPainter(pixmap)
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            renderer.render(painter)
-            painter.end()
-    else:
-        loaded = QPixmap()
-        if loaded.loadFromData(data):
-            pixmap = loaded.scaled(
-                px,
-                px,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-
-    pixmap.setDevicePixelRatio(scale)
-    return pixmap
+    return render_svg_pixmap(svg, size=size, dpr=scale)
 
 
 @lru_cache(maxsize=64)
@@ -166,7 +134,7 @@ def _svg_icon(body: str, color: str, size: int = 18, stroke: float = 2.0) -> QIc
     Returns:
         Objek QIcon siap pakai.
     """
-    return QIcon(_svg_pixmap(_svg_markup(body, color, stroke), size))
+    return build_svg_icon(_svg_markup(body, color, stroke), size=size)
 
 
 def _svg_temp_file(name: str, svg: str) -> str:
@@ -206,6 +174,24 @@ def _apply_glow(widget: QWidget, color: str, blur: int = 24, dy: int = 4) -> Non
     effect.setOffset(0, dy)
     effect.setColor(glow_color)
     widget.setGraphicsEffect(effect)
+
+
+def _refit_dialog(dialog: QWidget) -> None:
+    """Menyesuaikan ulang tinggi dialog setelah elemen muncul atau disembunyikan.
+
+    Mencegah kolom input terhimpit ketika label eror/petunjuk ditampilkan.
+
+    Args:
+        dialog: Dialog (turunan CustomDialog) yang memiliki ``content_widget``.
+    """
+    content = getattr(dialog, "content_widget", None)
+    layout = content.layout() if content is not None else None
+    if layout is not None:
+        layout.activate()
+    dialog.adjustSize()
+    needed = max(dialog.minimumSizeHint().height(), dialog.sizeHint().height())
+    if dialog.height() < needed:
+        dialog.resize(dialog.width(), needed)
 
 
 def _rgba(hex_color: str, alpha: float) -> str:
@@ -344,9 +330,6 @@ class DialogTambahEditUser(CustomDialog):
         self._apply_styles()
         self._update_role_hint()
 
-    # ------------------------------------------------------------------
-    # Penyusunan UI
-    # ------------------------------------------------------------------
     def _build_header(self) -> QFrame:
         """Membuat banner kepala dialog bergradasi dengan lencana ikon SVG."""
         header = QFrame(self.content_widget)
@@ -436,6 +419,7 @@ class DialogTambahEditUser(CustomDialog):
         main_layout = QVBoxLayout()
         main_layout.setContentsMargins(20, 18, 20, 20)
         main_layout.setSpacing(14)
+        main_layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
 
         main_layout.addWidget(self._build_header())
 
@@ -445,7 +429,6 @@ class DialogTambahEditUser(CustomDialog):
         form_layout.setContentsMargins(18, 16, 18, 18)
         form_layout.setSpacing(6)
 
-        # --- Nama pengguna -------------------------------------------------
         self._name_input.setObjectName("formLineEdit")
         self._name_input.setPlaceholderText("Contoh: Kasir Shift Pagi")
         self._name_input.setMinimumHeight(40)
@@ -455,7 +438,6 @@ class DialogTambahEditUser(CustomDialog):
             QLineEdit.ActionPosition.LeadingPosition,
         )
 
-        # --- Peran ---------------------------------------------------------
         self._role_combo.setObjectName("formComboBox")
         self._role_combo.setMinimumHeight(40)
         self._role_combo.setIconSize(QSize(18, 18))
@@ -481,7 +463,6 @@ class DialogTambahEditUser(CustomDialog):
         form_layout.addSpacing(2)
         form_layout.addWidget(self._role_hint)
 
-        # --- Kredensial (khusus mode tambah) -------------------------------
         if not self.is_edit_mode:
             form_layout.addSpacing(6)
             form_layout.addWidget(
@@ -539,7 +520,6 @@ class DialogTambahEditUser(CustomDialog):
 
         main_layout.addWidget(form_card)
 
-        # --- Pesan eror ----------------------------------------------------
         self._error_frame.setObjectName("errorFrame")
         error_layout = QHBoxLayout(self._error_frame)
         error_layout.setContentsMargins(12, 9, 12, 9)
@@ -554,7 +534,6 @@ class DialogTambahEditUser(CustomDialog):
         self._error_frame.hide()
         main_layout.addWidget(self._error_frame)
 
-        # --- Tombol aksi ---------------------------------------------------
         button_row = QHBoxLayout()
         button_row.setSpacing(10)
         button_row.addStretch(1)
@@ -608,9 +587,6 @@ class DialogTambahEditUser(CustomDialog):
             self._confirm_key_input.textChanged.connect(self._clear_error)
             self._confirm_key_input.textChanged.connect(self._update_match_hint)
 
-    # ------------------------------------------------------------------
-    # Umpan balik visual (tidak memengaruhi validasi)
-    # ------------------------------------------------------------------
     def _update_role_hint(self) -> None:
         """Memperbarui keterangan dan warna aksen sesuai peran terpilih."""
         role = str(self._role_combo.currentData() or "KASIR")
@@ -690,7 +666,9 @@ class DialogTambahEditUser(CustomDialog):
             return
         confirm_val = self._confirm_key_input.text().strip()
         if not confirm_val:
-            self._match_label.hide()
+            if self._match_label.isVisible():
+                self._match_label.hide()
+                _refit_dialog(self)
             return
         if confirm_val == self._key_input.text().strip():
             self._match_label.setText("✓  Kunci akses cocok")
@@ -701,11 +679,10 @@ class DialogTambahEditUser(CustomDialog):
         self._match_label.setStyleSheet(
             f"color: {color}; font-size: 11px; font-weight: 600; padding: 2px 2px 0 2px;"
         )
-        self._match_label.show()
+        if not self._match_label.isVisible():
+            self._match_label.show()
+            _refit_dialog(self)
 
-    # ------------------------------------------------------------------
-    # Gaya
-    # ------------------------------------------------------------------
     def _apply_styles(self) -> None:
         """Menerapkan lembar gaya QSS konsisten pada seluruh komponen dialog."""
         arrow_path = _svg_temp_file(
@@ -918,9 +895,6 @@ class DialogTambahEditUser(CustomDialog):
         """
         self.content_widget.setStyleSheet(qss.replace("@ARROW_RULE@", arrow_rule))
 
-    # ------------------------------------------------------------------
-    # Validasi & hasil (logika tidak diubah)
-    # ------------------------------------------------------------------
     def _show_error(self, message: str) -> None:
         """Menampilkan pesan kesalahan validasi pada label eror dialog.
 
@@ -929,12 +903,14 @@ class DialogTambahEditUser(CustomDialog):
         """
         self._error_label.setText(message)
         self._error_frame.show()
+        _refit_dialog(self)
 
     def _clear_error(self) -> None:
         """Menyembunyikan label kesalahan ketika pengguna memperbaiki input."""
         if self._error_frame.isVisible():
             self._error_label.clear()
             self._error_frame.hide()
+            _refit_dialog(self)
 
     def _handle_submit(self) -> None:
         """Memvalidasi seluruh kolom formulir sebelum menerima hasil dialog."""
