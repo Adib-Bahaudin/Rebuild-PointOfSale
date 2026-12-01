@@ -17,7 +17,7 @@ from PySide6.QtCore import QCoreApplication, QStandardPaths
 APP_NAME: Final[str] = "BarokahPOS"
 APP_ID: Final[str] = "BarokahPOS"
 ORGANIZATION_NAME: Final[str] = "Barokah"
-APP_VERSION: Final[str] = "2.0.3"
+APP_VERSION: Final[str] = "2.0.4"
 
 GITHUB_REPO_OWNER: Final[str] = "Adib-Bahaudin"
 GITHUB_REPO_NAME: Final[str] = "Rebuild-PointOfSale"
@@ -27,8 +27,8 @@ GITHUB_REPO_URL: Final[str] = (
 UPDATE_FEED_URL: Final[str] = GITHUB_REPO_URL
 MANUAL_RELEASE_URL: Final[str] = f"{GITHUB_REPO_URL}/releases/latest/"
 
-MAX_AUTO_UPDATE_MAJOR_GAP: Final[int] = 0
-MAX_AUTO_UPDATE_MINOR_GAP: Final[int] = 3
+MAX_AUTO_UPDATE_MAJOR_GAP: Final[int] = 1
+MAX_AUTO_UPDATE_MINOR_GAP: Final[int] = 5
 
 
 def detect_production_mode() -> bool:
