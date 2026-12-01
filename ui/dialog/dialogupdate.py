@@ -3,6 +3,11 @@
 Modul ini menampilkan antarmuka pemblokiran modal saat ditemukan versi baru
 yang wajib dipasang, baik melalui pembaruan otomatis Velopack maupun tautan
 unduhan manual jika versi terpasang tertinggal terlalu jauh.
+
+Catatan tampilan:
+    Seluruh ikon dirender dari SVG inline (tanpa file eksternal) melalui
+    util.helper.svg_helper.render_svg_pixmap, sedangkan efek neon memakai
+    QGraphicsDropShadowEffect dan gradasi memakai qlineargradient di QSS.
 """
 
 from __future__ import annotations
@@ -10,10 +15,16 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QCloseEvent, QDesktopServices, QKeyEvent
+from PySide6.QtGui import (
+    QCloseEvent,
+    QColor,
+    QDesktopServices,
+    QKeyEvent,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
+    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
     QProgressBar,
@@ -29,8 +40,84 @@ from core.updater_backend import (
     apply_update_and_restart,
 )
 from util.customdialog import CustomDialog
+from util.helper.svg_helper import render_svg_pixmap
 
 logger = logging.getLogger(__name__)
+
+
+_SVG_AUTO_HERO = """
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="0.55" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#A855F7"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#g)"/>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="none"
+        stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1.5"/>
+  <path d="M32 15 v22" stroke="#FFFFFF" stroke-width="4.5"
+        stroke-linecap="round"/>
+  <path d="M22 29 l10 10 l10 -10" fill="none" stroke="#FFFFFF"
+        stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18 45 h28" stroke="#FFFFFF" stroke-width="4.5"
+        stroke-linecap="round" stroke-opacity="0.85"/>
+</svg>
+"""
+
+_SVG_MANUAL_HERO = """
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FB7185"/>
+      <stop offset="0.55" stop-color="#F43F5E"/>
+      <stop offset="1" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#g)"/>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="none"
+        stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1.5"/>
+  <path d="M32 14 L50 46 H14 Z" fill="none" stroke="#FFFFFF"
+        stroke-width="4" stroke-linejoin="round"/>
+  <path d="M32 26 v9" stroke="#FFFFFF" stroke-width="4.5"
+        stroke-linecap="round"/>
+  <circle cx="32" cy="41" r="2.6" fill="#FFFFFF"/>
+</svg>
+"""
+
+_SVG_ARROW = """
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -12 48 48">
+  <defs>
+    <linearGradient id="a" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#585B70"/>
+      <stop offset="1" stop-color="{accent}"/>
+    </linearGradient>
+  </defs>
+  <path d="M4 12 H40" stroke="url(#a)" stroke-width="3"
+        stroke-linecap="round" stroke-dasharray="2 5"/>
+  <path d="M34 5 L43 12 L34 19" fill="none" stroke="{accent}"
+        stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+"""
+
+_SVG_DOT = """
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12">
+  <circle cx="6" cy="6" r="5" fill="{color}" fill-opacity="0.25"/>
+  <circle cx="6" cy="6" r="3" fill="{color}"/>
+</svg>
+"""
+
+_SVG_SHIELD = """
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path d="M12 2.5 L20 5.5 V11.5 C20 16.3 16.6 20.2 12 21.5
+           C7.4 20.2 4 16.3 4 11.5 V5.5 Z"
+        fill="#A6E3A1" fill-opacity="0.18" stroke="#A6E3A1"
+        stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M8.5 12 l2.4 2.4 l4.6 -4.8" fill="none" stroke="#A6E3A1"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+"""
 
 
 class DialogUpdateWajib(CustomDialog):
@@ -60,8 +147,11 @@ class DialogUpdateWajib(CustomDialog):
             result.status == UpdateStatus.MANUAL_UPDATE_REQUIRED
         )
 
+        self._accent: str = "#F43F5E" if self._is_manual_mode else "#3B82F6"
+        self._accent_glow: str = "#FB7185" if self._is_manual_mode else "#22D3EE"
+
         self.setWindowModality(Qt.WindowModality.ApplicationModal)
-        self.setFixedWidth(480)
+        self.setFixedWidth(500)
         self.setWindowTitle(
             "Pembaruan Manual Diperlukan"
             if self._is_manual_mode
@@ -79,29 +169,103 @@ class DialogUpdateWajib(CustomDialog):
 
         self._setup_ui()
         self._apply_styles()
+        self._apply_effects()
         self._connect_signals()
+
+    def _svg_label(
+        self,
+        svg: str,
+        width: int,
+        height: int,
+        parent: QWidget | None = None,
+    ) -> QLabel:
+        """Membuat QLabel berisi ikon SVG.
+
+        Args:
+            svg: Kode SVG mentah.
+            width: Lebar ikon.
+            height: Tinggi ikon.
+            parent: Widget induk opsional.
+
+        Returns:
+            QLabel yang menampilkan ikon.
+        """
+        dpr = max(1.0, self.devicePixelRatioF())
+        label = QLabel(parent or self)
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        label.setPixmap(render_svg_pixmap(svg, size=max(width, height), dpr=dpr))
+        label.setFixedSize(width, height)
+        label.setStyleSheet("background: transparent;")
+        return label
+
+    @staticmethod
+    def _glow(color: str, blur: int = 28, alpha: int = 150) -> QGraphicsDropShadowEffect:
+        """Membuat efek glow neon.
+
+        Args:
+            color: Warna heksadesimal glow.
+            blur: Radius blur.
+            alpha: Transparansi glow (0-255).
+
+        Returns:
+            Objek QGraphicsDropShadowEffect yang siap dipasang.
+        """
+        effect = QGraphicsDropShadowEffect()
+        qcolor = QColor(color)
+        qcolor.setAlpha(alpha)
+        effect.setColor(qcolor)
+        effect.setBlurRadius(blur)
+        effect.setOffset(0, 0)
+        return effect
 
     def _setup_ui(self) -> None:
         """Menyusun tata letak dan komponen antarmuka dialog."""
         main_layout = QVBoxLayout()
-        main_layout.setContentsMargins(24, 22, 24, 22)
-        main_layout.setSpacing(14)
+        main_layout.setContentsMargins(26, 24, 26, 24)
+        main_layout.setSpacing(16)
+
+        header_row = QHBoxLayout()
+        header_row.setContentsMargins(0, 0, 0, 0)
+        header_row.setSpacing(16)
+
+        self._hero_icon = self._svg_label(
+            _SVG_MANUAL_HERO if self._is_manual_mode else _SVG_AUTO_HERO,
+            60,
+            60,
+        )
+        header_row.addWidget(self._hero_icon, 0, Qt.AlignmentFlag.AlignTop)
+
+        header_text_col = QVBoxLayout()
+        header_text_col.setContentsMargins(0, 0, 0, 0)
+        header_text_col.setSpacing(8)
 
         badge_text = (
             "VERSI TERTINGGAL JAUH"
             if self._is_manual_mode
             else "PEMBARUAN WAJIB"
         )
-        self._status_badge = QLabel(badge_text, self)
-        self._status_badge.setObjectName(
+        badge_container = QFrame(self)
+        badge_container.setObjectName(
             "manualBadge" if self._is_manual_mode else "autoBadge"
         )
-        self._status_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._status_badge.setFixedHeight(26)
+        badge_container.setFixedHeight(26)
+        badge_layout = QHBoxLayout(badge_container)
+        badge_layout.setContentsMargins(10, 0, 12, 0)
+        badge_layout.setSpacing(6)
+        badge_layout.addWidget(
+            self._svg_label(
+                _SVG_DOT.format(color=self._accent_glow), 10, 10, badge_container
+            )
+        )
+        self._status_badge = QLabel(badge_text, badge_container)
+        self._status_badge.setObjectName("badgeText")
+        self._status_badge.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        badge_layout.addWidget(self._status_badge)
+        self._badge_container = badge_container
 
         badge_row = QHBoxLayout()
         badge_row.setContentsMargins(0, 0, 0, 0)
-        badge_row.addWidget(self._status_badge)
+        badge_row.addWidget(badge_container)
         badge_row.addStretch()
 
         title_text = (
@@ -112,6 +276,10 @@ class DialogUpdateWajib(CustomDialog):
         self._title_label = QLabel(title_text, self)
         self._title_label.setObjectName("updateTitle")
         self._title_label.setWordWrap(True)
+
+        header_text_col.addLayout(badge_row)
+        header_text_col.addWidget(self._title_label)
+        header_row.addLayout(header_text_col, 1)
 
         desc_text = (
             "Versi aplikasi yang terpasang saat ini sudah tertinggal terlalu jauh "
@@ -130,31 +298,44 @@ class DialogUpdateWajib(CustomDialog):
         self._version_box = QFrame(self)
         self._version_box.setObjectName("versionCard")
         version_layout = QHBoxLayout(self._version_box)
-        version_layout.setContentsMargins(16, 12, 16, 12)
+        version_layout.setContentsMargins(18, 14, 18, 14)
         version_layout.setSpacing(12)
 
         current_col = self._build_version_column(
-            "Versi Terpasang",
+            "VERSI TERPASANG",
             f"v{self._result.current_version}",
             "currentVersionValue",
         )
-        arrow_label = QLabel("→", self._version_box)
+        arrow_label = self._svg_label(
+            _SVG_ARROW.format(accent=self._accent_glow), 48, 24, self._version_box
+        )
         arrow_label.setObjectName("versionArrow")
-        arrow_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         target_col = self._build_version_column(
-            "Versi Terbaru",
+            "VERSI TERBARU",
             f"v{self._result.target_version}",
             "targetVersionValue",
         )
 
         version_layout.addLayout(current_col, 1)
-        version_layout.addWidget(arrow_label)
+        version_layout.addWidget(arrow_label, 0, Qt.AlignmentFlag.AlignCenter)
         version_layout.addLayout(target_col, 1)
+
+        safety_row = QHBoxLayout()
+        safety_row.setContentsMargins(2, 0, 0, 0)
+        safety_row.setSpacing(8)
+        safety_row.addWidget(self._svg_label(_SVG_SHIELD, 16, 16))
+        safety_label = QLabel("Data transaksi & database tetap aman", self)
+        safety_label.setObjectName("safetyLabel")
+        safety_row.addWidget(safety_label)
+        safety_row.addStretch()
 
         self._progress_label = QLabel("", self)
         self._progress_label.setObjectName("progressStatusLabel")
         self._progress_label.setWordWrap(True)
+        self._progress_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
         self._progress_label.hide()
 
         self._progress_bar = QProgressBar(self)
@@ -162,16 +343,21 @@ class DialogUpdateWajib(CustomDialog):
         self._progress_bar.setRange(0, 100)
         self._progress_bar.setValue(0)
         self._progress_bar.setTextVisible(True)
-        self._progress_bar.setFixedHeight(20)
+        self._progress_bar.setFormat("%p%")
+        self._progress_bar.setFixedHeight(14)
         self._progress_bar.hide()
 
+        divider = QFrame(self)
+        divider.setObjectName("divider")
+        divider.setFixedHeight(1)
+
         button_row = QHBoxLayout()
-        button_row.setSpacing(10)
+        button_row.setSpacing(12)
 
         self._exit_btn = QPushButton("Keluar Aplikasi", self)
         self._exit_btn.setObjectName("exitButton")
         self._exit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._exit_btn.setFixedHeight(38)
+        self._exit_btn.setFixedHeight(42)
 
         primary_text = (
             "Buka Halaman Unduhan"
@@ -183,18 +369,18 @@ class DialogUpdateWajib(CustomDialog):
             "manualActionButton" if self._is_manual_mode else "primaryActionButton"
         )
         self._primary_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._primary_btn.setFixedHeight(38)
+        self._primary_btn.setFixedHeight(42)
 
         button_row.addWidget(self._exit_btn, 1)
         button_row.addWidget(self._primary_btn, 2)
 
-        main_layout.addLayout(badge_row)
-        main_layout.addWidget(self._title_label)
+        main_layout.addLayout(header_row)
         main_layout.addWidget(self._desc_label)
         main_layout.addWidget(self._version_box)
+        main_layout.addLayout(safety_row)
         main_layout.addWidget(self._progress_label)
         main_layout.addWidget(self._progress_bar)
-        main_layout.addSpacing(4)
+        main_layout.addWidget(divider)
         main_layout.addLayout(button_row)
 
         self.setLayout(main_layout)
@@ -216,7 +402,7 @@ class DialogUpdateWajib(CustomDialog):
             Objek QVBoxLayout berisi label keterangan dan nilai versi.
         """
         col = QVBoxLayout()
-        col.setSpacing(2)
+        col.setSpacing(4)
 
         caption_label = QLabel(caption, self._version_box)
         caption_label.setObjectName("versionCaption")
@@ -230,145 +416,189 @@ class DialogUpdateWajib(CustomDialog):
         col.addWidget(value_label)
         return col
 
+    def _apply_effects(self) -> None:
+        """Memasang efek glow neon pada elemen utama."""
+        self._hero_icon.setGraphicsEffect(self._glow(self._accent_glow, 36, 140))
+        self._primary_btn.setGraphicsEffect(self._glow(self._accent_glow, 30, 120))
+        self._version_box.setGraphicsEffect(self._glow(self._accent, 26, 60))
+
     def _apply_styles(self) -> None:
-        """Menerapkan lembar gaya QSS konsisten dengan tema gelap aplikasi."""
+        """Menerapkan lembar gaya QSS bertema gelap dengan aksen neon/gradasi."""
         self.content_widget.setStyleSheet(
             """
             QWidget#CustomDialogContent {
-                background-color: #181825;
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #1B1B2F, stop:0.6 #161625, stop:1 #12121C);
             }
-            QLabel#autoBadge {
-                background-color: rgba(59, 130, 246, 0.18);
-                color: #60A5FA;
-                border: 1px solid rgba(96, 165, 250, 0.4);
-                border-radius: 6px;
-                padding: 0px 10px;
-                font-size: 11px;
-                font-weight: 700;
-                letter-spacing: 0.5px;
+            QWidget { font-family: "Segoe UI", "Inter", sans-serif; }
+
+            /* ---------- Badge ---------- */
+            QFrame#autoBadge {
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 rgba(34, 211, 238, 0.20), stop:1 rgba(168, 85, 247, 0.20));
+                border: 1px solid rgba(34, 211, 238, 0.55);
+                border-radius: 13px;
             }
-            QLabel#manualBadge {
-                background-color: rgba(243, 139, 168, 0.18);
-                color: #F38BA8;
-                border: 1px solid rgba(243, 139, 168, 0.45);
-                border-radius: 6px;
-                padding: 0px 10px;
-                font-size: 11px;
-                font-weight: 700;
-                letter-spacing: 0.5px;
+            QFrame#manualBadge {
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 rgba(251, 113, 133, 0.22), stop:1 rgba(245, 158, 11, 0.18));
+                border: 1px solid rgba(251, 113, 133, 0.6);
+                border-radius: 13px;
             }
+            QFrame#autoBadge QLabel#badgeText {
+                color: #67E8F9;
+            }
+            QFrame#manualBadge QLabel#badgeText {
+                color: #FDA4AF;
+            }
+            QLabel#badgeText {
+                background: transparent;
+                font-size: 10px;
+                font-weight: 800;
+                letter-spacing: 1.2px;
+            }
+
+            /* ---------- Teks ---------- */
             QLabel#updateTitle {
-                color: #CDD6F4;
-                font-size: 17px;
-                font-weight: 700;
+                color: #F5F7FF;
+                font-size: 18px;
+                font-weight: 800;
                 background: transparent;
             }
             QLabel#updateDescription {
                 color: #A6ADC8;
                 font-size: 13px;
-                line-height: 1.45;
                 background: transparent;
             }
-            QFrame#versionCard {
-                background-color: #11111B;
-                border: 1px solid #313244;
-                border-radius: 8px;
-            }
-            QLabel#versionCaption {
-                color: #6C7086;
-                font-size: 11px;
+            QLabel#safetyLabel {
+                color: #94E2B4;
+                font-size: 12px;
                 font-weight: 600;
                 background: transparent;
             }
+
+            /* ---------- Kartu versi ---------- */
+            QFrame#versionCard {
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #14141F, stop:1 #1A1A2C);
+                border: 1px solid #2E2F45;
+                border-radius: 12px;
+            }
+            QLabel#versionCaption {
+                color: #6C7086;
+                font-size: 10px;
+                font-weight: 700;
+                letter-spacing: 1px;
+                background: transparent;
+            }
             QLabel#currentVersionValue {
-                color: #BAC2DE;
-                font-size: 16px;
-                font-weight: 700;
-                background: transparent;
-            }
-            QLabel#targetVersionValue {
-                color: #A6E3A1;
-                font-size: 16px;
-                font-weight: 700;
-                background: transparent;
-            }
-            QLabel#versionArrow {
-                color: #585B70;
+                color: #9AA0BC;
                 font-size: 18px;
                 font-weight: 700;
                 background: transparent;
             }
+            QLabel#targetVersionValue {
+                color: #4ADE80;
+                font-size: 20px;
+                font-weight: 800;
+                background: transparent;
+            }
+
+            /* ---------- Progres ---------- */
             QLabel#progressStatusLabel {
-                color: #9399B2;
+                color: #B4BEFE;
                 font-size: 12px;
                 background: transparent;
             }
             QProgressBar#updateProgressBar {
-                background-color: #11111B;
-                border: 1px solid #313244;
-                border-radius: 6px;
-                color: #CDD6F4;
-                font-size: 11px;
-                font-weight: 700;
+                background-color: #10101A;
+                border: 1px solid #2E2F45;
+                border-radius: 7px;
+                color: #FFFFFF;
+                font-size: 9px;
+                font-weight: 800;
                 text-align: center;
             }
             QProgressBar#updateProgressBar::chunk {
-                background-color: #3B82F6;
-                border-radius: 5px;
-            }
-            QPushButton#primaryActionButton {
-                background-color: #3B82F6;
-                color: #FFFFFF;
-                border: none;
                 border-radius: 6px;
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #22D3EE, stop:0.5 #3B82F6, stop:1 #A855F7);
+            }
+
+            QFrame#divider {
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 rgba(49, 50, 68, 0), stop:0.5 #3A3B55,
+                    stop:1 rgba(49, 50, 68, 0));
+                border: none;
+            }
+
+            /* ---------- Tombol utama (auto) ---------- */
+            QPushButton#primaryActionButton {
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #06B6D4, stop:0.5 #3B82F6, stop:1 #8B5CF6);
+                color: #FFFFFF;
+                border: 1px solid rgba(255, 255, 255, 0.18);
+                border-radius: 10px;
                 font-size: 13px;
-                font-weight: 700;
-                padding: 0px 16px;
+                font-weight: 800;
+                padding: 0px 18px;
             }
             QPushButton#primaryActionButton:hover {
-                background-color: #2563EB;
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #22D3EE, stop:0.5 #60A5FA, stop:1 #A78BFA);
             }
             QPushButton#primaryActionButton:pressed {
-                background-color: #1D4ED8;
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #0891B2, stop:0.5 #1D4ED8, stop:1 #6D28D9);
             }
             QPushButton#primaryActionButton:disabled {
-                background-color: #313244;
-                color: #6C7086;
+                background-color: #262738;
+                color: #7F849C;
+                border: 1px solid #313244;
             }
+
+            /* ---------- Tombol utama (manual) ---------- */
             QPushButton#manualActionButton {
-                background-color: #F38BA8;
-                color: #11111B;
-                border: none;
-                border-radius: 6px;
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #F43F5E, stop:0.6 #FB7185, stop:1 #F59E0B);
+                color: #FFFFFF;
+                border: 1px solid rgba(255, 255, 255, 0.18);
+                border-radius: 10px;
                 font-size: 13px;
-                font-weight: 700;
-                padding: 0px 16px;
+                font-weight: 800;
+                padding: 0px 18px;
             }
             QPushButton#manualActionButton:hover {
-                background-color: #EBA0AC;
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #FB7185, stop:0.6 #FDA4AF, stop:1 #FBBF24);
             }
             QPushButton#manualActionButton:pressed {
-                background-color: #D20F39;
-                color: #FFFFFF;
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #BE123C, stop:0.6 #E11D48, stop:1 #D97706);
             }
+
+            /* ---------- Tombol keluar ---------- */
             QPushButton#exitButton {
-                background-color: #313244;
+                background-color: rgba(255, 255, 255, 0.04);
                 color: #CDD6F4;
-                border: 1px solid #45475A;
-                border-radius: 6px;
+                border: 1px solid #3A3B55;
+                border-radius: 10px;
                 font-size: 13px;
                 font-weight: 600;
                 padding: 0px 14px;
             }
             QPushButton#exitButton:hover {
-                background-color: #45475A;
+                background-color: rgba(243, 139, 168, 0.12);
+                border: 1px solid rgba(243, 139, 168, 0.55);
+                color: #F5C2D0;
             }
             QPushButton#exitButton:pressed {
-                background-color: #585B70;
+                background-color: rgba(243, 139, 168, 0.22);
             }
             QPushButton#exitButton:disabled {
-                background-color: #1E1E2E;
+                background-color: transparent;
                 color: #585B70;
+                border: 1px solid #262738;
             }
             """
         )
