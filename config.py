@@ -17,7 +17,7 @@ from PySide6.QtCore import QCoreApplication, QStandardPaths
 APP_NAME: Final[str] = "BarokahPOS"
 APP_ID: Final[str] = "BarokahPOS"
 ORGANIZATION_NAME: Final[str] = "Barokah"
-APP_VERSION: Final[str] = "2.0.2"
+APP_VERSION: Final[str] = "2.0.3"
 
 GITHUB_REPO_OWNER: Final[str] = "Adib-Bahaudin"
 GITHUB_REPO_NAME: Final[str] = "Rebuild-PointOfSale"
