@@ -272,6 +272,11 @@ class AccessKeyInput(QFrame):
         """
         return self.input_field.text().strip()
 
+    def clear_key(self) -> None:
+        """Mengosongkan kolom input Access Key dan mengembalikan mode tersembunyi."""
+        self.input_field.clear()
+        self._hide_key()
+
 
 class LoginContent(QFrame):
     """Kartu utama antarmuka login dengan aksen neon, ikon SVG, dan efek elevasi.
@@ -658,6 +663,11 @@ class LoginPage(QWidget):
         self._main_layout.addLayout(content_center_layout)
         self._main_layout.addItem(bottom_spacer)
         self._main_layout.addWidget(self.footer_container)
+
+    def clear_input(self) -> None:
+        """Mengosongkan input Access Key dan memfokuskan kembali kolom input."""
+        self.content_container.key_input.clear_key()
+        self.content_container.key_input.input_field.setFocus()
 
     def paintEvent(self, event: QPaintEvent) -> None:
         """Menggambar latar belakang gelap dengan pendaran gradien neon dan pola grid halus."""

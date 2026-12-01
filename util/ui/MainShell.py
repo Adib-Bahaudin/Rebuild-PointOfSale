@@ -69,9 +69,11 @@ class MainShell(FramelessMainWindow):
 
     Signals:
         page_changed: Dipancarkan saat navigasi halaman berubah membawa key pengenal menu.
+        logout_requested: Dipancarkan saat pengguna menekan tombol keluar pada sidebar.
     """
 
     page_changed = Signal(str)
+    logout_requested = Signal()
 
     def __init__(
         self,
@@ -112,6 +114,7 @@ class MainShell(FramelessMainWindow):
         self.set_content_widget(self._container)
 
         self.sidebar.nav_changed.connect(self.navigate_to)
+        self.sidebar.logout_requested.connect(self.logout_requested.emit)
 
     def start_background_update_check(self, delay_ms: int = 1500) -> None:
         """Menjadwalkan pemeriksaan pembaruan aplikasi otomatis di latar belakang.

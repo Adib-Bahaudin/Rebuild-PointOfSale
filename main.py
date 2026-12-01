@@ -21,9 +21,11 @@ from PySide6.QtCore import (
     QPropertyAnimation,
 )
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 
 from config import (
+    APP_DATA_DIR,
+    APP_ID,
     APP_NAME,
     APP_VERSION,
     DEFAULT_DB_PATH,
@@ -34,6 +36,7 @@ from config import (
 )
 from core.logging_config import setup_logging
 from core.login_auth import LoginAuthService
+from core.single_instance import SingleInstanceGuard, bring_window_to_front
 from ui.customwindowtitlebar import (
     ICON_PATHS,
     FramelessMainWindow,
@@ -128,6 +131,17 @@ def main() -> int:
 
     app = QApplication(sys.argv)
 
+    single_instance = SingleInstanceGuard(
+        app_key=f"{ORGANIZATION_NAME}_{APP_ID}",
+        lock_dir=APP_DATA_DIR,
+        parent=app,
+    )
+    if not single_instance.try_acquire():
+        logger.info(
+            "Instans aplikasi sudah berjalan. Mengalihkan fokus ke instans aktif dan keluar."
+        )
+        return 0
+
     icon_path = get_asset_path("icons/B_Logo.svg")
     app_icon = QIcon(str(icon_path))
     app.setWindowIcon(app_icon)
@@ -147,6 +161,45 @@ def main() -> int:
 
     login_page = LoginPage()
     dashboard_window: MainShell | None = None
+    active_user_id: int | None = None
+
+    def animate_window_transition(show_win: QWidget, hide_win: QWidget) -> None:
+        """Menjalankan animasi transisi fade-in dan fade-out antar jendela.
+
+        Jendela sumber hanya disembunyikan (hide) agar cache halaman tetap terjaga.
+        """
+        show_win.setWindowOpacity(0.0)
+        show_win.show()
+        show_win.raise_()
+        show_win.activateWindow()
+
+        fade_in = QPropertyAnimation(show_win, b"windowOpacity", show_win)
+        fade_in.setDuration(250)
+        fade_in.setStartValue(0.0)
+        fade_in.setEndValue(1.0)
+        fade_in.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+        fade_out = QPropertyAnimation(hide_win, b"windowOpacity", show_win)
+        fade_out.setDuration(200)
+        fade_out.setStartValue(1.0)
+        fade_out.setEndValue(0.0)
+        fade_out.setEasingCurve(QEasingCurve.Type.InCubic)
+
+        anim_group = QParallelAnimationGroup(show_win)
+        anim_group.addAnimation(fade_in)
+        anim_group.addAnimation(fade_out)
+        anim_group.finished.connect(hide_win.hide)
+
+        setattr(show_win, "transition_anim", anim_group)
+        anim_group.start()
+
+    def on_logout_requested() -> None:
+        """Menangani tombol keluar di sidebar dengan kembali ke halaman login."""
+        if dashboard_window is None:
+            return
+        logger.info("Pengguna keluar ke halaman login; cache MainShell dipertahankan")
+        login_page.clear_input()
+        animate_window_transition(window, dashboard_window)
 
     def on_login_attempt(key: str) -> None:
         """Menerima dan memproses sinyal login dari UI.
@@ -154,7 +207,7 @@ def main() -> int:
         Args:
             key: Kunci akses yang dimasukkan oleh pengguna.
         """
-        nonlocal dashboard_window
+        nonlocal dashboard_window, active_user_id
         auth_service = LoginAuthService(DEFAULT_DB_PATH)
         result = auth_service.authenticate(key)
 
@@ -163,16 +216,29 @@ def main() -> int:
                 "Login berhasil untuk user: %s", result.user_data["name"]
             )
 
+            user_id = int(result.user_data["id"])
+            user_name = result.user_data["name"]
+            user_role = result.user_data["role"]
+
+            if dashboard_window is not None and active_user_id == user_id:
+                logger.info(
+                    "Menggunakan ulang MainShell dan cache halaman yang sudah ada"
+                )
+                dashboard_window.navigate_to("dashboard")
+                animate_window_transition(dashboard_window, window)
+                return
+
+            if dashboard_window is not None:
+                dashboard_window.close()
+
+            active_user_id = user_id
             dashboard_window = MainShell(
                 icon_config=title_bar_config,
                 page_title="Dashboard Penjualan",
             )
             dashboard_window.setWindowIcon(app_icon)
+            dashboard_window.logout_requested.connect(on_logout_requested)
             setattr(app, "active_dashboard_window", dashboard_window)
-
-            user_id = int(result.user_data["id"])
-            user_name = result.user_data["name"]
-            user_role = result.user_data["role"]
 
             dashboard_window.register_page(
                 "dashboard",
@@ -231,34 +297,8 @@ def main() -> int:
             )
 
             dashboard_window.navigate_to("dashboard")
-
-            dashboard_window.setWindowOpacity(0.0)
-            dashboard_window.show()
             dashboard_window.start_background_update_check()
-
-            fade_in = QPropertyAnimation(
-                dashboard_window, b"windowOpacity", dashboard_window
-            )
-            fade_in.setDuration(250)
-            fade_in.setStartValue(0.0)
-            fade_in.setEndValue(1.0)
-            fade_in.setEasingCurve(QEasingCurve.Type.OutCubic)
-
-            fade_out = QPropertyAnimation(
-                window, b"windowOpacity", dashboard_window
-            )
-            fade_out.setDuration(200)
-            fade_out.setStartValue(1.0)
-            fade_out.setEndValue(0.0)
-            fade_out.setEasingCurve(QEasingCurve.Type.InCubic)
-
-            anim_group = QParallelAnimationGroup(dashboard_window)
-            anim_group.addAnimation(fade_in)
-            anim_group.addAnimation(fade_out)
-            anim_group.finished.connect(window.close)
-
-            setattr(dashboard_window, "transition_anim", anim_group)
-            anim_group.start()
+            animate_window_transition(dashboard_window, window)
         else:
             logger.warning("Login gagal: %s", result.message)
 
@@ -278,11 +318,27 @@ def main() -> int:
     login_page.login_requested.connect(on_login_attempt)
     login_page.create_key_requested.connect(on_create_key_attempt)
 
+    def activate_active_window() -> None:
+        """Menampilkan dan memfokuskan jendela aplikasi yang sedang aktif."""
+        target = (
+            dashboard_window
+            if dashboard_window is not None and dashboard_window.isVisible()
+            else window
+        )
+        bring_window_to_front(target)
+
+    single_instance.activation_requested.connect(activate_active_window)
+
     window.set_content_widget(login_page)
     window.show()
 
     logger.info("Jendela utama ditampilkan, event loop dimulai")
-    exit_code = app.exec()
+    try:
+        exit_code = app.exec()
+    finally:
+        if dashboard_window is not None:
+            dashboard_window.close()
+        single_instance.release()
     logger.info("Aplikasi POS dihentikan dengan kode: %d", exit_code)
 
     return exit_code
