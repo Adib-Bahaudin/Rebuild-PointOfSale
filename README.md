@@ -33,10 +33,14 @@
   <img src="assets\git\Jendela_laporan.png" width="48%" alt="Jendela Laporan" />
   <img src="assets\git\Jendela_stok.png" width="48%" alt="Jendela Stok" />
 </p>
+</br>
 
-## Informasi
-![Status Build](https://img.shields.io/badge/Windows_.exe-Belum_Tersedia_(WIP)-orange?style=for-the-badge)
-> **Catatan Pengembangan:** Paket instalasi `.exe` saat ini belum tersedia karena aplikasi masih dalam tahap pengembangan aktif. Sementara waktu, aplikasi hanya dapat dijalankan langsung dari *source code*.
+# Download
+![Status Build](https://img.shields.io/badge/Windows_.exe-Release-orange?style=for-the-badge)
+
+Versi stabil - 2.0.3 - [Release](https://github.com/Adib-Bahaudin/Rebuild-PointOfSale/releases/tag/v2.0.3)
+
+> **Catatan Pengembangan:** Fitur auto update tidak dapat dimatikan. untuk memastikan pengguna selalu menggunakan versi terbaru.
 
 </br>
 
