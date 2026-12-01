@@ -1,9 +1,12 @@
 """Modul shell utama aplikasi POS yang mengintegrasikan CustomTitleBar dan Sidebar."""
 
-import logging
-from typing import Callable, Dict, Optional, Union
+from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+import logging
+from typing import Callable
+
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -12,8 +15,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.updater_backend import (
+    UpdateCheckResult,
+    UpdateCheckWorker,
+    UpdateStatus,
+)
 from ui.customsidebar import Sidebar
 from ui.customwindowtitlebar import FramelessMainWindow, TitleBarIconConfig
+from ui.dialog.dialogupdate import DialogUpdateWajib
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +77,7 @@ class MainShell(FramelessMainWindow):
         self,
         icon_config: TitleBarIconConfig,
         page_title: str = "Dashboard Penjualan",
-        parent: Optional[QWidget] = None,
+        parent: QWidget | None = None,
     ) -> None:
         """Menginisialisasi MainShell dan menyusun kontainer sidebar serta stack halaman.
 
@@ -79,9 +88,11 @@ class MainShell(FramelessMainWindow):
         """
         super().__init__(icon_config=icon_config, page_title=page_title, parent=parent)
 
-        self._page_factories: Dict[str, Callable[[], QWidget]] = {}
-        self._page_titles: Dict[str, str] = {}
-        self._page_cache: Dict[str, QWidget] = {}
+        self._page_factories: dict[str, Callable[[], QWidget]] = {}
+        self._page_titles: dict[str, str] = {}
+        self._page_cache: dict[str, QWidget] = {}
+        self._update_check_worker: UpdateCheckWorker | None = None
+        self._update_dialog: DialogUpdateWajib | None = None
 
         self._container = QWidget(self)
         self._container.setObjectName("MainShellContainer")
@@ -102,10 +113,52 @@ class MainShell(FramelessMainWindow):
 
         self.sidebar.nav_changed.connect(self.navigate_to)
 
+    def start_background_update_check(self, delay_ms: int = 1500) -> None:
+        """Menjadwalkan pemeriksaan pembaruan aplikasi otomatis di latar belakang.
+
+        Args:
+            delay_ms: Waktu tunda dalam milidetik sebelum pemeriksaan dimulai
+                agar animasi transisi jendela selesai terlebih dahulu.
+        """
+        QTimer.singleShot(delay_ms, self._launch_update_check)
+
+    def _launch_update_check(self) -> None:
+        """Memulai thread worker untuk memeriksa pembaruan Velopack."""
+        if self._update_check_worker is not None and self._update_check_worker.isRunning():
+            return
+
+        worker = UpdateCheckWorker(parent=self)
+        worker.check_finished.connect(self._on_update_check_finished)
+        worker.finished.connect(self._on_update_worker_done)
+        self._update_check_worker = worker
+        worker.start()
+
+    def _on_update_worker_done(self) -> None:
+        """Membersihkan referensi worker pemeriksaan pembaruan setelah selesai."""
+        if self._update_check_worker is not None:
+            self._update_check_worker.deleteLater()
+            self._update_check_worker = None
+
+    def _on_update_check_finished(self, result: object) -> None:
+        """Menangani hasil pemeriksaan pembaruan dan menampilkan dialog wajib jika perlu.
+
+        Args:
+            result: Objek hasil bertipe UpdateCheckResult dari UpdateCheckWorker.
+        """
+        if not isinstance(result, UpdateCheckResult):
+            return
+
+        if result.status in {
+            UpdateStatus.AUTO_UPDATE_REQUIRED,
+            UpdateStatus.MANUAL_UPDATE_REQUIRED,
+        }:
+            self._update_dialog = DialogUpdateWajib(result=result, parent=self)
+            self._update_dialog.exec()
+
     def register_page(
         self,
         key: str,
-        page_or_factory: Union[QWidget, Callable[[], QWidget]],
+        page_or_factory: QWidget | Callable[[], QWidget],
         title: str = "",
     ) -> None:
         """Mendaftarkan halaman atau fungsi factory halaman ke dalam shell navigasi.
@@ -126,12 +179,14 @@ class MainShell(FramelessMainWindow):
         elif callable(page_or_factory):
             self._page_factories[key] = page_or_factory
         else:
-            raise TypeError("page_or_factory harus berupa QWidget atau Callable[[], QWidget]")
+            raise TypeError(
+                "page_or_factory harus berupa QWidget atau Callable[[], QWidget]"
+            )
 
     def add_page(
         self,
         key: str,
-        page_or_factory: Union[QWidget, Callable[[], QWidget]],
+        page_or_factory: QWidget | Callable[[], QWidget],
         title: str = "",
     ) -> None:
         """Alias untuk method register_page.
@@ -170,7 +225,7 @@ class MainShell(FramelessMainWindow):
         Args:
             key: Kunci pengenal navigasi menu target.
         """
-        target_widget: Optional[QWidget] = self._page_cache.get(key)
+        target_widget: QWidget | None = self._page_cache.get(key)
 
         if target_widget is None and key in self._page_factories:
             try:
@@ -206,7 +261,7 @@ class MainShell(FramelessMainWindow):
 
         self.page_changed.emit(key)
 
-    def get_current_page(self) -> Optional[QWidget]:
+    def get_current_page(self) -> QWidget | None:
         """Mengembalikan instance QWidget dari halaman yang sedang aktif.
 
         Returns:
@@ -214,7 +269,7 @@ class MainShell(FramelessMainWindow):
         """
         return self.stacked_widget.currentWidget()
 
-    def get_page(self, key: str) -> Optional[QWidget]:
+    def get_page(self, key: str) -> QWidget | None:
         """Mengambil instance halaman yang sudah diinstansiasi di cache.
 
         Args:
@@ -224,3 +279,14 @@ class MainShell(FramelessMainWindow):
             Instance QWidget jika sudah pernah dimuat, atau None.
         """
         return self._page_cache.get(key)
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        """Memastikan worker pemeriksaan pembaruan berhenti aman saat jendela ditutup.
+
+        Args:
+            event: Event penutupan jendela Qt.
+        """
+        if self._update_check_worker is not None and self._update_check_worker.isRunning():
+            self._update_check_worker.quit()
+            self._update_check_worker.wait(1500)
+        super().closeEvent(event)

@@ -1,17 +1,18 @@
 """Titik masuk utama eksekusi aplikasi POS Barokah.
 
-Modul ini mengorkestrasi siklus hidup aplikasi, inisialisasi konfigurasi terpusat,
-penanganan eksepsi global, autentikasi pengguna, serta transisi tampilan antarmuka.
+Modul ini mengorkestrasi siklus hidup aplikasi, bootstrap hook Velopack,
+inisialisasi konfigurasi terpusat, penanganan eksepsi global, autentikasi
+pengguna, serta transisi tampilan antarmuka.
 """
 
 from __future__ import annotations
 
 import ctypes
+import importlib
 import logging
 import sys
 import traceback
 from types import TracebackType
-from typing import Optional, Type
 
 from PySide6.QtCore import (
     QCoreApplication,
@@ -24,38 +25,59 @@ from PySide6.QtWidgets import QApplication
 
 from config import (
     APP_NAME,
+    APP_VERSION,
     DEFAULT_DB_PATH,
     IS_PRODUCTION,
     ORGANIZATION_NAME,
+    ensure_app_directories,
     get_asset_path,
 )
 from core.logging_config import setup_logging
 from core.login_auth import LoginAuthService
 from ui.customwindowtitlebar import (
+    ICON_PATHS,
     FramelessMainWindow,
     TitleBarIconConfig,
-    ICON_PATHS,
 )
 from ui.loginpage import LoginPage
-from util.core.manajemen_produk_helper import create_connected_manajemen_produk_page
 from util.core.dashboard_transaksi_helper import create_connected_dashboard
 from util.core.laporan_helper import create_connected_laporan_page
-from util.core.riwayat_transaksi_helper import create_connected_riwayat_page
+from util.core.manajemen_produk_helper import create_connected_manajemen_produk_page
 from util.core.relasi_helper import create_connected_relasi_page
+from util.core.riwayat_transaksi_helper import create_connected_riwayat_page
 from util.core.tambah_stok_helper import create_connected_tambah_stok_page
 from util.core.user_helper import create_connected_pengaturan_user_page
 from util.helper.database.initdatabase import InitDatabase
 from util.helper.toast_helper import show_toast
-from util.ui.MainShell import MainShell, create_placeholder_page
+from util.ui.MainShell import MainShell
 from util.ui.scrollbar_manager import GlobalScrollBarManager
 
 logger = logging.getLogger(__name__)
 
 
+def run_velopack_bootstrap() -> None:
+    """Menjalankan hook siklus hidup Velopack sebelum inisialisasi aplikasi.
+
+    Fungsi ini harus dipanggil di awal eksekusi agar argumen internal Velopack
+    seperti proses instalasi, pembaruan, dan penghapusan aplikasi ditangani
+    secara langsung tanpa membuka antarmuka grafis.
+    """
+    try:
+        velopack_mod = importlib.import_module("velopack")
+        app_cls = getattr(velopack_mod, "App", None)
+        if callable(app_cls):
+            velo_app = app_cls()
+            run_method = getattr(velo_app, "run", None)
+            if callable(run_method):
+                run_method()
+    except ImportError:
+        return
+
+
 def handle_unhandled_exception(
-    exc_type: Type[BaseException],
+    exc_type: type[BaseException],
     exc_value: BaseException,
-    exc_traceback: Optional[TracebackType],
+    exc_traceback: TracebackType | None,
 ) -> None:
     """Menangani eksepsi yang tidak tertangkap secara global.
 
@@ -80,6 +102,9 @@ def main() -> int:
     Returns:
         int: Kode status keluar aplikasi kepada sistem operasi.
     """
+    run_velopack_bootstrap()
+    ensure_app_directories()
+
     try:
         app_user_model_id = f"{ORGANIZATION_NAME.lower()}.{APP_NAME.lower()}.v2"
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_user_model_id)
@@ -92,12 +117,14 @@ def main() -> int:
         sys.excepthook = handle_unhandled_exception
 
     logger.info(
-        "Aplikasi POS dimulai [Mode: %s]",
+        "Aplikasi POS v%s dimulai [Mode: %s]",
+        APP_VERSION,
         "Production" if IS_PRODUCTION else "Development",
     )
 
     QCoreApplication.setOrganizationName(ORGANIZATION_NAME)
     QCoreApplication.setApplicationName(APP_NAME)
+    QCoreApplication.setApplicationVersion(APP_VERSION)
 
     app = QApplication(sys.argv)
 
@@ -119,7 +146,7 @@ def main() -> int:
     window.setWindowIcon(app_icon)
 
     login_page = LoginPage()
-    dashboard_window: Optional[MainShell] = None
+    dashboard_window: MainShell | None = None
 
     def on_login_attempt(key: str) -> None:
         """Menerima dan memproses sinyal login dari UI.
@@ -207,6 +234,7 @@ def main() -> int:
 
             dashboard_window.setWindowOpacity(0.0)
             dashboard_window.show()
+            dashboard_window.start_background_update_check()
 
             fade_in = QPropertyAnimation(
                 dashboard_window, b"windowOpacity", dashboard_window
@@ -229,7 +257,7 @@ def main() -> int:
             anim_group.addAnimation(fade_out)
             anim_group.finished.connect(window.close)
 
-            dashboard_window._transition_anim = anim_group
+            setattr(dashboard_window, "transition_anim", anim_group)
             anim_group.start()
         else:
             logger.warning("Login gagal: %s", result.message)
