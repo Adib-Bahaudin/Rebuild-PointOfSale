@@ -24,6 +24,8 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from config import (
+    APP_DATA_DIR,
+    APP_ID,
     APP_NAME,
     APP_VERSION,
     DEFAULT_DB_PATH,
@@ -34,6 +36,7 @@ from config import (
 )
 from core.logging_config import setup_logging
 from core.login_auth import LoginAuthService
+from core.single_instance import SingleInstanceGuard, bring_window_to_front
 from ui.customwindowtitlebar import (
     ICON_PATHS,
     FramelessMainWindow,
@@ -127,6 +130,17 @@ def main() -> int:
     QCoreApplication.setApplicationVersion(APP_VERSION)
 
     app = QApplication(sys.argv)
+
+    single_instance = SingleInstanceGuard(
+        app_key=f"{ORGANIZATION_NAME}_{APP_ID}",
+        lock_dir=APP_DATA_DIR,
+        parent=app,
+    )
+    if not single_instance.try_acquire():
+        logger.info(
+            "Instans aplikasi sudah berjalan. Mengalihkan fokus ke instans aktif dan keluar."
+        )
+        return 0
 
     icon_path = get_asset_path("icons/B_Logo.svg")
     app_icon = QIcon(str(icon_path))
@@ -278,11 +292,21 @@ def main() -> int:
     login_page.login_requested.connect(on_login_attempt)
     login_page.create_key_requested.connect(on_create_key_attempt)
 
+    def activate_active_window() -> None:
+        """Menampilkan dan memfokuskan jendela aplikasi yang sedang aktif."""
+        target = dashboard_window if dashboard_window is not None else window
+        bring_window_to_front(target)
+
+    single_instance.activation_requested.connect(activate_active_window)
+
     window.set_content_widget(login_page)
     window.show()
 
     logger.info("Jendela utama ditampilkan, event loop dimulai")
-    exit_code = app.exec()
+    try:
+        exit_code = app.exec()
+    finally:
+        single_instance.release()
     logger.info("Aplikasi POS dihentikan dengan kode: %d", exit_code)
 
     return exit_code
