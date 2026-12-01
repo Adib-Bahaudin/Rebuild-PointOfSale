@@ -226,6 +226,7 @@ class DialogKonfirmasiHapus(CustomDialog):
 
     def _apply_styles(self) -> None:
         """Menerapkan gaya visual gelap neon-gradien untuk dialog konfirmasi destruktif."""
+        self.content_widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.content_widget.setStyleSheet(
             """
             QWidget#CustomDialogContent {
@@ -235,12 +236,7 @@ class DialogKonfirmasiHapus(CustomDialog):
                 font-size: 13px;
             }
             QFrame#dangerCard {
-                background-color: qlineargradient(
-                    x1:0, y1:0, x2:1, y2:1,
-                    stop:0 #0F172A,
-                    stop:0.6 #14172B,
-                    stop:1 #1B1325
-                );
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #0F172A, stop:0.6 #14172B, stop:1 #1B1325);
                 border: 1px solid rgba(244, 63, 94, 0.36);
                 border-radius: 14px;
             }
@@ -253,7 +249,6 @@ class DialogKonfirmasiHapus(CustomDialog):
                 color: #FDA4AF;
                 font-size: 10px;
                 font-weight: 700;
-                letter-spacing: 0.7px;
                 background: transparent;
                 border: none;
             }
@@ -285,12 +280,7 @@ class DialogKonfirmasiHapus(CustomDialog):
                 background-color: rgba(56, 189, 248, 0.24);
             }
             QPushButton#dangerSolidButton {
-                background-color: qlineargradient(
-                    x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #F43F5E,
-                    stop:0.55 #E11D48,
-                    stop:1 #DB2777
-                );
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #F43F5E, stop:0.55 #E11D48, stop:1 #DB2777);
                 color: #FFFFFF;
                 border: 1px solid rgba(253, 164, 175, 0.40);
                 border-radius: 10px;
@@ -298,12 +288,7 @@ class DialogKonfirmasiHapus(CustomDialog):
                 font-weight: 700;
             }
             QPushButton#dangerSolidButton:hover {
-                background-color: qlineargradient(
-                    x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #FB7185,
-                    stop:0.55 #F43F5E,
-                    stop:1 #EC4899
-                );
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #FB7185, stop:0.55 #F43F5E, stop:1 #EC4899);
                 border: 1px solid rgba(254, 205, 211, 0.65);
             }
             QPushButton#dangerSolidButton:pressed {
@@ -311,3 +296,7 @@ class DialogKonfirmasiHapus(CustomDialog):
             }
             """
         )
+        style = self.content_widget.style()
+        if style is not None:
+            style.unpolish(self.content_widget)
+            style.polish(self.content_widget)

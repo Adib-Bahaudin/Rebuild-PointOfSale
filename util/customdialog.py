@@ -256,6 +256,7 @@ class CustomDialog(QDialog):
 
         self._content_widget: QWidget = QWidget(self._container)
         self._content_widget.setObjectName("CustomDialogContent")
+        self._content_widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._content_widget.setStyleSheet(
             """
             QWidget#CustomDialogContent {

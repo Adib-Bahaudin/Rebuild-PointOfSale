@@ -191,7 +191,7 @@ class DialogUpdateWajib(CustomDialog):
             QLabel yang menampilkan ikon.
         """
         dpr = max(1.0, self.devicePixelRatioF())
-        label = QLabel(parent or self)
+        label = QLabel(parent or self.content_widget)
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         label.setPixmap(render_svg_pixmap(svg, size=max(width, height), dpr=dpr))
         label.setFixedSize(width, height)
@@ -220,6 +220,7 @@ class DialogUpdateWajib(CustomDialog):
 
     def _setup_ui(self) -> None:
         """Menyusun tata letak dan komponen antarmuka dialog."""
+        content = self.content_widget
         main_layout = QVBoxLayout()
         main_layout.setContentsMargins(26, 24, 26, 24)
         main_layout.setSpacing(16)
@@ -232,6 +233,7 @@ class DialogUpdateWajib(CustomDialog):
             _SVG_MANUAL_HERO if self._is_manual_mode else _SVG_AUTO_HERO,
             60,
             60,
+            content,
         )
         header_row.addWidget(self._hero_icon, 0, Qt.AlignmentFlag.AlignTop)
 
@@ -244,10 +246,11 @@ class DialogUpdateWajib(CustomDialog):
             if self._is_manual_mode
             else "PEMBARUAN WAJIB"
         )
-        badge_container = QFrame(self)
+        badge_container = QFrame(content)
         badge_container.setObjectName(
             "manualBadge" if self._is_manual_mode else "autoBadge"
         )
+        badge_container.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         badge_container.setFixedHeight(26)
         badge_layout = QHBoxLayout(badge_container)
         badge_layout.setContentsMargins(10, 0, 12, 0)
@@ -273,7 +276,7 @@ class DialogUpdateWajib(CustomDialog):
             if self._is_manual_mode
             else "Versi Baru BarokahPOS Siap Dipasang"
         )
-        self._title_label = QLabel(title_text, self)
+        self._title_label = QLabel(title_text, content)
         self._title_label.setObjectName("updateTitle")
         self._title_label.setWordWrap(True)
 
@@ -291,12 +294,13 @@ class DialogUpdateWajib(CustomDialog):
             "mendapatkan perbaikan keamanan terbaru. Database serta data transaksi "
             "Anda akan tetap aman selama proses pembaruan berlangsung."
         )
-        self._desc_label = QLabel(desc_text, self)
+        self._desc_label = QLabel(desc_text, content)
         self._desc_label.setObjectName("updateDescription")
         self._desc_label.setWordWrap(True)
 
-        self._version_box = QFrame(self)
+        self._version_box = QFrame(content)
         self._version_box.setObjectName("versionCard")
+        self._version_box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         version_layout = QHBoxLayout(self._version_box)
         version_layout.setContentsMargins(18, 14, 18, 14)
         version_layout.setSpacing(12)
@@ -324,13 +328,13 @@ class DialogUpdateWajib(CustomDialog):
         safety_row = QHBoxLayout()
         safety_row.setContentsMargins(2, 0, 0, 0)
         safety_row.setSpacing(8)
-        safety_row.addWidget(self._svg_label(_SVG_SHIELD, 16, 16))
-        safety_label = QLabel("Data transaksi & database tetap aman", self)
+        safety_row.addWidget(self._svg_label(_SVG_SHIELD, 16, 16, content))
+        safety_label = QLabel("Data transaksi & database tetap aman", content)
         safety_label.setObjectName("safetyLabel")
         safety_row.addWidget(safety_label)
         safety_row.addStretch()
 
-        self._progress_label = QLabel("", self)
+        self._progress_label = QLabel("", content)
         self._progress_label.setObjectName("progressStatusLabel")
         self._progress_label.setWordWrap(True)
         self._progress_label.setTextInteractionFlags(
@@ -338,23 +342,23 @@ class DialogUpdateWajib(CustomDialog):
         )
         self._progress_label.hide()
 
-        self._progress_bar = QProgressBar(self)
+        self._progress_bar = QProgressBar(content)
         self._progress_bar.setObjectName("updateProgressBar")
         self._progress_bar.setRange(0, 100)
         self._progress_bar.setValue(0)
         self._progress_bar.setTextVisible(True)
         self._progress_bar.setFormat("%p%")
-        self._progress_bar.setFixedHeight(14)
+        self._progress_bar.setFixedHeight(18)
         self._progress_bar.hide()
 
-        divider = QFrame(self)
+        divider = QFrame(content)
         divider.setObjectName("divider")
         divider.setFixedHeight(1)
 
         button_row = QHBoxLayout()
         button_row.setSpacing(12)
 
-        self._exit_btn = QPushButton("Keluar Aplikasi", self)
+        self._exit_btn = QPushButton("Keluar Aplikasi", content)
         self._exit_btn.setObjectName("exitButton")
         self._exit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._exit_btn.setFixedHeight(42)
@@ -364,7 +368,7 @@ class DialogUpdateWajib(CustomDialog):
             if self._is_manual_mode
             else "Unduh & Pasang Sekarang"
         )
-        self._primary_btn = QPushButton(primary_text, self)
+        self._primary_btn = QPushButton(primary_text, content)
         self._primary_btn.setObjectName(
             "manualActionButton" if self._is_manual_mode else "primaryActionButton"
         )
@@ -424,25 +428,22 @@ class DialogUpdateWajib(CustomDialog):
 
     def _apply_styles(self) -> None:
         """Menerapkan lembar gaya QSS bertema gelap dengan aksen neon/gradasi."""
+        self.content_widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.content_widget.setStyleSheet(
             """
             QWidget#CustomDialogContent {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                    stop:0 #1B1B2F, stop:0.6 #161625, stop:1 #12121C);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1B1B2F, stop:0.6 #161625, stop:1 #12121C);
+                color: #F5F7FF;
+                font-family: "Segoe UI", "Inter", sans-serif;
             }
-            QWidget { font-family: "Segoe UI", "Inter", sans-serif; }
-
-            /* ---------- Badge ---------- */
             QFrame#autoBadge {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 rgba(34, 211, 238, 0.20), stop:1 rgba(168, 85, 247, 0.20));
-                border: 1px solid rgba(34, 211, 238, 0.55);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(34, 211, 238, 51), stop:1 rgba(168, 85, 247, 51));
+                border: 1px solid rgba(34, 211, 238, 140);
                 border-radius: 13px;
             }
             QFrame#manualBadge {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 rgba(251, 113, 133, 0.22), stop:1 rgba(245, 158, 11, 0.18));
-                border: 1px solid rgba(251, 113, 133, 0.6);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(251, 113, 133, 56), stop:1 rgba(245, 158, 11, 46));
+                border: 1px solid rgba(251, 113, 133, 153);
                 border-radius: 13px;
             }
             QFrame#autoBadge QLabel#badgeText {
@@ -454,15 +455,12 @@ class DialogUpdateWajib(CustomDialog):
             QLabel#badgeText {
                 background: transparent;
                 font-size: 10px;
-                font-weight: 800;
-                letter-spacing: 1.2px;
+                font-weight: 700;
             }
-
-            /* ---------- Teks ---------- */
             QLabel#updateTitle {
                 color: #F5F7FF;
                 font-size: 18px;
-                font-weight: 800;
+                font-weight: 700;
                 background: transparent;
             }
             QLabel#updateDescription {
@@ -476,11 +474,8 @@ class DialogUpdateWajib(CustomDialog):
                 font-weight: 600;
                 background: transparent;
             }
-
-            /* ---------- Kartu versi ---------- */
             QFrame#versionCard {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #14141F, stop:1 #1A1A2C);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #14141F, stop:1 #1A1A2C);
                 border: 1px solid #2E2F45;
                 border-radius: 12px;
             }
@@ -488,7 +483,6 @@ class DialogUpdateWajib(CustomDialog):
                 color: #6C7086;
                 font-size: 10px;
                 font-weight: 700;
-                letter-spacing: 1px;
                 background: transparent;
             }
             QLabel#currentVersionValue {
@@ -500,11 +494,9 @@ class DialogUpdateWajib(CustomDialog):
             QLabel#targetVersionValue {
                 color: #4ADE80;
                 font-size: 20px;
-                font-weight: 800;
+                font-weight: 700;
                 background: transparent;
             }
-
-            /* ---------- Progres ---------- */
             QLabel#progressStatusLabel {
                 color: #B4BEFE;
                 font-size: 12px;
@@ -515,71 +507,55 @@ class DialogUpdateWajib(CustomDialog):
                 border: 1px solid #2E2F45;
                 border-radius: 7px;
                 color: #FFFFFF;
-                font-size: 9px;
-                font-weight: 800;
+                font-size: 10px;
+                font-weight: 700;
                 text-align: center;
             }
             QProgressBar#updateProgressBar::chunk {
                 border-radius: 6px;
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #22D3EE, stop:0.5 #3B82F6, stop:1 #A855F7);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #22D3EE, stop:0.5 #3B82F6, stop:1 #A855F7);
             }
-
             QFrame#divider {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 rgba(49, 50, 68, 0), stop:0.5 #3A3B55,
-                    stop:1 rgba(49, 50, 68, 0));
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(49, 50, 68, 0), stop:0.5 #3A3B55, stop:1 rgba(49, 50, 68, 0));
                 border: none;
             }
-
-            /* ---------- Tombol utama (auto) ---------- */
             QPushButton#primaryActionButton {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #06B6D4, stop:0.5 #3B82F6, stop:1 #8B5CF6);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #06B6D4, stop:0.5 #3B82F6, stop:1 #8B5CF6);
                 color: #FFFFFF;
-                border: 1px solid rgba(255, 255, 255, 0.18);
+                border: 1px solid rgba(255, 255, 255, 46);
                 border-radius: 10px;
                 font-size: 13px;
-                font-weight: 800;
+                font-weight: 700;
                 padding: 0px 18px;
             }
             QPushButton#primaryActionButton:hover {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #22D3EE, stop:0.5 #60A5FA, stop:1 #A78BFA);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #22D3EE, stop:0.5 #60A5FA, stop:1 #A78BFA);
             }
             QPushButton#primaryActionButton:pressed {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #0891B2, stop:0.5 #1D4ED8, stop:1 #6D28D9);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0891B2, stop:0.5 #1D4ED8, stop:1 #6D28D9);
             }
             QPushButton#primaryActionButton:disabled {
                 background-color: #262738;
                 color: #7F849C;
                 border: 1px solid #313244;
             }
-
-            /* ---------- Tombol utama (manual) ---------- */
             QPushButton#manualActionButton {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #F43F5E, stop:0.6 #FB7185, stop:1 #F59E0B);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #F43F5E, stop:0.6 #FB7185, stop:1 #F59E0B);
                 color: #FFFFFF;
-                border: 1px solid rgba(255, 255, 255, 0.18);
+                border: 1px solid rgba(255, 255, 255, 46);
                 border-radius: 10px;
                 font-size: 13px;
-                font-weight: 800;
+                font-weight: 700;
                 padding: 0px 18px;
             }
             QPushButton#manualActionButton:hover {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #FB7185, stop:0.6 #FDA4AF, stop:1 #FBBF24);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #FB7185, stop:0.6 #FDA4AF, stop:1 #FBBF24);
             }
             QPushButton#manualActionButton:pressed {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #BE123C, stop:0.6 #E11D48, stop:1 #D97706);
+                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #BE123C, stop:0.6 #E11D48, stop:1 #D97706);
             }
-
-            /* ---------- Tombol keluar ---------- */
             QPushButton#exitButton {
-                background-color: rgba(255, 255, 255, 0.04);
+                background-color: rgba(255, 255, 255, 10);
                 color: #CDD6F4;
                 border: 1px solid #3A3B55;
                 border-radius: 10px;
@@ -588,12 +564,12 @@ class DialogUpdateWajib(CustomDialog):
                 padding: 0px 14px;
             }
             QPushButton#exitButton:hover {
-                background-color: rgba(243, 139, 168, 0.12);
-                border: 1px solid rgba(243, 139, 168, 0.55);
+                background-color: rgba(243, 139, 168, 31);
+                border: 1px solid rgba(243, 139, 168, 140);
                 color: #F5C2D0;
             }
             QPushButton#exitButton:pressed {
-                background-color: rgba(243, 139, 168, 0.22);
+                background-color: rgba(243, 139, 168, 56);
             }
             QPushButton#exitButton:disabled {
                 background-color: transparent;
@@ -602,6 +578,10 @@ class DialogUpdateWajib(CustomDialog):
             }
             """
         )
+        style = self.content_widget.style()
+        if style is not None:
+            style.unpolish(self.content_widget)
+            style.polish(self.content_widget)
 
     def _connect_signals(self) -> None:
         """Menghubungkan sinyal tombol ke slot aksi masing-masing."""
