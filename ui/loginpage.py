@@ -95,14 +95,6 @@ SVG_LOGIN_ARROW = (
     '</svg>'
 )
 
-SVG_SPARKLE_KEY = (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
-    'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3Z"/>'
-    '<path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/>'
-    '</svg>'
-)
-
 SVG_STATUS_PULSE = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none">'
     '<circle cx="8" cy="8" r="6" fill="{color}" fill-opacity="0.28"/>'
@@ -281,12 +273,10 @@ class AccessKeyInput(QFrame):
 class LoginContent(QFrame):
     """Kartu utama antarmuka login dengan aksen neon, ikon SVG, dan efek elevasi.
 
-    Menampung lencana brand, judul, kolom input Access Key, tombol aksi utama,
-    serta tombol bantuan sekunder.
+    Menampung lencana brand, judul, kolom input Access Key, dan tombol aksi utama.
     """
 
     login_requested = Signal(str)
-    create_key_requested = Signal()
 
     def __init__(
         self, icon_config: VisibilityIconConfig, parent: Optional[QWidget] = None
@@ -357,7 +347,6 @@ class LoginContent(QFrame):
         self._layout.addWidget(self.key_input)
         self._layout.addSpacing(6)
         self._layout.addWidget(self.login_button)
-        self._layout.addWidget(self.create_key_button)
 
         self._connect_signals()
 
@@ -502,40 +491,11 @@ class LoginContent(QFrame):
             """
         )
 
-        self.create_key_button = QPushButton("  Get Access Key", self)
-        self.create_key_button.setFixedHeight(40)
-        self.create_key_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.create_key_button.setIcon(
-            build_svg_icon(SVG_SPARKLE_KEY, color="#38BDF8", size=16)
-        )
-        self.create_key_button.setIconSize(QSize(16, 16))
-        self.create_key_button.setStyleSheet(
-            """
-            QPushButton {
-                background-color: rgba(30, 41, 59, 0.45);
-                color: #7DD3FC;
-                border: 1px solid rgba(56, 189, 248, 0.18);
-                border-radius: 10px;
-                font-size: 13px;
-                font-weight: 600;
-            }
-            QPushButton:hover {
-                background-color: rgba(56, 189, 248, 0.14);
-                border: 1px solid rgba(56, 189, 248, 0.45);
-                color: #BAE6FD;
-            }
-            QPushButton:pressed {
-                background-color: rgba(56, 189, 248, 0.24);
-            }
-            """
-        )
-
     def _connect_signals(self) -> None:
         """Menghubungkan klik tombol dan shortcut Enter/Numpad Enter ke sinyal publik."""
         self.login_button.clicked.connect(
             lambda: self.login_requested.emit(self.key_input.get_key())
         )
-        self.create_key_button.clicked.connect(self.create_key_requested.emit)
 
         self._return_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Return), self)
         self._return_shortcut.activated.connect(self.login_button.click)
@@ -618,7 +578,6 @@ class LoginPage(QWidget):
     """
 
     login_requested = Signal(str)
-    create_key_requested = Signal()
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         """Mengonfigurasi hierarki visual halaman login secara keseluruhan.
@@ -643,9 +602,6 @@ class LoginPage(QWidget):
         self.footer_container = LoginFooter(parent=self)
 
         self.content_container.login_requested.connect(self.login_requested.emit)
-        self.content_container.create_key_requested.connect(
-            self.create_key_requested.emit
-        )
 
         top_spacer = QSpacerItem(
             20, 36, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding

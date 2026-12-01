@@ -311,12 +311,7 @@ def main() -> int:
                 border_radius=5,
             )
 
-    def on_create_key_attempt() -> None:
-        """Menerima sinyal permintaan pembuatan key baru dari UI."""
-        logger.info("Permintaan pembuatan Access Key baru diterima dari UI")
-
     login_page.login_requested.connect(on_login_attempt)
-    login_page.create_key_requested.connect(on_create_key_attempt)
 
     def activate_active_window() -> None:
         """Menampilkan dan memfokuskan jendela aplikasi yang sedang aktif."""
