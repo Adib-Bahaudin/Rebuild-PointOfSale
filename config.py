@@ -31,7 +31,7 @@ MANUAL_RELEASE_URL: Final[str] = (
 )
 
 MAX_AUTO_UPDATE_MAJOR_GAP: Final[int] = 0
-MAX_AUTO_UPDATE_MINOR_GAP: Final[int] = 2
+MAX_AUTO_UPDATE_MINOR_GAP: Final[int] = 3
 
 
 def detect_production_mode() -> bool:

@@ -102,6 +102,13 @@ def _build_cython_vault() -> None:
     ]
     _run_command(command, "1/3 Kompilasi Cython db_vault")
 
+    build_dir = ROOT_DIR / "build"
+    if build_dir.exists():
+        shutil.rmtree(build_dir, ignore_errors=True)
+
+    vault_c_file = ROOT_DIR / "util" / "helper" / "database" / "db_vault.c"
+    vault_c_file.unlink(missing_ok=True)
+
 
 def _build_nuitka_standalone() -> Path:
     """Mengompilasi aplikasi POS ke bundle standalone menggunakan Nuitka.

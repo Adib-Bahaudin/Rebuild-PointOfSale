@@ -1,0 +1,116 @@
+name: Build & Release BarokahPOS (Nuitka + Velopack)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repositori
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Setup .NET SDK untuk Velopack
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install Velopack CLI (vpk) dan tambahkan ke PATH
+        shell: pwsh
+        run: |
+          dotnet tool install -g vpk
+          "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Install dependensi Python dan alat build
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install nuitka ordered-set zstandard
+
+      - name: Generate util/helper/database/db_vault.pyx dari GitHub Secrets
+        shell: python
+        env:
+          VAULT_MASK: ${{ secrets.VAULT_MASK }}
+          VAULT_PART_A: ${{ secrets.VAULT_PART_A }}
+          VAULT_PART_B: ${{ secrets.VAULT_PART_B }}
+          VAULT_SALT_MASKED: ${{ secrets.VAULT_SALT_MASKED }}
+        run: |
+          import os
+          import re
+          from pathlib import Path
+
+          template_path = Path("util/helper/database/db_vault.pyx.example")
+          output_path = Path("util/helper/database/db_vault.pyx")
+
+          content = template_path.read_text(encoding="utf-8")
+
+          mask = os.environ.get("VAULT_MASK", "").strip()
+          part_a = os.environ.get("VAULT_PART_A", "").strip().strip("[]")
+          part_b = os.environ.get("VAULT_PART_B", "").strip().strip("[]")
+          salt_masked = os.environ.get("VAULT_SALT_MASKED", "").strip().strip("[]")
+
+          for name, val in [
+              ("VAULT_MASK", mask),
+              ("VAULT_PART_A", part_a),
+              ("VAULT_PART_B", part_b),
+              ("VAULT_SALT_MASKED", salt_masked),
+          ]:
+              if not val:
+                  raise ValueError(f"GitHub Secret '{name}' kosong atau belum disetel.")
+
+          patterns = [
+              (r"cdef int _MASK\s*=\s*0x00", f"cdef int _MASK = {mask}"),
+              (r"cdef bytes _PART_A\s*=\s*bytes\(\[[^\]]+\]\)", f"cdef bytes _PART_A = bytes([{part_a}])"),
+              (r"cdef bytes _PART_B\s*=\s*bytes\(\[[^\]]+\]\)", f"cdef bytes _PART_B = bytes([{part_b}])"),
+              (r"cdef bytes _SALT_MASKED\s*=\s*bytes\(\[[^\]]+\]\)", f"cdef bytes _SALT_MASKED = bytes([{salt_masked}])"),
+          ]
+
+          for pattern, replacement in patterns:
+              content, count = re.subn(pattern, replacement, content, count=1)
+              if count != 1:
+                  raise ValueError(f"Gagal mengganti pola '{pattern}' pada {template_path}.")
+
+          output_path.write_text(content, encoding="utf-8")
+          print("File util/helper/database/db_vault.pyx berhasil dibuat.")
+
+      - name: Jalankan build_release.py (Cython + Nuitka + Velopack)
+        run: python build_release.py
+
+      - name: Hapus file sumber sensitif sementara (.pyx dan .c)
+        if: always()
+        shell: python
+        run: |
+          from pathlib import Path
+          for file_path in [
+              Path("util/helper/database/db_vault.pyx"),
+              Path("util/helper/database/db_vault.c"),
+          ]:
+              file_path.unlink(missing_ok=True)
+
+      - name: Upload hasil build Velopack sebagai Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: barokahpos-velopack-releases
+          path: releases/*
+          if-no-files-found: error
+
+      - name: Publikasikan ke GitHub Releases (saat push tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: releases/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
