@@ -1,8 +1,8 @@
 """Modul konfigurasi terpusat dan manajemen path untuk aplikasi POS.
 
-Modul ini bertanggung jawab menyediakan metadata aplikasi, deteksi lingkungan
-eksekusi (Development vs Production), serta resolusi path terpusat untuk seluruh
-aset statis dan data dinamis aplikasi berbasis PyQt/PySide6.
+Modul ini bertanggung jawab menyediakan metadata aplikasi, kebijakan pembaruan
+Velopack, deteksi lingkungan eksekusi (Development vs Production), serta
+resolusi path terpusat untuk seluruh aset statis dan data dinamis aplikasi.
 """
 
 from __future__ import annotations
@@ -16,8 +16,22 @@ from typing import Final
 from PySide6.QtCore import QCoreApplication, QStandardPaths
 
 APP_NAME: Final[str] = "BarokahPOS"
+APP_ID: Final[str] = "BarokahPOS"
 ORGANIZATION_NAME: Final[str] = "Barokah"
 APP_VERSION: Final[str] = "2.0.0"
+
+GITHUB_REPO_OWNER: Final[str] = "Adib-Bahaudin"
+GITHUB_REPO_NAME: Final[str] = "Rebuild-PointOfSale"
+UPDATE_FEED_URL: Final[str] = (
+    f"https://github.com/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}"
+    "/releases/latest/download"
+)
+MANUAL_RELEASE_URL: Final[str] = (
+    f"https://github.com/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}/releases/latest"
+)
+
+MAX_AUTO_UPDATE_MAJOR_GAP: Final[int] = 0
+MAX_AUTO_UPDATE_MINOR_GAP: Final[int] = 2
 
 
 def detect_production_mode() -> bool:
@@ -69,7 +83,7 @@ def _resolve_project_root() -> Path:
     if meipass is not None:
         return Path(meipass).resolve()
 
-    if getattr(sys, "frozen", False):
+    if getattr(sys, "frozen", False) or "__compiled__" in globals():
         return Path(sys.executable).resolve().parent
 
     return Path(__file__).resolve().parent
@@ -108,21 +122,35 @@ APP_DATA_DIR: Final[Path] = _resolve_app_data_dir(PROJECT_ROOT, IS_PRODUCTION)
 ASSETS_DIR: Final[Path] = PROJECT_ROOT / "assets"
 ICONS_DIR: Final[Path] = ASSETS_DIR / "icons"
 
-DATABASE_DIR: Final[Path] = APP_DATA_DIR / "database" if IS_PRODUCTION else APP_DATA_DIR
+DATABASE_DIR: Final[Path] = (
+    APP_DATA_DIR / "database" if IS_PRODUCTION else APP_DATA_DIR
+)
 LOGS_DIR: Final[Path] = APP_DATA_DIR / "logs"
 
 DATABASE_NAME: Final[str] = "barokah_database.db"
 DEFAULT_DB_PATH: Final[Path] = (
-    DATABASE_DIR / DATABASE_NAME if IS_PRODUCTION else APP_DATA_DIR / DATABASE_NAME
+    DATABASE_DIR / DATABASE_NAME
+    if IS_PRODUCTION
+    else APP_DATA_DIR / DATABASE_NAME
 )
 
 VAULT_KEY_NAME: Final[str] = "vault.bin"
 VAULT_KEY_PATH: Final[Path] = (
-    DATABASE_DIR / VAULT_KEY_NAME if IS_PRODUCTION else APP_DATA_DIR / VAULT_KEY_NAME
+    DATABASE_DIR / VAULT_KEY_NAME
+    if IS_PRODUCTION
+    else APP_DATA_DIR / VAULT_KEY_NAME
 )
 
-DATABASE_DIR.mkdir(parents=True, exist_ok=True)
-LOGS_DIR.mkdir(parents=True, exist_ok=True)
+
+def ensure_app_directories() -> None:
+    """Memastikan direktori penyimpanan database dan log tersedia.
+
+    Fungsi ini dipanggil setelah inisialisasi hook Velopack pada startup
+    aplikasi agar proses instalasi atau uninstall tidak memicu pembuatan
+    direktori secara prematur.
+    """
+    DATABASE_DIR.mkdir(parents=True, exist_ok=True)
+    LOGS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def get_asset_path(relative_path: str | Path) -> Path:

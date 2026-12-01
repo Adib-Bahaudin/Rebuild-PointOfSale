@@ -5,3 +5,4 @@ pyqt-toast-notification
 sqlcipher3-wheels
 cython 
 setuptools
+velopack
