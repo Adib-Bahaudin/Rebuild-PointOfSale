@@ -641,12 +641,14 @@ class ProductSearchPanel(CardWidget):
         self.category_combo.addItems(["Semua Produk", "Produk Satuan", "Produk Paket", "Jasa"])
         self.category_combo.setFixedWidth(200)
         self.category_combo.setMinimumHeight(40)
+        self.category_combo.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
 
         self.add_btn = QPushButton("Tambah ke Keranjang")
         self.add_btn.setIcon(create_svg_icon(SVG_CART_PLUS, 17))
         self.add_btn.setIconSize(QSize(17, 17))
         self.add_btn.setMinimumHeight(40)
         self.add_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.add_btn.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
 
         input_layout.addWidget(self.search_input, stretch=1)
         input_layout.addWidget(self.category_combo)
@@ -1094,6 +1096,7 @@ class CartPanel(CardWidget):
         self.clear_btn.setIcon(create_svg_icon(SVG_TRASH, 15))
         self.clear_btn.setIconSize(QSize(15, 15))
         self.clear_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.clear_btn.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.clear_btn.setStyleSheet(
             """
             QPushButton {
@@ -2154,6 +2157,12 @@ class DashboardPOS(QWidget):
         self.shortcut_pay.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self.shortcut_pay.activated.connect(self._on_shortcut_pay)
 
+        self.shortcut_search = QShortcut(QKeySequence("F1"), self)
+        self.shortcut_search.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.shortcut_search.activated.connect(self.focus_search_input)
+
+        self._update_cart_tab_order()
+
     def _setup_layout(self, user_name: str, user_role: str) -> None:
         """Menyusun sidebar, panel tengah transaksi, dan panel kanan pembayaran.
 
@@ -2226,16 +2235,19 @@ class DashboardPOS(QWidget):
         self.header.set_user_info(user_name, user_role)
 
     def _update_cart_tab_order(self) -> None:
-        """Mengatur urutan fokus Tab dari tombol Tambah ke input Qty lalu ke tombol Kosongkan."""
+        """Mengatur urutan fokus Tab dari pencarian ke Qty lalu ke nominal bayar."""
         qty_inputs = self.cart_panel.get_qty_inputs()
         if not qty_inputs:
-            QWidget.setTabOrder(self.search_panel.add_btn, self.cart_panel.clear_btn)
+            QWidget.setTabOrder(
+                self.search_panel.search_input,
+                self.payment_panel.amount_input,
+            )
             return
 
-        QWidget.setTabOrder(self.search_panel.add_btn, qty_inputs[0])
+        QWidget.setTabOrder(self.search_panel.search_input, qty_inputs[0])
         for idx in range(len(qty_inputs) - 1):
             QWidget.setTabOrder(qty_inputs[idx], qty_inputs[idx + 1])
-        QWidget.setTabOrder(qty_inputs[-1], self.cart_panel.clear_btn)
+        QWidget.setTabOrder(qty_inputs[-1], self.payment_panel.amount_input)
 
     def set_cart_items(self, items: list[dict[str, Any]]) -> None:
         """Memperbarui daftar item transaksi yang ditampilkan di keranjang belanja.
