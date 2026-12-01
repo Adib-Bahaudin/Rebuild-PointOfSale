@@ -28,7 +28,7 @@
 ## Screenshot
 
 <p align="center">
-  <img src="assets\git\jendela_Penjualan.png" width="48%" alt="Jendela Sales" />
+  <img src="assets/git/Jendela_Penjualan.png" width="48%" alt="Jendela Sales" />
   <img src="assets\git\Jendela_Belanja.png" width="48%" alt="Jendela Belanja" />
   <img src="assets\git\Jendela_laporan.png" width="48%" alt="Jendela Laporan" />
   <img src="assets\git\Jendela_stok.png" width="48%" alt="Jendela Stok" />
