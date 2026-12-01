@@ -134,6 +134,7 @@ def _build_nuitka_standalone() -> Path:
         "--include-package=velopack",
         "--include-package=sqlcipher3",
         "--include-package=pyqttoast",
+        "--include-package-data=pyqttoast",
         "--include-module=util.helper.database.db_vault",
         f"--include-data-dir={ICONS_SOURCE_DIR}=assets/icons",
         f"--windows-icon-from-ico={ICON_FILE}",

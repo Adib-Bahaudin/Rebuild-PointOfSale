@@ -15,10 +15,13 @@ try:
     from pyqttoast import Toast, ToastPreset
 
     _HAS_TOAST = True
-except ImportError:
+except ImportError as exc:
     Toast = None
     ToastPreset = None
     _HAS_TOAST = False
+    _IMPORT_ERROR = exc
+else:
+    _IMPORT_ERROR = None
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +45,7 @@ def show_toast(
         border_radius: Radius sudut kotak notifikasi dalam piksel.
     """
     if not _HAS_TOAST or Toast is None or ToastPreset is None:
+        logger.warning("Library pyqttoast tidak tersedia: %s", _IMPORT_ERROR)
         return
 
     try:
@@ -54,4 +58,8 @@ def show_toast(
         toast.applyPreset(preset)
         toast.show()
     except Exception:
-        logger.debug("Gagal menampilkan widget Toast pada %s", type(parent).__name__)
+        logger.warning(
+            "Gagal menampilkan widget Toast pada %s",
+            type(parent).__name__,
+            exc_info=True,
+        )

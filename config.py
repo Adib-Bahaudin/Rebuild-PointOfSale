@@ -18,16 +18,16 @@ from PySide6.QtCore import QCoreApplication, QStandardPaths
 APP_NAME: Final[str] = "BarokahPOS"
 APP_ID: Final[str] = "BarokahPOS"
 ORGANIZATION_NAME: Final[str] = "Barokah"
-APP_VERSION: Final[str] = "2.0.0"
+APP_VERSION: Final[str] = "2.0.1"
 
 GITHUB_REPO_OWNER: Final[str] = "Adib-Bahaudin"
 GITHUB_REPO_NAME: Final[str] = "Rebuild-PointOfSale"
 UPDATE_FEED_URL: Final[str] = (
     f"https://github.com/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}"
-    "/releases/latest/download"
+    "/releases/latest/download/"
 )
 MANUAL_RELEASE_URL: Final[str] = (
-    f"https://github.com/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}/releases/latest"
+    f"https://github.com/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}/releases/latest/"
 )
 
 MAX_AUTO_UPDATE_MAJOR_GAP: Final[int] = 0
