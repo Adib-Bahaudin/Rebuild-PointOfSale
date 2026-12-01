@@ -15,16 +15,16 @@ jobs:
 
     steps:
       - name: Checkout repositori
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: "pip"
 
       - name: Setup .NET SDK untuk Velopack
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "8.0.x"
 
@@ -86,6 +86,11 @@ jobs:
           output_path.write_text(content, encoding="utf-8")
           print("File util/helper/database/db_vault.pyx berhasil dibuat.")
 
+      - name: Unduh rilis sebelumnya untuk membuat paket Delta
+        continue-on-error: true
+        run: |
+          vpk download github --repoUrl https://github.com/Adib-Bahaudin/Rebuild-PointOfSale --outputDir releases
+      
       - name: Jalankan build_release.py (Cython + Nuitka + Velopack)
         run: python build_release.py
 
@@ -101,16 +106,22 @@ jobs:
               file_path.unlink(missing_ok=True)
 
       - name: Upload hasil build Velopack sebagai Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: barokahpos-velopack-releases
           path: releases/*
           if-no-files-found: error
 
-      - name: Publikasikan ke GitHub Releases (saat push tag v*)
+      - name: Publikasikan ke GitHub Releases dengan Velopack (saat push tag v*)
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: releases/*
+        shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          vpk upload github `
+            --repoUrl "https://github.com/${{ github.repository }}" `
+            --token "$env:GITHUB_TOKEN" `
+            --outputDir "releases" `
+            --tag "${{ github.ref_name }}" `
+            --releaseName "Release ${{ github.ref_name }}" `
+            --publish
