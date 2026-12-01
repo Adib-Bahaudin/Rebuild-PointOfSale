@@ -5,57 +5,64 @@ pada saat pengaturan awal sistem. Skrip akan menolak eksekusi
 jika sudah terdapat pengguna di dalam basis data.
 """
 
-from contextlib import closing
-import hashlib
+from __future__ import annotations
+
+import ctypes
 import getpass
+import hashlib
 import logging
 import os
-import sys
 import subprocess
+import sys
+import time
+from contextlib import closing
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import TextIO
 
 from sqlcipher3 import dbapi2 as sqlite3
 
-project_root = Path(__file__).resolve().parents[4]
-if str(project_root) not in sys.path:
-    sys.path.insert(0, str(project_root))
+_CURRENT_FILE = Path(__file__).resolve()
+if len(_CURRENT_FILE.parents) > 4:
+    _PROJECT_ROOT = _CURRENT_FILE.parents[4]
+    if str(_PROJECT_ROOT) not in sys.path:
+        sys.path.insert(0, str(_PROJECT_ROOT))
 
-from config import DEFAULT_DB_PATH
+from config import DEFAULT_DB_PATH, IS_PRODUCTION
 from util.helper.database.db_connection import create_sqlite_connection
 
 logger = logging.getLogger(__name__)
+
 
 class SuperUserInitializer:
     """Kelas untuk menangani pembuatan akun super user secara aman.
 
     Attributes:
-        db_path (Path): Lokasi path file database SQLite.
+        db_path: Lokasi path file database SQLCipher.
     """
 
-    def __init__(self, db_path: Optional[str | Path] = None) -> None:
-        """Inisialisasi instance SuperUserInitializer.
+    def __init__(self, db_path: str | Path | None = None) -> None:
+        """Menginisialisasi instance SuperUserInitializer.
 
         Args:
             db_path: Path file database. Default menggunakan DEFAULT_DB_PATH.
         """
         self.db_path: Path = Path(db_path) if db_path is not None else DEFAULT_DB_PATH
 
-    def _generate_crypto_materials(self, raw_key: str) -> Tuple[bytes, bytes]:
+    def _generate_crypto_materials(self, raw_key: str) -> tuple[bytes, bytes]:
         """Menghasilkan salt acak dan hash aman dari kunci yang diberikan.
 
         Args:
-            raw_key (str): Kunci akses murni (plaintext).
+            raw_key: Kunci akses murni (plaintext).
 
         Returns:
-            Tuple[bytes, bytes]: Tuple yang berisi (key_hash, key_salt).
+            Tuple yang berisi (key_hash, key_salt).
         """
         salt = os.urandom(32)
         key_hash = hashlib.pbkdf2_hmac(
-            'sha256',
-            raw_key.encode('utf-8'),
+            "sha256",
+            raw_key.encode("utf-8"),
             salt,
-            100000
+            100000,
         )
         return key_hash, salt
 
@@ -63,27 +70,30 @@ class SuperUserInitializer:
         """Memeriksa apakah tabel users masih kosong.
 
         Args:
-            conn (sqlite3.Connection): Objek koneksi database aktif.
+            conn: Objek koneksi database aktif.
 
         Returns:
-            bool: True jika tabel kosong, False jika sudah ada data.
+            True jika tabel kosong, False jika sudah ada data.
         """
         cursor = conn.cursor()
         cursor.execute("SELECT COUNT(*) FROM users")
-        count = cursor.fetchone()[0]
+        row = cursor.fetchone()
+        count = int(row[0]) if row is not None else 0
         return count == 0
 
     def create_superuser(self) -> None:
         """Menjalankan alur interaktif untuk membuat super user.
-        
+
         Memvalidasi eksistensi database, mengecek apakah tabel pengguna
         kosong, dan meminta input kunci secara aman tersembunyi.
         """
         if not self.db_path.exists():
-            logger.error(
-                "Database %s tidak ditemukan. Jalankan inituserdatabase.py terlebih dahulu.",
-                self.db_path,
+            message = (
+                f"Database {self.db_path} tidak ditemukan. "
+                "Jalankan inituserdatabase.py terlebih dahulu."
             )
+            logger.error("%s", message)
+            print(f"[ERROR] {message}")
             sys.exit(1)
 
         try:
@@ -96,107 +106,247 @@ class SuperUserInitializer:
                 )
             ) as conn:
                 if not self._is_database_empty(conn):
-                    logger.warning("Tindakan ditolak. Basis data sudah memiliki pengguna (Tidak kosong).")
+                    message = (
+                        "Tindakan ditolak. Basis data sudah memiliki pengguna "
+                        "(tidak kosong)."
+                    )
+                    logger.warning("%s", message)
+                    print(f"[PERINGATAN] {message}")
                     sys.exit(1)
 
                 print("\n=== INISIALISASI SUPER USER (MASTER AKUN) ===")
-                print("Peringatan: Input kunci menggunakan mode rahasia (teks tidak akan muncul di layar saat diketik).\n")
-                
+                print(
+                    "Peringatan: Input kunci menggunakan mode rahasia "
+                    "(teks tidak akan muncul di layar saat diketik).\n"
+                )
+
                 name = input("Masukkan Nama Super User: ").strip()
                 if not name:
                     logger.error("Nama tidak boleh kosong.")
+                    print("[ERROR] Nama tidak boleh kosong.")
                     sys.exit(1)
 
                 key = getpass.getpass("Masukkan Kunci Akses Baru: ").strip()
                 if len(key) < 6:
                     logger.error("Kunci akses terlalu pendek (Minimal 6 karakter).")
+                    print("[ERROR] Kunci akses terlalu pendek (Minimal 6 karakter).")
                     sys.exit(1)
 
                 key_confirm = getpass.getpass("Konfirmasi Kunci Akses: ").strip()
                 if key != key_confirm:
                     logger.error("Konfirmasi kunci gagal. Kunci tidak cocok.")
+                    print("[ERROR] Konfirmasi kunci gagal. Kunci tidak cocok.")
                     sys.exit(1)
 
                 key_hash, key_salt = self._generate_crypto_materials(key)
 
                 cursor = conn.cursor()
-                cursor.execute("""
+                cursor.execute(
+                    """
                     INSERT INTO users (name, role, key_hash, key_salt, is_active)
                     VALUES (?, ?, ?, ?, ?)
-                """, (name, 'SUPERUSER', key_hash, key_salt, 1))
-                
+                    """,
+                    (name, "SUPERUSER", key_hash, key_salt, 1),
+                )
+
                 conn.commit()
                 print("")
-                print("Super User '" + name + "' berhasil dibuat dan disimpan dengan aman.")
+                print(
+                    f"Super User '{name}' berhasil dibuat dan disimpan dengan aman."
+                )
                 print("=============================================\n")
 
         except sqlite3.Error:
             logger.exception("Kesalahan pada basis data")
+            print("[ERROR] Terjadi kesalahan pada basis data.")
             sys.exit(1)
+        except SystemExit:
+            raise
         except Exception:
             logger.exception("Kesalahan sistem tidak terduga")
+            print("[ERROR] Terjadi kesalahan sistem tidak terduga.")
             sys.exit(1)
 
-def run_superuser_in_cmd(db_path: Optional[str | Path] = None) -> None:
+
+def _pause_before_close(prompt: str) -> None:
+    """Menunggu penekanan tombol Enter sebelum menutup jendela konsol.
+
+    Args:
+        prompt: Pesan instruksi yang ditampilkan kepada pengguna.
+    """
+    try:
+        input(prompt)
+    except (EOFError, OSError, KeyboardInterrupt):
+        return
+
+
+def _run_superuser_in_allocated_console(resolved_db_path: Path) -> int:
+    """Membuka jendela CMD sementara secara in-process untuk pendaftaran Super User.
+
+    Menggunakan Win32 API AllocConsole agar aplikasi Nuitka tanpa konsol dapat
+    menerima input terminal serta getpass tanpa memanggil subprocess python.exe.
+
+    Args:
+        resolved_db_path: Path absolut menuju file database SQLCipher.
+
+    Returns:
+        Kode status keluar (0 jika berhasil, selain 0 jika gagal atau dibatalkan).
+    """
+    windll = getattr(ctypes, "windll", None)
+    if windll is None:
+        logger.error("Win32 API ctypes.windll tidak tersedia di platform ini.")
+        return 1
+
+    kernel32 = windll.kernel32
+    allocated = bool(kernel32.AllocConsole())
+    kernel32.SetConsoleTitleW("Inisialisasi Super User - BarokahPOS")
+
+    old_stdin = sys.stdin
+    old_stdout = sys.stdout
+    old_stderr = sys.stderr
+    old_orig_stdin = sys.__stdin__
+    old_orig_stdout = sys.__stdout__
+    old_orig_stderr = sys.__stderr__
+
+    con_in: TextIO | None = None
+    con_out: TextIO | None = None
+    exit_code = 1
+
+    try:
+        con_in = open("CONIN$", "r", encoding="utf-8", errors="replace")
+        con_out = open("CONOUT$", "w", encoding="utf-8", errors="replace", buffering=1)
+
+        sys.stdin = con_in
+        sys.stdout = con_out
+        sys.stderr = con_out
+        sys.__stdin__ = con_in
+        sys.__stdout__ = con_out
+        sys.__stderr__ = con_out
+
+        su_initializer = SuperUserInitializer(resolved_db_path)
+        su_initializer.create_superuser()
+
+        print("\nProses pendaftaran berhasil. Jendela akan menutup secara otomatis...")
+        time.sleep(3)
+        exit_code = 0
+    except SystemExit as exc:
+        code = exc.code if isinstance(exc.code, int) else 1
+        exit_code = code
+        if exit_code != 0:
+            print("\n[!] PROSES GAGAL ATAU DIBATALKAN.")
+            _pause_before_close(
+                "Tekan Enter untuk menutup jendela ini dan keluar dari aplikasi..."
+            )
+    except (Exception, KeyboardInterrupt):
+        logger.exception("Kesalahan sistem tidak terduga saat inisialisasi Super User")
+        print("\n[ERROR] Terjadi kesalahan sistem atau proses dibatalkan.")
+        _pause_before_close(
+            "Tekan Enter untuk menutup jendela ini dan keluar dari aplikasi..."
+        )
+        exit_code = 1
+    finally:
+        sys.stdin = old_stdin
+        sys.stdout = old_stdout
+        sys.stderr = old_stderr
+        sys.__stdin__ = old_orig_stdin
+        sys.__stdout__ = old_orig_stdout
+        sys.__stderr__ = old_orig_stderr
+
+        if con_in is not None:
+            con_in.close()
+        if con_out is not None:
+            con_out.close()
+        if allocated:
+            kernel32.FreeConsole()
+
+    return exit_code
+
+
+def _verify_superuser_created(resolved_db_path: Path) -> str:
+    """Memverifikasi keberadaan akun SUPERUSER di dalam basis data.
+
+    Args:
+        resolved_db_path: Path menuju file database SQLCipher.
+
+    Returns:
+        Nama akun SUPERUSER yang terverifikasi, atau string kosong jika tidak ada.
+    """
+    with closing(
+        create_sqlite_connection(
+            resolved_db_path,
+            require_exists=True,
+            row_factory=False,
+            foreign_keys=True,
+        )
+    ) as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT name FROM users WHERE role = 'SUPERUSER' LIMIT 1"
+        )
+        row = cursor.fetchone()
+
+    if not row or not row[0]:
+        return ""
+    return str(row[0])
+
+
+def run_superuser_in_cmd(db_path: str | Path | None = None) -> None:
     """Membuka jendela CMD terpisah untuk inisialisasi Super User.
-    
-    Menjalankan alur pendaftaran dalam konsol terpisah agar input 'getpass'
-    berfungsi dengan baik. Jika jendela ditutup secara paksa (X) atau
-    proses gagal, aplikasi utama yang memanggil fungsi ini akan dihentikan.
-    
+
+    Pada mode Production (Nuitka), membuka konsol Win32 secara in-process.
+    Pada mode Development, menjalankan skrip pada proses CMD terpisah.
+    Jika jendela ditutup paksa atau proses gagal, aplikasi utama akan dihentikan.
+
     Args:
         db_path: Path absolut atau relatif dari file database. Default DEFAULT_DB_PATH.
     """
     resolved_db_path = Path(db_path) if db_path is not None else DEFAULT_DB_PATH
     try:
-        script_path = Path(__file__).resolve()
-        proj_root = script_path.parents[4]
         logger.info("Membuka jendela CMD untuk inisialisasi Super User")
-        
-        env = os.environ.copy()
-        env["PYTHONPATH"] = str(proj_root) + os.pathsep + env.get("PYTHONPATH", "")
-        
-        result = subprocess.run(
-            [sys.executable, str(script_path), str(resolved_db_path)],
-            cwd=str(proj_root),
-            env=env,
-            creationflags=subprocess.CREATE_NEW_CONSOLE
-        )
-        
-        if result.returncode != 0:
+
+        if IS_PRODUCTION:
+            return_code = _run_superuser_in_allocated_console(resolved_db_path)
+        else:
+            script_path = Path(__file__).resolve()
+            proj_root = script_path.parents[4]
+            env = os.environ.copy()
+            env["PYTHONPATH"] = str(proj_root) + os.pathsep + env.get("PYTHONPATH", "")
+
+            result = subprocess.run(
+                [sys.executable, str(script_path), str(resolved_db_path)],
+                cwd=str(proj_root),
+                env=env,
+                creationflags=subprocess.CREATE_NEW_CONSOLE,
+                check=False,
+            )
+            return_code = result.returncode
+
+        if return_code != 0:
             logger.error(
                 "Pendaftaran Super User gagal dengan kode keluar: %d",
-                result.returncode,
+                return_code,
             )
             sys.exit(1)
 
-        with closing(
-            create_sqlite_connection(
-                resolved_db_path,
-                require_exists=True,
-                row_factory=False,
-                foreign_keys=True,
-            )
-        ) as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                "SELECT name FROM users WHERE role = 'SUPERUSER' LIMIT 1"
-            )
-            row = cursor.fetchone()
-
-        if not row or not row[0]:
+        verified_username = _verify_superuser_created(resolved_db_path)
+        if not verified_username:
             logger.error(
                 "Verifikasi gagal: Super User tidak ditemukan di basis data."
             )
             sys.exit(1)
 
-        verified_username = row[0]
-        logger.info("Super User '%s' berhasil dibuat dan disimpan dengan aman.", verified_username)
+        logger.info(
+            "Super User '%s' berhasil dibuat dan disimpan dengan aman.",
+            verified_username,
+        )
         logger.info("Proses inisialisasi Super User di CMD selesai")
-            
+
+    except SystemExit:
+        raise
     except Exception:
         logger.exception("Gagal menjalankan jendela CMD untuk Super User")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     logging.basicConfig(
@@ -206,23 +356,26 @@ if __name__ == "__main__":
     )
 
     target_db = sys.argv[1] if len(sys.argv) > 1 else str(DEFAULT_DB_PATH)
-    
+
     try:
-        su_initializer = SuperUserInitializer(target_db)
-        su_initializer.create_superuser()
-        
+        initializer = SuperUserInitializer(target_db)
+        initializer.create_superuser()
+
         print("\nProses pendaftaran berhasil. Jendela akan menutup secara otomatis...")
-        import time
         time.sleep(4)
-        
-    except SystemExit as e:
-        if e.code != 0:
+
+    except SystemExit as exc:
+        if exc.code != 0:
             print("\n[!] PROSES GAGAL ATAU DIBATALKAN.")
-            input("Tekan Enter untuk menutup jendela ini dan kembali ke aplikasi...")
-        sys.exit(e.code)
-        
+            _pause_before_close(
+                "Tekan Enter untuk menutup jendela ini dan kembali ke aplikasi..."
+            )
+        sys.exit(exc.code)
+
     except (Exception, KeyboardInterrupt):
         logger.exception("Kesalahan sistem tidak terduga saat inisialisasi Super User")
         print("\n[ERROR] Terjadi kesalahan sistem atau proses dibatalkan.")
-        input("Tekan Enter untuk menutup jendela ini dan kembali ke aplikasi...")
+        _pause_before_close(
+            "Tekan Enter untuk menutup jendela ini dan kembali ke aplikasi..."
+        )
         sys.exit(1)

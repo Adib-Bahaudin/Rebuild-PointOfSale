@@ -123,7 +123,7 @@ def _build_nuitka_standalone() -> Path:
         "--standalone",
         "--windows-console-mode=disable",
         "--enable-plugin=pyside6",
-        "--include-qt-plugins=svg,iconengines,imageformats,platforms,styles",
+        "--include-qt-plugins=iconengines,imageformats,platforms,styles",
         "--include-package=velopack",
         "--include-package=sqlcipher3",
         "--include-package=pyqttoast",
