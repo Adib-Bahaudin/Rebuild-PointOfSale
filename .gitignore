@@ -22,6 +22,8 @@ dist/
 *.egg-info/
 *.egg
 *.spec
+build_nuitka/
+releases/
 
 # ==============================
 # 4. VS Code & Editor Settings
