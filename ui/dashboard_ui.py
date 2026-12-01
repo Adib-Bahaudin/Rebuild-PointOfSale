@@ -1476,12 +1476,13 @@ class TransactionSummaryPanel(CardWidget):
 class PaymentPanel(CardWidget):
     """Panel form input detail pembayaran.
 
-    Menyediakan field untuk metode pembayaran, nominal, data customer,
+    Menyediakan field untuk nominal bayar, metode pembayaran, data customer,
     catatan, estimasi kembalian, dan toggle cetak nota.
     """
 
     method_changed = Signal(str)
     amount_changed = Signal(str)
+    amount_submitted = Signal()
     customer_changed = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -1560,6 +1561,20 @@ class PaymentPanel(CardWidget):
             "color: #CBD5E1; font-size: 12px; font-weight: 600; background-color: transparent;"
         )
 
+        amount_layout = QHBoxLayout()
+        amount_layout.setSpacing(8)
+        amount_lbl = QLabel("Nominal Bayar")
+        amount_lbl.setFixedWidth(100)
+        amount_lbl.setStyleSheet(field_label_style)
+        self.amount_input = QLineEdit()
+        self.amount_input.setMinimumHeight(32)
+        self.amount_input.setPlaceholderText("Rp. ")
+        self.amount_input.setStyleSheet(common_input_style)
+        self.amount_input.textChanged.connect(self._on_amount_text_changed)
+        self.amount_input.returnPressed.connect(self.amount_submitted.emit)
+        amount_layout.addWidget(amount_lbl)
+        amount_layout.addWidget(self.amount_input)
+
         method_layout = QHBoxLayout()
         method_layout.setSpacing(8)
         method_lbl = QLabel("Metode Bayar")
@@ -1572,19 +1587,6 @@ class PaymentPanel(CardWidget):
         self.method_combo.currentTextChanged.connect(self._on_method_selection_changed)
         method_layout.addWidget(method_lbl)
         method_layout.addWidget(self.method_combo)
-
-        amount_layout = QHBoxLayout()
-        amount_layout.setSpacing(8)
-        amount_lbl = QLabel("Nominal Bayar")
-        amount_lbl.setFixedWidth(100)
-        amount_lbl.setStyleSheet(field_label_style)
-        self.amount_input = QLineEdit()
-        self.amount_input.setMinimumHeight(32)
-        self.amount_input.setPlaceholderText("Rp. ")
-        self.amount_input.setStyleSheet(common_input_style)
-        self.amount_input.textChanged.connect(self._on_amount_text_changed)
-        amount_layout.addWidget(amount_lbl)
-        amount_layout.addWidget(self.amount_input)
 
         cust_layout = QHBoxLayout()
         cust_layout.setSpacing(8)
@@ -1677,8 +1679,8 @@ class PaymentPanel(CardWidget):
         note_layout.addWidget(change_box)
         note_layout.addWidget(self.print_check)
 
-        layout.addLayout(method_layout)
         layout.addLayout(amount_layout)
+        layout.addLayout(method_layout)
         layout.addLayout(cust_layout)
         layout.addLayout(note_layout, stretch=1)
 
@@ -2211,6 +2213,7 @@ class DashboardPOS(QWidget):
         self.action_panel.tip_clicked.connect(self.tip_requested.emit)
         self.action_panel.pay_clicked.connect(self.checkout_requested.emit)
         self.payment_panel.amount_changed.connect(self.payment_amount_changed.emit)
+        self.payment_panel.amount_submitted.connect(self._on_amount_submitted)
         self.payment_panel.method_changed.connect(self.payment_method_changed.emit)
 
     def set_user_info(self, user_name: str, user_role: str) -> None:
@@ -2319,6 +2322,11 @@ class DashboardPOS(QWidget):
     def on_page_entered(self) -> None:
         """Hook siklus hidup yang dipanggil otomatis oleh MainShell saat halaman dibuka."""
         self.page_entered.emit()
+
+    def _on_amount_submitted(self) -> None:
+        """Memicu klik tombol Bayar saat kasir menekan Enter pada input nominal."""
+        if self.action_panel.btn_bayar.isEnabled():
+            self.action_panel.btn_bayar.animateClick()
 
     def _on_shortcut_pay(self) -> None:
         """Memicu klik tombol Bayar saat shortcut Ctrl+B ditekan."""
