@@ -65,6 +65,14 @@ SIDEBAR_TOOLTIPS: dict[str, str] = {
     "settings": "Pengaturan",
 }
 
+LOGOUT_ICON_CONFIG: Dict[str, Dict[str, str]] = {
+    "logout": {
+        "normal": "assets/icons/logout_normal.png",
+        "hover": "assets/icons/logout_hover.png",
+    }
+}
+LOGOUT_TOOLTIP: str = "Keluar"
+
 def validate_sidebar_icons(config: Dict[str, Dict[str, str]]) -> List[SidebarIconPaths]:
     """Memeriksa keberadaan file fisik ikon sebelum aplikasi dimuat.
 
@@ -198,9 +206,11 @@ class Sidebar(QFrame):
 
     Signals:
         nav_changed: Dipancarkan saat salah satu tombol navigasi diklik dengan membawa string key menu.
+        logout_requested: Dipancarkan saat tombol keluar di bagian bawah sidebar diklik.
     """
 
     nav_changed = Signal(str)
+    logout_requested = Signal()
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         """Menginisialisasi sidebar dan menyusun ikon navigasi.
@@ -258,6 +268,16 @@ class Sidebar(QFrame):
             layout.addWidget(btn)
 
         layout.addStretch()
+
+        logout_icon_paths = validate_sidebar_icons(LOGOUT_ICON_CONFIG)[0]
+        self.logout_button = SidebarButton(logout_icon_paths, is_active=False)
+        attach_tooltip(
+            self.logout_button,
+            LOGOUT_TOOLTIP,
+            position=TooltipPosition.RIGHT,
+        )
+        self.logout_button.clicked.connect(self.logout_requested.emit)
+        layout.addWidget(self.logout_button)
 
     def _on_button_clicked(self, key: str) -> None:
         """Menangani klik tombol navigasi dan memancarkan sinyal menu terpilih.
