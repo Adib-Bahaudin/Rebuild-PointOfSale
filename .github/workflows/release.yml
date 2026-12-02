@@ -203,7 +203,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add README.md
-          git commit -m "docs: sinkronkan versi README ke v$appVersion [skip ci]"
+          git commit -m "auto up versi README ke v$appVersion "
           git push origin main
 
           $newSha = (git rev-parse HEAD).Trim()
