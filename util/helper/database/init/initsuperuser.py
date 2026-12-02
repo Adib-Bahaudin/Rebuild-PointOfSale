@@ -180,11 +180,8 @@ def _pause_before_close(prompt: str) -> None:
         return
 
 
-def _run_superuser_in_allocated_console(resolved_db_path: Path) -> int:
-    """Membuka jendela CMD sementara secara in-process untuk pendaftaran Super User.
-
-    Menggunakan Win32 API AllocConsole agar aplikasi Nuitka tanpa konsol dapat
-    menerima input terminal serta getpass tanpa memanggil subprocess python.exe.
+def _run_superuser_session(resolved_db_path: Path) -> int:
+    """Menjalankan sesi interaktif pendaftaran Super User dan mengembalikan exit code.
 
     Args:
         resolved_db_path: Path absolut menuju file database SQLCipher.
@@ -192,13 +189,58 @@ def _run_superuser_in_allocated_console(resolved_db_path: Path) -> int:
     Returns:
         Kode status keluar (0 jika berhasil, selain 0 jika gagal atau dibatalkan).
     """
-    windll = getattr(ctypes, "windll", None)
-    if windll is None:
-        logger.error("Win32 API ctypes.windll tidak tersedia di platform ini.")
+    try:
+        su_initializer = SuperUserInitializer(resolved_db_path)
+        su_initializer.create_superuser()
+
+        print("\nProses pendaftaran berhasil. Jendela akan menutup secara otomatis...")
+        time.sleep(3)
+        return 0
+    except SystemExit as exc:
+        code = exc.code if isinstance(exc.code, int) else 1
+        if code != 0:
+            print("\n[!] PROSES GAGAL ATAU DIBATALKAN.")
+            _pause_before_close(
+                "Tekan Enter untuk menutup jendela ini dan keluar dari aplikasi..."
+            )
+        return code
+    except (Exception, KeyboardInterrupt):
+        logger.exception("Kesalahan sistem tidak terduga saat inisialisasi Super User")
+        print("\n[ERROR] Terjadi kesalahan sistem atau proses dibatalkan.")
+        _pause_before_close(
+            "Tekan Enter untuk menutup jendela ini dan keluar dari aplikasi..."
+        )
         return 1
 
+
+def run_superuser_cli_process(db_path: str | Path | None = None) -> int:
+    """Menjalankan inisialisasi Super User dalam proses anak terpisah.
+
+    Pada aplikasi terkompilasi tanpa konsol (Nuitka ``--windows-console-mode=disable``),
+    fungsi ini mengalokasikan jendela CMD sementara menggunakan ``AllocConsole()``
+    lalu mengembalikan kode keluar agar proses anak segera berhenti dan Windows
+    otomatis menutup jendela CMD.
+
+    Args:
+        db_path: Path absolut atau relatif menuju file database SQLCipher.
+
+    Returns:
+        Kode status keluar (0 jika berhasil, selain 0 jika gagal atau dibatalkan).
+    """
+    resolved_db_path = Path(db_path) if db_path is not None else DEFAULT_DB_PATH
+    windll = getattr(ctypes, "windll", None)
+    if windll is None:
+        return _run_superuser_session(resolved_db_path)
+
     kernel32 = windll.kernel32
-    allocated = bool(kernel32.AllocConsole())
+    has_console = bool(kernel32.GetConsoleWindow())
+    if has_console:
+        return _run_superuser_session(resolved_db_path)
+
+    if not kernel32.AllocConsole():
+        logger.error("Gagal mengalokasikan jendela konsol baru untuk Super User.")
+        return 1
+
     kernel32.SetConsoleTitleW("Inisialisasi Super User - BarokahPOS")
 
     old_stdin = sys.stdin
@@ -210,8 +252,6 @@ def _run_superuser_in_allocated_console(resolved_db_path: Path) -> int:
 
     con_in: TextIO | None = None
     con_out: TextIO | None = None
-    exit_code = 1
-
     try:
         con_in = open("CONIN$", "r", encoding="utf-8", errors="replace")
         con_out = open("CONOUT$", "w", encoding="utf-8", errors="replace", buffering=1)
@@ -223,27 +263,7 @@ def _run_superuser_in_allocated_console(resolved_db_path: Path) -> int:
         sys.__stdout__ = con_out
         sys.__stderr__ = con_out
 
-        su_initializer = SuperUserInitializer(resolved_db_path)
-        su_initializer.create_superuser()
-
-        print("\nProses pendaftaran berhasil. Jendela akan menutup secara otomatis...")
-        time.sleep(3)
-        exit_code = 0
-    except SystemExit as exc:
-        code = exc.code if isinstance(exc.code, int) else 1
-        exit_code = code
-        if exit_code != 0:
-            print("\n[!] PROSES GAGAL ATAU DIBATALKAN.")
-            _pause_before_close(
-                "Tekan Enter untuk menutup jendela ini dan keluar dari aplikasi..."
-            )
-    except (Exception, KeyboardInterrupt):
-        logger.exception("Kesalahan sistem tidak terduga saat inisialisasi Super User")
-        print("\n[ERROR] Terjadi kesalahan sistem atau proses dibatalkan.")
-        _pause_before_close(
-            "Tekan Enter untuk menutup jendela ini dan keluar dari aplikasi..."
-        )
-        exit_code = 1
+        return _run_superuser_session(resolved_db_path)
     finally:
         sys.stdin = old_stdin
         sys.stdout = old_stdout
@@ -256,10 +276,6 @@ def _run_superuser_in_allocated_console(resolved_db_path: Path) -> int:
             con_in.close()
         if con_out is not None:
             con_out.close()
-        if allocated:
-            kernel32.FreeConsole()
-
-    return exit_code
 
 
 def _verify_superuser_created(resolved_db_path: Path) -> str:
@@ -293,7 +309,9 @@ def _verify_superuser_created(resolved_db_path: Path) -> str:
 def run_superuser_in_cmd(db_path: str | Path | None = None) -> None:
     """Membuka jendela CMD terpisah untuk inisialisasi Super User.
 
-    Pada mode Production (Nuitka), membuka konsol Win32 secara in-process.
+    Pada mode Production terkompilasi (Nuitka/PyInstaller), menjalankan executable
+    aplikasi sebagai proses anak terpisah dengan flag ``--init-superuser`` agar
+    jendela CMD tertutup otomatis saat proses anak selesai.
     Pada mode Development, menjalankan skrip pada proses CMD terpisah.
     Jika jendela ditutup paksa atau proses gagal, aplikasi utama akan dihentikan.
 
@@ -304,8 +322,15 @@ def run_superuser_in_cmd(db_path: str | Path | None = None) -> None:
     try:
         logger.info("Membuka jendela CMD untuk inisialisasi Super User")
 
-        if IS_PRODUCTION:
-            return_code = _run_superuser_in_allocated_console(resolved_db_path)
+        is_compiled = bool(getattr(sys, "frozen", False) or "__compiled__" in globals())
+        if IS_PRODUCTION and is_compiled:
+            exe_path = Path(sys.executable).resolve()
+            result = subprocess.run(
+                [str(exe_path), "--init-superuser", str(resolved_db_path)],
+                cwd=str(exe_path.parent),
+                check=False,
+            )
+            return_code = result.returncode
         else:
             script_path = Path(__file__).resolve()
             proj_root = script_path.parents[4]

@@ -122,6 +122,17 @@ def main() -> int:
     if IS_PRODUCTION:
         sys.excepthook = handle_unhandled_exception
 
+    if "--init-superuser" in sys.argv:
+        from util.helper.database.init.initsuperuser import run_superuser_cli_process
+
+        flag_idx = sys.argv.index("--init-superuser")
+        target_db = (
+            sys.argv[flag_idx + 1]
+            if flag_idx + 1 < len(sys.argv) and sys.argv[flag_idx + 1].strip()
+            else DEFAULT_DB_PATH
+        )
+        return run_superuser_cli_process(target_db)
+
     logger.info(
         "Aplikasi POS v%s dimulai [Mode: %s]",
         APP_VERSION,
