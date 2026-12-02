@@ -31,6 +31,24 @@ from PySide6.QtWidgets import (
 
 from util.customtooltip import TooltipPosition, attach_tooltip
 
+from util.helper.svg_helper import build_svg_icon
+
+SVG_APP_SETTINGS_ICON = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round">'
+    '<line x1="4" y1="21" x2="4" y2="14"/>'
+    '<line x1="4" y1="10" x2="4" y2="3"/>'
+    '<line x1="12" y1="21" x2="12" y2="12"/>'
+    '<line x1="12" y1="8" x2="12" y2="3"/>'
+    '<line x1="20" y1="21" x2="20" y2="16"/>'
+    '<line x1="20" y1="12" x2="20" y2="3"/>'
+    '<line x1="1" y1="14" x2="7" y2="14"/>'
+    '<line x1="9" y1="8" x2="15" y2="8"/>'
+    '<line x1="17" y1="16" x2="23" y2="16"/>'
+    "</svg>"
+)
+
 
 @dataclass(frozen=True)
 class SidebarIconPaths:
@@ -62,7 +80,8 @@ SIDEBAR_TOOLTIPS: dict[str, str] = {
     "product": "Manajemen Produk",
     "report": "Laporan Penjualan",
     "people": "Daftar Hubungan",
-    "settings": "Pengaturan",
+    "settings": "Pengaturan Pengguna",
+    "app_settings": "Pengaturan Aplikasi",
 }
 
 LOGOUT_ICON_CONFIG: Dict[str, Dict[str, str]] = {
@@ -113,14 +132,14 @@ class SidebarButton(QPushButton):
 
     def __init__(
         self,
-        icon_paths: SidebarIconPaths,
+        icon_paths: SidebarIconPaths | tuple[QIcon, QIcon],
         is_active: bool = False,
         parent: Optional[QWidget] = None,
     ) -> None:
         """Menginisialisasi tombol sidebar dengan konfigurasi ikon dan animasi hover.
 
         Args:
-            icon_paths: Pasangan path ikon normal dan hover.
+            icon_paths: Pasangan path ikon normal/hover atau tuple objek QIcon.
             is_active: Status awal keaktifan tombol.
             parent: Widget induk opsional.
         """
@@ -129,8 +148,11 @@ class SidebarButton(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.is_active = is_active
 
-        self._normal_icon = QIcon(str(icon_paths.normal))
-        self._hover_icon = QIcon(str(icon_paths.hover))
+        if isinstance(icon_paths, SidebarIconPaths):
+            self._normal_icon = QIcon(str(icon_paths.normal))
+            self._hover_icon = QIcon(str(icon_paths.hover))
+        else:
+            self._normal_icon, self._hover_icon = icon_paths
 
         self._hover_progress: float = 1.0 if is_active else 0.0
 
@@ -267,6 +289,22 @@ class Sidebar(QFrame):
             self.nav_buttons[key] = btn
             layout.addWidget(btn)
 
+        app_settings_icons = (
+            build_svg_icon(SVG_APP_SETTINGS_ICON, color="#6C7086", size=24),
+            build_svg_icon(SVG_APP_SETTINGS_ICON, color="#2ECC71", size=24),
+        )
+        app_settings_btn = SidebarButton(app_settings_icons, is_active=False)
+        attach_tooltip(
+            app_settings_btn,
+            SIDEBAR_TOOLTIPS["app_settings"],
+            position=TooltipPosition.RIGHT,
+        )
+        app_settings_btn.clicked.connect(
+            lambda checked=False: self._on_button_clicked("app_settings")
+        )
+        self.nav_buttons["app_settings"] = app_settings_btn
+        layout.addWidget(app_settings_btn)
+        
         layout.addStretch()
 
         logout_icon_paths = validate_sidebar_icons(LOGOUT_ICON_CONFIG)[0]

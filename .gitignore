@@ -65,3 +65,5 @@ rc_*.py
 Thumbs.db
 ehthumbs.db
 .DS_Store
+
+logs/*
