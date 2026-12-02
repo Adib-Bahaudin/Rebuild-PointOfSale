@@ -196,6 +196,7 @@ class TransactionResult:
     payment_status: str = "PAID"
     remaining_amount: int = 0
     due_date: Optional[str] = None
+    note: str = ""
 
 
 class TransactionRepository:
@@ -1097,6 +1098,7 @@ class TransactionRepository:
             payment_status=final_status,
             remaining_amount=final_remaining,
             due_date=final_due_date,
+            note=sale_notes or "",
         )
 
 

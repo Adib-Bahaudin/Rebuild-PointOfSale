@@ -1,0 +1,710 @@
+"""Modul antarmuka frontend halaman Pengaturan Aplikasi POS."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
+from config import get_asset_path
+from core.system.printer.models import (
+    PaperWidthMm,
+    PrinterConfig,
+    PrinterInfo,
+    PrinterMode,
+)
+from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
+
+SVG_APP_SETTINGS = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round">'
+    '<polyline points="6 9 6 2 18 2 18 9"/>'
+    '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>'
+    '<rect x="6" y="14" width="12" height="8"/>'
+    "</svg>"
+)
+
+SVG_REFRESH = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round">'
+    '<polyline points="23 4 23 10 17 10"/>'
+    '<path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>'
+    "</svg>"
+)
+
+SVG_SAVE = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="2.2" stroke-linecap="round" '
+    'stroke-linejoin="round">'
+    '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/>'
+    '<polyline points="17 21 17 13 7 13 7 21"/>'
+    '<polyline points="7 3 7 8 15 8"/>'
+    "</svg>"
+)
+
+
+class PengaturanAplikasiPage(QWidget):
+    """Halaman Pengaturan Aplikasi untuk konfigurasi printer thermal dan cetak nota.
+
+    Signals:
+        save_config_requested: Dipancarkan membawa objek PrinterConfig saat tombol Simpan ditekan.
+        test_print_requested: Dipancarkan membawa objek PrinterConfig saat tombol Test Cetak ditekan.
+        refresh_printers_requested: Dipancarkan saat pengguna meminta pemindaian ulang printer.
+        page_entered: Dipancarkan saat halaman dibuka melalui navigasi MainShell.
+    """
+
+    save_config_requested = Signal(object)
+    test_print_requested = Signal(object)
+    refresh_printers_requested = Signal()
+    page_entered = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        """Menginisialisasi halaman PengaturanAplikasiPage.
+
+        Args:
+            parent: Widget induk opsional.
+        """
+        super().__init__(parent)
+        self.setObjectName("pengaturanAplikasiPage")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+
+        self._detected_printers: list[PrinterInfo] = []
+        self._extra_keywords: list[str] = []
+
+        self._mode_combo = QComboBox(self)
+        self._printer_combo = QComboBox(self)
+        self._printer_meta_label = QLabel("Belum ada printer dipilih.", self)
+        self._paper_width_combo = QComboBox(self)
+        self._copies_spin = QSpinBox(self)
+        self._auto_print_check = QCheckBox(
+            "Cetak nota otomatis saat transaksi selesai",
+            self,
+        )
+        self._auto_cut_check = QCheckBox(
+            "Potong kertas otomatis (Auto-Cut ESC/POS)",
+            self,
+        )
+        self._cash_drawer_check = QCheckBox(
+            "Buka laci kasir saat mencetak (RJ11)",
+            self,
+        )
+
+        self._store_name_input = QLineEdit(self)
+        self._store_address_input = QLineEdit(self)
+        self._store_phone_input = QLineEdit(self)
+        self._footer_input = QLineEdit(self)
+        self._preview_output = QPlainTextEdit(self)
+
+        self._refresh_button = QPushButton("  Pindai Printer", self)
+        self._test_print_button = QPushButton("  Test Cetak", self)
+        self._save_button = QPushButton("  Simpan Pengaturan", self)
+
+        self._setup_ui()
+        self._connect_signals()
+        self._apply_styles()
+
+    def _setup_ui(self) -> None:
+        """Menyusun struktur header, kartu pengaturan printer, identitas nota, dan tombol aksi."""
+        root_layout = QVBoxLayout(self)
+        root_layout.setContentsMargins(22, 18, 22, 18)
+        root_layout.setSpacing(14)
+
+        root_layout.addWidget(self._build_header_card())
+
+        content_row = QHBoxLayout()
+        content_row.setSpacing(14)
+        content_row.addWidget(self._build_printer_card(), 1)
+        content_row.addWidget(self._build_receipt_card(), 1)
+        root_layout.addLayout(content_row, 1)
+
+        root_layout.addWidget(self._build_footer_bar())
+
+    def _build_header_card(self) -> QFrame:
+        """Membangun header ringkas halaman Pengaturan Aplikasi.
+
+        Returns:
+            Widget QFrame berisi ikon, judul halaman, dan tombol pemindaian printer.
+        """
+        header = QFrame(self)
+        header.setObjectName("headerCard")
+        layout = QHBoxLayout(header)
+        layout.setContentsMargins(18, 14, 18, 14)
+        layout.setSpacing(14)
+
+        emblem = QLabel(header)
+        emblem.setFixedSize(QSize(42, 42))
+        emblem.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        emblem.setPixmap(
+            render_svg_pixmap(SVG_APP_SETTINGS.replace("{color}", "#FFFFFF"), size=22)
+        )
+        emblem.setStyleSheet(
+            """
+            QLabel {
+                background-color: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #06B6D4,
+                    stop:1 #3B82F6
+                );
+                border: 1px solid rgba(186, 230, 253, 0.35);
+                border-radius: 11px;
+            }
+            """
+        )
+
+        title_col = QVBoxLayout()
+        title_col.setSpacing(3)
+
+        title_label = QLabel("Pengaturan Aplikasi", header)
+        title_label.setObjectName("pageTitle")
+
+        subtitle_label = QLabel(
+            "Konfigurasi printer thermal kasir, ukuran kertas, dan identitas nota penjualan.",
+            header,
+        )
+        subtitle_label.setObjectName("pageSubtitle")
+
+        title_col.addWidget(title_label)
+        title_col.addWidget(subtitle_label)
+
+        self._refresh_button.setObjectName("secondaryButton")
+        self._refresh_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._refresh_button.setMinimumHeight(38)
+        self._refresh_button.setIcon(
+            build_svg_icon(SVG_REFRESH, color="#38BDF8", size=15)
+        )
+        self._refresh_button.setIconSize(QSize(15, 15))
+
+        layout.addWidget(emblem)
+        layout.addLayout(title_col, 1)
+        layout.addWidget(self._refresh_button)
+        return header
+
+    def _build_printer_card(self) -> QFrame:
+        """Membangun kartu konfigurasi perangkat printer thermal dan perilaku cetak.
+
+        Returns:
+            Widget QFrame berisi kontrol mode cetak, pilihan printer, kertas, dan opsi ESC/POS.
+        """
+        card = QFrame(self)
+        card.setObjectName("surfaceCard")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(18, 16, 18, 18)
+        layout.setSpacing(12)
+
+        section_title = QLabel("Perangkat Printer Thermal", card)
+        section_title.setObjectName("sectionTitle")
+
+        form_grid = QGridLayout()
+        form_grid.setHorizontalSpacing(12)
+        form_grid.setVerticalSpacing(10)
+
+        self._mode_combo.setObjectName("formCombo")
+        self._mode_combo.setMinimumHeight(38)
+        self._mode_combo.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._mode_combo.addItem("Simulator (File Preview .txt / .bin)", "simulator")
+        self._mode_combo.addItem("Printer Fisik (Windows Spooler)", "win32")
+
+        self._printer_combo.setObjectName("formCombo")
+        self._printer_combo.setMinimumHeight(38)
+        self._printer_combo.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        self._printer_meta_label.setObjectName("mutedMetaLabel")
+        self._printer_meta_label.setWordWrap(True)
+
+        self._paper_width_combo.setObjectName("formCombo")
+        self._paper_width_combo.setMinimumHeight(38)
+        self._paper_width_combo.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._paper_width_combo.addItem("58 mm (32 karakter/baris)", 58)
+        self._paper_width_combo.addItem("80 mm (48 karakter/baris)", 80)
+
+        self._copies_spin.setObjectName("formSpinBox")
+        self._copies_spin.setRange(1, 5)
+        self._copies_spin.setValue(1)
+        self._copies_spin.setSuffix(" salinan")
+        self._copies_spin.setMinimumHeight(38)
+
+        form_grid.addWidget(self._create_field_label("Mode Cetak", card), 0, 0)
+        form_grid.addWidget(self._mode_combo, 0, 1)
+        form_grid.addWidget(self._create_field_label("Printer Target", card), 1, 0)
+        form_grid.addWidget(self._printer_combo, 1, 1)
+        form_grid.addWidget(self._printer_meta_label, 2, 0, 1, 2)
+        form_grid.addWidget(self._create_field_label("Lebar Kertas", card), 3, 0)
+        form_grid.addWidget(self._paper_width_combo, 3, 1)
+        form_grid.addWidget(self._create_field_label("Jumlah Salinan", card), 4, 0)
+        form_grid.addWidget(self._copies_spin, 4, 1)
+        form_grid.setColumnStretch(1, 1)
+
+        options_box = QFrame(card)
+        options_box.setObjectName("innerBox")
+        options_layout = QVBoxLayout(options_box)
+        options_layout.setContentsMargins(14, 12, 14, 12)
+        options_layout.setSpacing(10)
+
+        for checkbox in (
+            self._auto_print_check,
+            self._auto_cut_check,
+            self._cash_drawer_check,
+        ):
+            checkbox.setObjectName("formCheckBox")
+            checkbox.setCursor(Qt.CursorShape.PointingHandCursor)
+            options_layout.addWidget(checkbox)
+
+        layout.addWidget(section_title)
+        layout.addLayout(form_grid)
+        layout.addWidget(options_box)
+        layout.addStretch(1)
+        return card
+
+    def _build_receipt_card(self) -> QFrame:
+        """Membangun kartu identitas toko pada nota beserta area pratinjau struk.
+
+        Returns:
+            Widget QFrame berisi input header/footer nota dan pratinjau hasil test cetak.
+        """
+        card = QFrame(self)
+        card.setObjectName("surfaceCard")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(18, 16, 18, 18)
+        layout.setSpacing(10)
+
+        section_title = QLabel("Identitas Nota & Pratinjau", card)
+        section_title.setObjectName("sectionTitle")
+
+        form_grid = QGridLayout()
+        form_grid.setHorizontalSpacing(12)
+        form_grid.setVerticalSpacing(10)
+
+        for field_input, placeholder in (
+            (self._store_name_input, "Contoh: BAROKAH COPY & PRINTING"),
+            (self._store_address_input, "Contoh: Muntilan, Magelang"),
+            (self._store_phone_input, "Contoh: 0812-3456-7890"),
+            (self._footer_input, "Contoh: Terima kasih atas kunjungan Anda!"),
+        ):
+            field_input.setObjectName("formInput")
+            field_input.setPlaceholderText(placeholder)
+            field_input.setMinimumHeight(36)
+
+        form_grid.addWidget(self._create_field_label("Nama Toko", card), 0, 0)
+        form_grid.addWidget(self._store_name_input, 0, 1)
+        form_grid.addWidget(self._create_field_label("Alamat Toko", card), 1, 0)
+        form_grid.addWidget(self._store_address_input, 1, 1)
+        form_grid.addWidget(self._create_field_label("Telp / WA", card), 2, 0)
+        form_grid.addWidget(self._store_phone_input, 2, 1)
+        form_grid.addWidget(self._create_field_label("Pesan Footer", card), 3, 0)
+        form_grid.addWidget(self._footer_input, 3, 1)
+        form_grid.setColumnStretch(1, 1)
+
+        preview_label = QLabel("Pratinjau Hasil Test Cetak", card)
+        preview_label.setObjectName("fieldLabel")
+
+        self._preview_output.setObjectName("receiptPreview")
+        self._preview_output.setReadOnly(True)
+        self._preview_output.setPlaceholderText(
+            "Tekan tombol 'Test Cetak' untuk melihat simulasi tampilan nota di sini."
+        )
+        mono_font = QFont("Consolas", 9)
+        mono_font.setStyleHint(QFont.StyleHint.Monospace)
+        self._preview_output.setFont(mono_font)
+
+        layout.addWidget(section_title)
+        layout.addLayout(form_grid)
+        layout.addWidget(preview_label)
+        layout.addWidget(self._preview_output, 1)
+        return card
+
+    def _build_footer_bar(self) -> QFrame:
+        """Membangun bilah aksi bawah berisi tombol Test Cetak dan Simpan Pengaturan.
+
+        Returns:
+            Widget QFrame bilah aksi bagian bawah halaman.
+        """
+        footer = QFrame(self)
+        footer.setObjectName("surfaceCard")
+        layout = QHBoxLayout(footer)
+        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setSpacing(10)
+
+        hint_label = QLabel(
+            "Gunakan mode Simulator apabila printer thermal fisik belum terhubung.",
+            footer,
+        )
+        hint_label.setObjectName("mutedMetaLabel")
+
+        self._test_print_button.setObjectName("secondaryButton")
+        self._test_print_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._test_print_button.setMinimumHeight(40)
+        self._test_print_button.setIcon(
+            build_svg_icon(SVG_APP_SETTINGS, color="#38BDF8", size=16)
+        )
+        self._test_print_button.setIconSize(QSize(16, 16))
+
+        self._save_button.setObjectName("primaryButton")
+        self._save_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._save_button.setMinimumHeight(40)
+        self._save_button.setIcon(
+            build_svg_icon(SVG_SAVE, color="#FFFFFF", size=16)
+        )
+        self._save_button.setIconSize(QSize(16, 16))
+
+        layout.addWidget(hint_label, 1)
+        layout.addWidget(self._test_print_button)
+        layout.addWidget(self._save_button)
+        return footer
+
+    def _create_field_label(self, text: str, parent: QWidget) -> QLabel:
+        """Membuat label nama field dengan gaya seragam.
+
+        Args:
+            text: Teks label field.
+            parent: Widget induk label.
+
+        Returns:
+            Instance QLabel terformat.
+        """
+        label = QLabel(text, parent)
+        label.setObjectName("fieldLabel")
+        return label
+
+    def _connect_signals(self) -> None:
+        """Menghubungkan sinyal internal tombol dan dropdown ke handler halaman."""
+        self._refresh_button.clicked.connect(self.refresh_printers_requested.emit)
+        self._test_print_button.clicked.connect(self._emit_test_print)
+        self._save_button.clicked.connect(self._emit_save_config)
+        self._printer_combo.currentIndexChanged.connect(
+            self._update_selected_printer_meta
+        )
+
+    def _apply_styles(self) -> None:
+        """Menerapkan lembar gaya QSS tema gelap selaras dengan halaman aplikasi lain."""
+        down_icon_path = get_asset_path("icons/icon_down.svg").as_posix()
+        self.setStyleSheet(
+            f"""
+            QWidget#pengaturanAplikasiPage {{
+                background-color: #080E1D;
+                color: #F1F5F9;
+                font-family: "Segoe UI", "Inter", sans-serif;
+                font-size: 13px;
+            }}
+            QFrame#headerCard,
+            QFrame#surfaceCard {{
+                background-color: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #0F172A,
+                    stop:1 #111C33
+                );
+                border: 1px solid rgba(56, 189, 248, 0.16);
+                border-radius: 14px;
+            }}
+            QFrame#innerBox {{
+                background-color: #091020;
+                border: 1px solid #1E293B;
+                border-radius: 10px;
+            }}
+            QLabel#pageTitle {{
+                color: #F8FAFC;
+                font-size: 19px;
+                font-weight: 800;
+                background: transparent;
+            }}
+            QLabel#pageSubtitle,
+            QLabel#mutedMetaLabel {{
+                color: #94A3B8;
+                font-size: 12px;
+                background: transparent;
+            }}
+            QLabel#sectionTitle {{
+                color: #F1F5F9;
+                font-size: 15px;
+                font-weight: 700;
+                background: transparent;
+            }}
+            QLabel#fieldLabel {{
+                color: #CBD5E1;
+                font-weight: 600;
+                background: transparent;
+            }}
+            QLineEdit#formInput,
+            QComboBox#formCombo,
+            QSpinBox#formSpinBox {{
+                background-color: #091020;
+                color: #F1F5F9;
+                border: 1.5px solid #1E293B;
+                border-radius: 9px;
+                padding: 6px 11px;
+                font-weight: 500;
+            }}
+            QLineEdit#formInput:focus,
+            QComboBox#formCombo:focus,
+            QSpinBox#formSpinBox:focus {{
+                border: 1.5px solid #38BDF8;
+                background-color: #0D172C;
+            }}
+            QComboBox#formCombo::drop-down {{
+                subcontrol-origin: padding;
+                subcontrol-position: top right;
+                width: 28px;
+                border: none;
+                border-left: 1px solid rgba(148, 163, 184, 0.16);
+                border-top-right-radius: 8px;
+                border-bottom-right-radius: 8px;
+                background-color: rgba(56, 189, 248, 0.08);
+            }}
+            QComboBox#formCombo::down-arrow {{
+                image: url({down_icon_path});
+                width: 12px;
+                height: 12px;
+            }}
+            QComboBox#formCombo QAbstractItemView {{
+                background-color: #0F172A;
+                color: #F1F5F9;
+                border: 1px solid rgba(56, 189, 248, 0.35);
+                border-radius: 8px;
+                padding: 4px;
+                selection-background-color: rgba(56, 189, 248, 0.22);
+                selection-color: #38BDF8;
+                outline: none;
+            }}
+            QCheckBox#formCheckBox {{
+                color: #E2E8F0;
+                spacing: 8px;
+                background: transparent;
+            }}
+            QCheckBox#formCheckBox::indicator {{
+                width: 17px;
+                height: 17px;
+                border-radius: 5px;
+                border: 1.5px solid #334155;
+                background-color: #0F172A;
+            }}
+            QCheckBox#formCheckBox::indicator:checked {{
+                border: 1.5px solid #38BDF8;
+                background-color: #0284C7;
+            }}
+            QPlainTextEdit#receiptPreview {{
+                background-color: #070D19;
+                color: #BAE6FD;
+                border: 1px solid #1E293B;
+                border-radius: 10px;
+                padding: 10px;
+            }}
+            QPushButton#primaryButton {{
+                background-color: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #06B6D4,
+                    stop:1 #3B82F6
+                );
+                color: #FFFFFF;
+                border: 1px solid rgba(125, 211, 252, 0.35);
+                border-radius: 10px;
+                padding: 0px 18px;
+                font-weight: 700;
+            }}
+            QPushButton#primaryButton:hover {{
+                background-color: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #22D3EE,
+                    stop:1 #60A5FA
+                );
+            }}
+            QPushButton#secondaryButton {{
+                background-color: rgba(30, 41, 59, 0.72);
+                color: #E2E8F0;
+                border: 1px solid rgba(148, 163, 184, 0.24);
+                border-radius: 10px;
+                padding: 0px 14px;
+                font-weight: 600;
+            }}
+            QPushButton#secondaryButton:hover {{
+                background-color: rgba(56, 189, 248, 0.14);
+                border: 1px solid rgba(56, 189, 248, 0.45);
+                color: #BAE6FD;
+            }}
+            QPushButton:disabled {{
+                background-color: rgba(15, 23, 42, 0.6);
+                color: #475569;
+                border: 1px solid #1E293B;
+            }}
+            """
+        )
+
+    def on_page_entered(self) -> None:
+        """Hook yang dipanggil otomatis oleh MainShell saat halaman ini dibuka."""
+        self.page_entered.emit()
+
+    def set_printers(
+        self,
+        printers: list[PrinterInfo],
+        selected_name: str = "",
+    ) -> None:
+        """Mengisi dropdown daftar printer dengan prioritas printer thermal di urutan atas.
+
+        Args:
+            printers: Daftar PrinterInfo hasil deteksi sistem.
+            selected_name: Nama printer yang ingin dipilih secara aktif.
+        """
+        current_target = selected_name.strip() or self._get_selected_printer_name()
+        self._detected_printers = list(printers)
+
+        self._printer_combo.blockSignals(True)
+        self._printer_combo.clear()
+        self._printer_combo.addItem("-- Belum Dipilih --", "")
+
+        found_names: set[str] = set()
+        for info in self._detected_printers:
+            tag = "[THERMAL]" if info.is_thermal else f"[{info.category.upper()}]"
+            default_mark = " (Default)" if info.is_default else ""
+            label = f"{tag} {info.name}{default_mark}"
+            self._printer_combo.addItem(label, info.name)
+            found_names.add(info.name.lower())
+
+        if current_target and current_target.lower() not in found_names:
+            self._printer_combo.addItem(
+                f"[TERSIMPAN - OFFLINE] {current_target}",
+                current_target,
+            )
+
+        selected_index = 0
+        for idx in range(self._printer_combo.count()):
+            data_val = str(self._printer_combo.itemData(idx) or "")
+            if data_val.lower() == current_target.lower() and current_target:
+                selected_index = idx
+                break
+
+        self._printer_combo.setCurrentIndex(selected_index)
+        self._printer_combo.blockSignals(False)
+        self._update_selected_printer_meta()
+
+    def set_config(self, config: PrinterConfig) -> None:
+        """Menerapkan nilai PrinterConfig ke seluruh komponen input formulir.
+
+        Args:
+            config: Objek PrinterConfig yang dimuat dari penyimpanan.
+        """
+        self._extra_keywords = list(config.extra_thermal_keywords)
+
+        mode_index = self._mode_combo.findData(config.mode)
+        if mode_index >= 0:
+            self._mode_combo.setCurrentIndex(mode_index)
+
+        width_index = self._paper_width_combo.findData(config.paper_width_mm)
+        if width_index >= 0:
+            self._paper_width_combo.setCurrentIndex(width_index)
+
+        self._copies_spin.setValue(max(1, min(5, config.copies)))
+        self._auto_print_check.setChecked(config.auto_print)
+        self._auto_cut_check.setChecked(config.auto_cut)
+        self._cash_drawer_check.setChecked(config.open_cash_drawer)
+
+        self._store_name_input.setText(config.store_name)
+        self._store_address_input.setText(config.store_address)
+        self._store_phone_input.setText(config.store_phone)
+        self._footer_input.setText(config.footer_message)
+
+        self.set_printers(self._detected_printers, selected_name=config.printer_name)
+
+    def get_config(self) -> PrinterConfig:
+        """Membaca seluruh input formulir saat ini dan membentuk objek PrinterConfig.
+
+        Returns:
+            Instance PrinterConfig sesuai isian antarmuka saat ini.
+        """
+        raw_mode = str(self._mode_combo.currentData() or "simulator")
+        mode: PrinterMode = "win32" if raw_mode == "win32" else "simulator"
+
+        raw_width = self._paper_width_combo.currentData()
+        paper_width: PaperWidthMm = 80 if raw_width == 80 else 58
+
+        return PrinterConfig(
+            printer_name=self._get_selected_printer_name(),
+            mode=mode,
+            paper_width_mm=paper_width,
+            auto_print=self._auto_print_check.isChecked(),
+            auto_cut=self._auto_cut_check.isChecked(),
+            open_cash_drawer=self._cash_drawer_check.isChecked(),
+            copies=self._copies_spin.value(),
+            store_name=self._store_name_input.text().strip()
+            or "BAROKAH COPY & PRINTING",
+            store_address=self._store_address_input.text().strip(),
+            store_phone=self._store_phone_input.text().strip(),
+            footer_message=self._footer_input.text().strip()
+            or "Terima kasih atas kunjungan Anda!",
+            extra_thermal_keywords=list(self._extra_keywords),
+        )
+
+    def set_preview_text(self, preview_text: str) -> None:
+        """Menampilkan hasil pratinjau struk pada area teks monospace.
+
+        Args:
+            preview_text: Teks pratinjau nota hasil pemformatan.
+        """
+        self._preview_output.setPlainText(preview_text)
+
+    def set_test_print_busy(self, is_busy: bool) -> None:
+        """Menonaktifkan tombol Test Cetak selama proses cetak latar belakang berjalan.
+
+        Args:
+            is_busy: True ketika proses uji cetak sedang berlangsung.
+        """
+        self._test_print_button.setEnabled(not is_busy)
+        self._test_print_button.setText(
+            "  Mencetak..." if is_busy else "  Test Cetak"
+        )
+
+    def _get_selected_printer_name(self) -> str:
+        """Mengambil nama printer yang sedang dipilih pada dropdown.
+
+        Returns:
+            String nama printer terpilih atau string kosong.
+        """
+        return str(self._printer_combo.currentData() or "").strip()
+
+    def _update_selected_printer_meta(self) -> None:
+        """Memperbarui keterangan driver, port, dan lebar kertas printer yang dipilih."""
+        selected = self._get_selected_printer_name()
+        if not selected:
+            thermal_count = sum(1 for item in self._detected_printers if item.is_thermal)
+            total_count = len(self._detected_printers)
+            self._printer_meta_label.setText(
+                f"Terdeteksi {total_count} printer fisik ({thermal_count} thermal)."
+            )
+            return
+
+        for info in self._detected_printers:
+            if info.name.lower() == selected.lower():
+                width_text = (
+                    f"{info.paper_width_mm:g} mm"
+                    if info.paper_width_mm is not None
+                    else "Tidak terbaca"
+                )
+                self._printer_meta_label.setText(
+                    f"Kategori: {info.category} | Port: {info.port_name or '-'} | "
+                    f"Lebar Kertas Driver: {width_text}"
+                )
+                return
+
+        self._printer_meta_label.setText(
+            "Printer tersimpan sedang tidak terdeteksi pada sistem Windows saat ini."
+        )
+
+    def _emit_save_config(self) -> None:
+        """Memancarkan sinyal penyimpanan konfigurasi printer."""
+        self.save_config_requested.emit(self.get_config())
+
+    def _emit_test_print(self) -> None:
+        """Memancarkan sinyal permintaan uji cetak menggunakan konfigurasi form saat ini."""
+        self.test_print_requested.emit(self.get_config())

@@ -1,24 +1,25 @@
 """Modul helper untuk menghubungkan antarmuka DashboardPOS dan backend transaksi.
 
 Modul ini bertindak sebagai jembatan (bridge/binder) antara UI DashboardPOS
-(ui/dashboard_ui.py) dan backend pemrosesan transaksi FIFO (core/transaksi_backend.py).
-Fasilitas yang disediakan meliputi:
-    - Pengikatan (binding) controller transaksi ke dashboard.
-    - Sinkronisasi kategori produk dari database ke panel pencarian UI.
-    - Penanganan notifikasi transaksi berhasil dan gagal (terintegrasi Toast).
-    - Manajemen siklus hidup controller dan pembaruan identitas kasir.
+(ui/dashboard_ui.py), backend pemrosesan transaksi FIFO (core/transaksi_backend.py),
+dan layanan pencetakan nota thermal asinkron (core/system/printer).
 """
 
 from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QWidget
 
 from config import DEFAULT_DB_PATH
+from core.system.printer import (
+    AsyncReceiptPrinter,
+    PrintJobResult,
+    ReceiptData,
+)
 from core.transaksi_backend import (
     TransactionController,
     TransactionRepository,
@@ -33,28 +34,33 @@ logger = logging.getLogger(__name__)
 
 
 class DashboardTransaksiHelper(QObject):
-    """Helper orkestrator yang mengikat DashboardPOS dengan TransactionController.
+    """Helper orkestrator yang mengikat DashboardPOS, transaksi, dan cetak nota otomatis.
 
     Signals:
         sale_succeeded: Dipancarkan ketika transaksi berhasil disimpan membawa TransactionResult.
         sale_failed: Dipancarkan ketika transaksi gagal membawa pesan kesalahan (str).
         nav_selected: Dipancarkan ketika kasir menavigasi menu sidebar membawa nama menu (str).
+        receipt_printed: Dipancarkan membawa PrintJobResult saat nota berhasil dicetak atau disimulasikan.
+        receipt_print_failed: Dipancarkan membawa PrintJobResult saat pencetakan nota gagal.
     """
 
     sale_succeeded = Signal(object)
     sale_failed = Signal(str)
     nav_selected = Signal(str)
+    receipt_printed = Signal(object)
+    receipt_print_failed = Signal(object)
     DP_PAYMENT_METHODS: tuple[str, ...] = ("Tunai", "QRIS", "Transfer")
 
     def __init__(
         self,
         dashboard: DashboardPOS,
-        db_path: Optional[str | Path] = None,
-        cashier_name: Optional[str] = None,
+        db_path: str | Path | None = None,
+        cashier_name: str | None = None,
         enable_notifications: bool = True,
-        parent: Optional[QObject] = None,
+        parent: QObject | None = None,
+        async_printer: AsyncReceiptPrinter | None = None,
     ) -> None:
-        """Menginisialisasi helper dan menghubungkan dashboard ke backend transaksi.
+        """Menginisialisasi helper dan menghubungkan dashboard ke backend transaksi dan printer.
 
         Args:
             dashboard: Instance antarmuka DashboardPOS yang akan dihubungkan.
@@ -62,6 +68,7 @@ class DashboardTransaksiHelper(QObject):
             cashier_name: Nama kasir aktif (default mengambil dari header dashboard jika None).
             enable_notifications: Aktifkan notifikasi popup/toast otomatis.
             parent: Objek QObject induk opsional.
+            async_printer: Orkestrator cetak nota asinkron opsional untuk injeksi pengujian.
         """
         super().__init__(parent or dashboard)
         self.dashboard: DashboardPOS = dashboard
@@ -79,6 +86,11 @@ class DashboardTransaksiHelper(QObject):
         )
 
         self.repository: TransactionRepository = self.controller.repository
+        self.async_printer: AsyncReceiptPrinter = (
+            async_printer
+            if async_printer is not None
+            else AsyncReceiptPrinter(parent=self)
+        )
 
         self._on_completed_callbacks: list[Callable[[TransactionResult], None]] = []
         self._on_failed_callbacks: list[Callable[[str], None]] = []
@@ -114,9 +126,11 @@ class DashboardTransaksiHelper(QObject):
         setattr(self.dashboard, "_transaksi_controller", self.controller)
 
     def _setup_connections(self) -> None:
-        """Menghubungkan sinyal controller dan navigasi dashboard ke handler helper."""
+        """Menghubungkan sinyal controller, printer asinkron, dan navigasi dashboard."""
         self.controller.transaction_completed.connect(self._handle_transaction_completed)
         self.controller.transaction_failed.connect(self._handle_transaction_failed)
+        self.async_printer.print_succeeded.connect(self._handle_receipt_printed)
+        self.async_printer.print_failed.connect(self._handle_receipt_print_failed)
         self.dashboard.navigation_requested.connect(self._handle_navigation)
         self.dashboard.checkout_requested.connect(self._handle_checkout_requested)
         if hasattr(self.dashboard, "page_entered"):
@@ -209,7 +223,7 @@ class DashboardTransaksiHelper(QObject):
         self.controller.execute_checkout()
 
     def _handle_transaction_completed(self, result: TransactionResult) -> None:
-        """Menangani event transaksi berhasil dari controller.
+        """Menangani event transaksi berhasil dari controller dan memicu cetak nota otomatis.
 
         Args:
             result: Objek ringkasan transaksi dari backend.
@@ -224,11 +238,15 @@ class DashboardTransaksiHelper(QObject):
         if self.enable_notifications:
             self.show_toast(
                 title="Transaksi Berhasil",
-                message=f"Faktur {result.invoice_number} berhasil dicatat (Total: {format_rupiah(result.total)})",
+                message=(
+                    f"Faktur {result.invoice_number} berhasil dicatat "
+                    f"(Total: {format_rupiah(result.total)})"
+                ),
                 is_success=True,
             )
 
         self.sale_succeeded.emit(result)
+        self.print_transaction_receipt(result, force=False)
         self.load_customers()
 
         for callback in self._on_completed_callbacks:
@@ -236,6 +254,95 @@ class DashboardTransaksiHelper(QObject):
                 callback(result)
             except Exception:
                 logger.exception("Kesalahan saat mengeksekusi callback on_completed")
+
+    def print_transaction_receipt(
+        self,
+        result: TransactionResult,
+        force: bool = False,
+    ) -> bool:
+        """Menjadwalkan pencetakan nota secara asinkron untuk transaksi yang telah tersimpan.
+
+        Args:
+            result: Objek TransactionResult hasil penyimpanan transaksi.
+            force: Jika True, mengabaikan flag print_receipt dan auto_print (untuk cetak ulang).
+
+        Returns:
+            True jika pekerjaan cetak dikirim ke worker asinkron, False jika dilewati.
+        """
+        active_config = self.async_printer.service.reload_config()
+
+        if not force:
+            if not result.print_receipt:
+                logger.debug(
+                    "Cetak nota otomatis dilewati untuk %s (opsi cetak nota dashboard nonaktif).",
+                    result.invoice_number,
+                )
+                return False
+            if not active_config.auto_print:
+                logger.debug(
+                    "Cetak nota otomatis dilewati untuk %s (auto_print nonaktif pada pengaturan).",
+                    result.invoice_number,
+                )
+                return False
+
+        receipt_note = str(getattr(result, "note", "") or "")
+        receipt_data = ReceiptData.from_transaction_result(
+            result=result,
+            note=receipt_note,
+        )
+        self.async_printer.print_receipt_async(
+            receipt=receipt_data,
+            config_override=active_config,
+            reload_config=False,
+        )
+        return True
+
+    def _handle_receipt_printed(self, job_result: object) -> None:
+        """Menangani sinyal keberhasilan pencetakan nota dari worker asinkron.
+
+        Args:
+            job_result: Objek PrintJobResult berisi rincian eksekusi cetak.
+        """
+        if not isinstance(job_result, PrintJobResult):
+            return
+
+        logger.info(
+            "Nota %s selesai diproses [Mode: %s | Printer: %s]",
+            job_result.invoice_number,
+            job_result.mode,
+            job_result.printer_name,
+        )
+        self.receipt_printed.emit(job_result)
+
+        if self.enable_notifications and job_result.mode == "simulator":
+            self.show_toast(
+                title="Simulasi Nota Tersimpan",
+                message=job_result.message,
+                is_success=True,
+            )
+
+    def _handle_receipt_print_failed(self, job_result: object) -> None:
+        """Menangani sinyal kegagalan pencetakan nota tanpa mengganggu status transaksi.
+
+        Args:
+            job_result: Objek PrintJobResult berisi detail penyebab kegagalan cetak.
+        """
+        if not isinstance(job_result, PrintJobResult):
+            return
+
+        logger.warning(
+            "Pencetakan nota %s gagal: %s",
+            job_result.invoice_number,
+            job_result.message,
+        )
+        self.receipt_print_failed.emit(job_result)
+
+        if self.enable_notifications:
+            self.show_toast(
+                title="Cetak Nota Gagal",
+                message=job_result.message,
+                is_success=False,
+            )
 
     def _handle_transaction_failed(self, error_message: str) -> None:
         """Menangani event transaksi gagal dari controller.
@@ -313,10 +420,17 @@ class DashboardTransaksiHelper(QObject):
         """
         customers = self.repository.fetch_active_customers()
         self.dashboard.set_customers(customers)
-        logger.debug("Daftar pelanggan kasir berhasil diselaraskan (%d data)", len(customers))
+        logger.debug(
+            "Daftar pelanggan kasir berhasil diselaraskan (%d data)",
+            len(customers),
+        )
         return customers
 
-    def update_cashier(self, cashier_name: str, user_role: Optional[str] = None) -> None:
+    def update_cashier(
+        self,
+        cashier_name: str,
+        user_role: str | None = None,
+    ) -> None:
         """Memperbarui nama kasir dan hak akses pada controller dan header visual.
 
         Args:
@@ -332,7 +446,10 @@ class DashboardTransaksiHelper(QObject):
         """Mereset seluruh keranjang transaksi, input pembayaran, dan ringkasan."""
         self.controller._handle_clear_cart()
 
-    def add_on_completed_callback(self, callback: Callable[[TransactionResult], None]) -> None:
+    def add_on_completed_callback(
+        self,
+        callback: Callable[[TransactionResult], None],
+    ) -> None:
         """Mendaftarkan fungsi callback tambahan yang dipanggil saat transaksi sukses.
 
         Args:
@@ -353,17 +470,19 @@ class DashboardTransaksiHelper(QObject):
 
 def bind_dashboard_to_backend(
     dashboard: DashboardPOS,
-    db_path: Optional[str | Path] = None,
-    cashier_name: Optional[str] = None,
+    db_path: str | Path | None = None,
+    cashier_name: str | None = None,
     enable_notifications: bool = True,
+    async_printer: AsyncReceiptPrinter | None = None,
 ) -> DashboardTransaksiHelper:
-    """Fungsi pembantu untuk menghubungkan instance DashboardPOS yang ada ke backend transaksi.
+    """Fungsi pembantu untuk menghubungkan instance DashboardPOS ke backend transaksi dan printer.
 
     Args:
         dashboard: Objek DashboardPOS yang sudah diinstansiasi.
         db_path: Lokasi file database transaksi SQLite. Default DEFAULT_DB_PATH.
         cashier_name: Nama kasir aktif (opsional).
         enable_notifications: Status aktifkan popup notifikasi toast.
+        async_printer: Orkestrator cetak nota asinkron opsional.
 
     Returns:
         Instance DashboardTransaksiHelper yang telah terhubung.
@@ -373,17 +492,19 @@ def bind_dashboard_to_backend(
         db_path=db_path,
         cashier_name=cashier_name,
         enable_notifications=enable_notifications,
+        async_printer=async_printer,
     )
 
 
 def create_connected_dashboard(
     user_name: str = "KASIR",
     user_role: str = "USER",
-    db_path: Optional[str | Path] = None,
-    parent: Optional[QWidget] = None,
+    db_path: str | Path | None = None,
+    parent: QWidget | None = None,
     enable_notifications: bool = True,
+    async_printer: AsyncReceiptPrinter | None = None,
 ) -> DashboardPOS:
-    """Membuat instance DashboardPOS baru sekaligus mengikatnya dengan backend transaksi.
+    """Membuat instance DashboardPOS baru sekaligus mengikatnya dengan backend transaksi dan printer.
 
     Args:
         user_name: Nama kasir aktif.
@@ -391,6 +512,7 @@ def create_connected_dashboard(
         db_path: Lokasi file database transaksi SQLite. Default DEFAULT_DB_PATH.
         parent: Widget induk opsional.
         enable_notifications: Status aktifkan popup notifikasi toast.
+        async_printer: Orkestrator cetak nota asinkron opsional.
 
     Returns:
         DashboardPOS: Instance dashboard yang telah terhubung.
@@ -401,5 +523,6 @@ def create_connected_dashboard(
         db_path=db_path,
         cashier_name=user_name,
         enable_notifications=enable_notifications,
+        async_printer=async_printer,
     )
     return dashboard

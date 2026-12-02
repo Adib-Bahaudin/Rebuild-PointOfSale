@@ -34,9 +34,9 @@ from config import (
     ensure_app_directories,
     get_asset_path,
 )
-from core.logging_config import setup_logging
-from core.login_auth import LoginAuthService
-from core.single_instance import SingleInstanceGuard, bring_window_to_front
+from core.system.logging_config import setup_logging
+from core.system.login_auth import LoginAuthService
+from core.system.single_instance import SingleInstanceGuard, bring_window_to_front
 from ui.customwindowtitlebar import (
     ICON_PATHS,
     FramelessMainWindow,
@@ -50,6 +50,9 @@ from util.core.relasi_helper import create_connected_relasi_page
 from util.core.riwayat_transaksi_helper import create_connected_riwayat_page
 from util.core.tambah_stok_helper import create_connected_tambah_stok_page
 from util.core.user_helper import create_connected_pengaturan_user_page
+from util.core.pengaturan_aplikasi_helper import (
+    create_connected_pengaturan_aplikasi_page,
+)
 from util.helper.database.initdatabase import InitDatabase
 from util.helper.toast_helper import show_toast
 from util.ui.MainShell import MainShell
@@ -294,6 +297,11 @@ def main() -> int:
                     current_user_role=user_role,
                 ),
                 title="Pengaturan Pengguna",
+            )
+            dashboard_window.register_page(
+                "app_settings",
+                lambda: create_connected_pengaturan_aplikasi_page(),
+                title="Pengaturan Aplikasi",
             )
 
             dashboard_window.navigate_to("dashboard")

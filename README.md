@@ -38,9 +38,22 @@
 # Download
 ![Status Build](https://img.shields.io/badge/Windows_.exe-Release-orange?style=for-the-badge)
 
-Versi stabil - 2.0.4 - [Release](https://github.com/Adib-Bahaudin/Rebuild-PointOfSale/releases/tag/v2.0.4)
+Versi stabil - 2.0.5 - [Release](https://github.com/Adib-Bahaudin/Rebuild-PointOfSale/releases/tag/v2.0.5)
 
 > **Catatan Pengembangan:** Fitur auto update tidak dapat dimatikan. untuk memastikan pengguna selalu menggunakan versi terbaru.
+
+<div align="center">
+  <h3> 📬 Kontak Saran Pengembang </h3>
+  <a href="https://discord.gg/MNmZXx7uq" target="_blank">
+    <img src="https://img.shields.io/badge/Discord-Gabung%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" />
+  </a>
+  <a href="https://t.me/de_mover2" target="_blank">
+    <img src="https://img.shields.io/badge/Telegram-Chat%20Langsung-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram" />
+  </a>
+  <a href="mailto:2342.jenius@gmail.com?subject=Saran%20dan%20Masukan">
+    <img src="https://img.shields.io/badge/Email-Kirim%20Pesan-EA4335?style=for-the-badge&logo=gmail&logoColor=white" alt="Email" />
+  </a>
+</div>
 
 </br>
 
@@ -63,6 +76,7 @@ Repositori ini menggunakan **SQLCipher (AES-256)** dengan kunci kombinasi (Rando
 
 Ikuti tahap di bawah ini untuk membangun Entropy db_vault sebelum menjalankan aplikasi.
 
+> [!TIP]
 > ### A. Membangkitkan Bahan Kunci & Recovery Key
 > Jalankan skrip utilitas berikut satu kali untuk menghasilkan byte kunci ter-XOR acak beserta *Recovery Key*:
 > ```python
@@ -99,6 +113,7 @@ Ikuti tahap di bawah ini untuk membangun Entropy db_vault sebelum menjalankan ap
 > Remove-Item -Recurse -Force build -ErrorAction SilentlyContinue
 > Remove-Item -Force util/helper/database/db_vault.c -ErrorAction SilentlyContinue
 > ```
+> </br>
 
 Jika semua langkah berhasil, file biner seperti `database/db_vault.cp312-win_amd64.pyd` akan muncul di dalam folder `database/`.
 

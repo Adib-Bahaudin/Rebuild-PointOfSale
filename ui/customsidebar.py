@@ -53,6 +53,7 @@ SIDEBAR_ICONS_CONFIG: Dict[str, Dict[str, str]] = {
     "report": {"normal": "assets/icons/trx_normal.png", "hover": "assets/icons/trx_hover.png"},
     "people": {"normal": "assets/icons/cust_normal.png", "hover": "assets/icons/cust_hover.png"},
     "settings": {"normal": "assets/icons/set_normal.png", "hover": "assets/icons/set_hover.png"},
+    "app_settings": {"normal": "assets/icons/app_settings_normal.png", "hover": "assets/icons/app_settings_hover.png"},
 }
 
 SIDEBAR_TOOLTIPS: dict[str, str] = {
@@ -62,7 +63,8 @@ SIDEBAR_TOOLTIPS: dict[str, str] = {
     "product": "Manajemen Produk",
     "report": "Laporan Penjualan",
     "people": "Daftar Hubungan",
-    "settings": "Pengaturan",
+    "settings": "Pengaturan Pengguna",
+    "app_settings": "Pengaturan Aplikasi",
 }
 
 LOGOUT_ICON_CONFIG: Dict[str, Dict[str, str]] = {
@@ -113,14 +115,14 @@ class SidebarButton(QPushButton):
 
     def __init__(
         self,
-        icon_paths: SidebarIconPaths,
+        icon_paths: SidebarIconPaths | tuple[QIcon, QIcon],
         is_active: bool = False,
         parent: Optional[QWidget] = None,
     ) -> None:
         """Menginisialisasi tombol sidebar dengan konfigurasi ikon dan animasi hover.
 
         Args:
-            icon_paths: Pasangan path ikon normal dan hover.
+            icon_paths: Pasangan path ikon normal/hover atau tuple objek QIcon.
             is_active: Status awal keaktifan tombol.
             parent: Widget induk opsional.
         """
@@ -129,8 +131,11 @@ class SidebarButton(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.is_active = is_active
 
-        self._normal_icon = QIcon(str(icon_paths.normal))
-        self._hover_icon = QIcon(str(icon_paths.hover))
+        if isinstance(icon_paths, SidebarIconPaths):
+            self._normal_icon = QIcon(str(icon_paths.normal))
+            self._hover_icon = QIcon(str(icon_paths.hover))
+        else:
+            self._normal_icon, self._hover_icon = icon_paths
 
         self._hover_progress: float = 1.0 if is_active else 0.0
 

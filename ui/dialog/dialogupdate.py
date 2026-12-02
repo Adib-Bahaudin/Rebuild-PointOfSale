@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core.updater_backend import (
+from core.system.updater_backend import (
     UpdateCheckResult,
     UpdateDownloadWorker,
     UpdateStatus,

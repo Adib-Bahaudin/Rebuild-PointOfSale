@@ -15,7 +15,7 @@ from PySide6.QtCore import QObject, QThread, Qt, Signal, Slot
 from PySide6.QtWidgets import QDialog, QWidget
 
 from config import DEFAULT_DB_PATH
-from core.backup_backend import BackupRestoreResult, DatabaseBackupService
+from core.system.backup_backend import BackupRestoreResult, DatabaseBackupService
 from core.user_backend import (
     LockoutStatusData,
     LoginLogData,
