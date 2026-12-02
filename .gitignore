@@ -60,10 +60,14 @@ ui_*.py
 rc_*.py
 
 # ==============================
-# 7. OS Specific (Windows & Mac)
+# 8. OS Specific (Windows & Mac)
 # ==============================
 Thumbs.db
 ehthumbs.db
 .DS_Store
 
+# ==============================
+# 7. File Temp Testing
+# ==============================
+config/*
 logs/*

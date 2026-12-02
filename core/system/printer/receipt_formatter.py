@@ -230,6 +230,56 @@ class ReceiptFormatter:
         framed_lines.append(f"+{bottom_inner}+")
         return "\n".join(framed_lines)
 
+    def _append_center(
+        self,
+        plain_lines: list[str],
+        raw: bytearray,
+        text: str,
+        bold: bool = False,
+        double_height: bool = False,
+    ) -> None:
+        """Menambahkan teks rata tengah berbasis spasi ke plain_lines dan buffer ESC/POS.
+
+        Menggunakan perataan kiri perangkat keras disertai spasi awal hasil
+        _center_lines() agar posisi tengah tetap konsisten meskipun printer fisik
+        atau driver Windows (misalnya Generic / Text Only) mengabaikan ESC a 1.
+        """
+        centered = self._center_lines(text)
+        if not centered:
+            return
+        raw.extend(ALIGN_LEFT)
+        if bold:
+            raw.extend(BOLD_ON)
+        if double_height:
+            raw.extend(DOUBLE_HEIGHT_ON)
+        for line in centered:
+            plain_lines.append(line)
+            raw.extend(self._encode_line(line.rstrip()))
+        if double_height:
+            raw.extend(NORMAL_SIZE)
+        if bold:
+            raw.extend(BOLD_OFF)
+
+    def _append_left(
+        self,
+        plain_lines: list[str],
+        raw: bytearray,
+        lines: list[str],
+        bold: bool = False,
+    ) -> None:
+        """Menambahkan daftar baris rata kiri ke plain_lines dan buffer ESC/POS."""
+        if not lines:
+            return
+        raw.extend(ALIGN_LEFT)
+        if bold:
+            raw.extend(BOLD_ON)
+        for line in lines:
+            trimmed = line[: self.width]
+            plain_lines.append(trimmed)
+            raw.extend(self._encode_line(trimmed))
+        if bold:
+            raw.extend(BOLD_OFF)
+
     def build_receipt(self, receipt: ReceiptData) -> FormattedReceipt:
         """Menyusun nota penjualan lengkap dalam format teks, preview, dan byte ESC/POS.
 
@@ -244,38 +294,19 @@ class ReceiptFormatter:
         raw.extend(ESC_INIT)
 
         def append_center(text: str, bold: bool = False, double_height: bool = False) -> None:
-            centered = self._center_lines(text)
-            if not centered:
-                return
-            raw.extend(ALIGN_CENTER)
-            if bold:
-                raw.extend(BOLD_ON)
-            if double_height:
-                raw.extend(DOUBLE_HEIGHT_ON)
-            for line in centered:
-                plain_lines.append(line)
-                raw.extend(self._encode_line(line.strip()))
-            if double_height:
-                raw.extend(NORMAL_SIZE)
-            if bold:
-                raw.extend(BOLD_OFF)
-            raw.extend(ALIGN_LEFT)
+            self._append_center(
+                plain_lines,
+                raw,
+                text,
+                bold=bold,
+                double_height=double_height,
+            )
 
         def append_left_lines(lines: list[str], bold: bool = False) -> None:
-            if not lines:
-                return
-            raw.extend(ALIGN_LEFT)
-            if bold:
-                raw.extend(BOLD_ON)
-            for line in lines:
-                trimmed = line[: self.width]
-                plain_lines.append(trimmed)
-                raw.extend(self._encode_line(trimmed))
-            if bold:
-                raw.extend(BOLD_OFF)
+            self._append_left(plain_lines, raw, lines, bold=bold)
 
         store_name = self.config.store_name or "BAROKAH COPY & PRINTING"
-        append_center(store_name, bold=True, double_height=True)
+        append_center(store_name, bold=True)
         if self.config.store_address:
             append_center(self.config.store_address)
         if self.config.store_phone:
@@ -418,22 +449,10 @@ class ReceiptFormatter:
         raw.extend(ESC_INIT)
 
         def append_center(text: str, bold: bool = False) -> None:
-            raw.extend(ALIGN_CENTER)
-            if bold:
-                raw.extend(BOLD_ON)
-            for line in self._center_lines(text):
-                plain_lines.append(line)
-                raw.extend(self._encode_line(line.strip()))
-            if bold:
-                raw.extend(BOLD_OFF)
-            raw.extend(ALIGN_LEFT)
+            self._append_center(plain_lines, raw, text, bold=bold)
 
         def append_left(lines: list[str]) -> None:
-            raw.extend(ALIGN_LEFT)
-            for line in lines:
-                trimmed = line[: self.width]
-                plain_lines.append(trimmed)
-                raw.extend(self._encode_line(trimmed))
+            self._append_left(plain_lines, raw, lines)
 
         append_center("TEST CETAK PRINTER", bold=True)
         append_center(self.config.store_name or "BAROKAH COPY & PRINTING")
