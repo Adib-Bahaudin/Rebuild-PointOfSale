@@ -13,6 +13,7 @@ import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import Callable
+from urllib.parse import urlparse
 
 from PySide6.QtCore import QObject, QThread, Signal
 
@@ -123,7 +124,9 @@ def _create_update_manager(feed_url: str) -> object:
         raise RuntimeError("Kelas velopack.UpdateManager tidak ditemukan.")
 
     normalized_url = feed_url.rstrip("/")
-    if "github.com/" in normalized_url:
+    parsed_url = urlparse(normalized_url)
+    host = (parsed_url.hostname or "").lower()
+    if host == "github.com" or host.endswith(".github.com"):
         repo_url = normalized_url.split("/releases", maxsplit=1)[0]
         github_source_cls = getattr(velopack_mod, "GithubSource", None)
         if callable(github_source_cls):
