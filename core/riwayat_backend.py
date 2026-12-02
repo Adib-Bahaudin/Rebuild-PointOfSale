@@ -33,6 +33,7 @@ from ui.riwayat_transaksi import (
     TrendStatus,
 )
 from util.helper.database.db_connection import create_sqlite_connection
+from util.helper.file_dialog_helper import get_default_downloads_dir
 from util.helper.formatrupiah import format_ribuan, format_rupiah
 
 logger = logging.getLogger(__name__)
@@ -1827,10 +1828,11 @@ class RiwayatBackend(QObject):
             file_filter = "Dokumen PDF (*.pdf)"
             caption = "Simpan Laporan PDF"
 
+        default_dir = get_default_downloads_dir()
         selected_file, _ = QFileDialog.getSaveFileName(
             self._page,
             caption,
-            str(Path.home() / default_name),
+            str(default_dir / default_name),
             file_filter,
         )
         if not selected_file.strip():

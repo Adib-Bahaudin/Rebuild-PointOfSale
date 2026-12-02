@@ -38,6 +38,7 @@ from ui.tambahstok import (
     TambahStokPage,
 )
 from util.helper.database.db_connection import create_sqlite_connection
+from util.helper.file_dialog_helper import get_default_downloads_dir
 from util.helper.formatrupiah import (
     format_qty as format_quantity,
     format_rupiah,
@@ -2016,7 +2017,7 @@ class TambahStokController(QObject):
         file_path, _selected_filter = QFileDialog.getOpenFileName(
             self.page,
             "Import Daftar Kulakan (CSV)",
-            "",
+            str(get_default_downloads_dir()),
             "File CSV (*.csv);;Semua File (*.*)",
         )
         if not file_path:
