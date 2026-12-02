@@ -153,7 +153,7 @@ class SingleInstanceGuard(QObject):
 
             if socket.bytesAvailable() == 0:
                 socket.waitForReadyRead(100)
-            payload = bytes(socket.readAll()).strip()
+            payload = bytes(socket.readAll().data()).strip()
             socket.disconnectFromServer()
             socket.deleteLater()
 

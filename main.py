@@ -34,9 +34,9 @@ from config import (
     ensure_app_directories,
     get_asset_path,
 )
-from core.logging_config import setup_logging
-from core.login_auth import LoginAuthService
-from core.single_instance import SingleInstanceGuard, bring_window_to_front
+from core.system.logging_config import setup_logging
+from core.system.login_auth import LoginAuthService
+from core.system.single_instance import SingleInstanceGuard, bring_window_to_front
 from ui.customwindowtitlebar import (
     ICON_PATHS,
     FramelessMainWindow,
