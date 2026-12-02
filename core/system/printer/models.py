@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
+    from core.riwayat_backend import TransactionFullDetail
     from core.transaksi_backend import TransactionResult
 
 PrinterCategory = Literal["Thermal", "Standar", "Virtual"]
@@ -52,7 +53,7 @@ class ReceiptItem:
     sku: str
     name: str
     item_type: str
-    qty: int
+    qty: int | float
     unit_price: int
     subtotal: int
 
@@ -154,6 +155,54 @@ class ReceiptData:
             due_date=result.due_date,
             items=receipt_items,
             note=note.strip(),
+        )
+
+    @classmethod
+    def from_transaction_detail(cls, detail: TransactionFullDetail) -> ReceiptData:
+        """Mengonversi objek TransactionFullDetail dari riwayat menjadi ReceiptData.
+
+        Args:
+            detail: Objek detail transaksi lengkap hasil query RiwayatRepository.
+
+        Returns:
+            Instance ReceiptData yang siap diproses oleh formatter nota.
+        """
+        receipt_items: list[ReceiptItem] = []
+        for item in detail.items:
+            raw_qty = float(item.quantity)
+            normalized_qty: int | float = (
+                int(raw_qty) if raw_qty.is_integer() else round(raw_qty, 2)
+            )
+            receipt_items.append(
+                ReceiptItem(
+                    sku="",
+                    name=str(item.description),
+                    item_type=str(item.line_type),
+                    qty=normalized_qty,
+                    unit_price=int(item.unit_price),
+                    subtotal=int(item.subtotal),
+                )
+            )
+
+        due_date = detail.payment.due_date.strip() or None
+        return cls(
+            invoice_number=detail.metadata.invoice_number,
+            sale_date=detail.metadata.sale_date,
+            customer_name=detail.metadata.customer_name,
+            cashier_name=detail.metadata.cashier_name,
+            payment_method=detail.payment.payment_method,
+            payment_status=detail.payment.payment_status,
+            subtotal=detail.amounts.subtotal,
+            discount=detail.amounts.discount,
+            rounding=detail.amounts.rounding,
+            tip=detail.amounts.tip,
+            total=detail.amounts.total,
+            amount_paid=detail.payment.amount_paid,
+            change_amount=detail.payment.change_amount,
+            remaining_amount=detail.payment.remaining_amount,
+            due_date=due_date,
+            items=tuple(receipt_items),
+            note=detail.metadata.notes.strip(),
         )
 
 

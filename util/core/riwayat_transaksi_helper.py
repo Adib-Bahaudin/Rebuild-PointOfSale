@@ -29,6 +29,11 @@ from core.riwayat_backend import (
     RiwayatRepository,
     TransactionFullDetail,
 )
+from core.system.printer import (
+    AsyncReceiptPrinter,
+    PrintJobResult,
+    ReceiptData,
+)
 from util.helper.formatrupiah import format_rupiah
 from ui.dialog.dialogdetailtransaksi import TransactionDetailDialog
 from ui.riwayat_transaksi import (
@@ -48,6 +53,8 @@ class RiwayatTransaksiHelper(QObject):
         data_loaded: Dipancarkan saat data halaman transaksi berhasil dimuat (PaginatedTransactionsResult).
         detail_loaded: Dipancarkan saat detail faktur berhasil diambil (TransactionFullDetail).
         print_data_ready: Dipancarkan saat data faktur siap dicetak (TransactionFullDetail).
+        receipt_printed: Dipancarkan membawa PrintJobResult saat nota berhasil dicetak atau disimulasikan.
+        receipt_print_failed: Dipancarkan membawa PrintJobResult saat pencetakan nota gagal.
         export_succeeded: Dipancarkan saat ekspor Excel/PDF berhasil membawa format dan path (str, str).
         error_occurred: Dipancarkan saat terjadi kesalahan pada backend membawa judul dan pesan (str, str).
     """
@@ -55,6 +62,8 @@ class RiwayatTransaksiHelper(QObject):
     data_loaded = Signal(object)
     detail_loaded = Signal(object)
     print_data_ready = Signal(object)
+    receipt_printed = Signal(object)
+    receipt_print_failed = Signal(object)
     export_succeeded = Signal(str, str)
     error_occurred = Signal(str, str)
 
@@ -67,6 +76,7 @@ class RiwayatTransaksiHelper(QObject):
         auto_show_detail_dialog: bool = True,
         cashier_name: Optional[str] = None,
         parent: Optional[QObject] = None,
+        async_printer: Optional[AsyncReceiptPrinter] = None,
     ) -> None:
         """Menginisialisasi helper dan menghubungkan halaman riwayat ke backend.
 
@@ -78,6 +88,7 @@ class RiwayatTransaksiHelper(QObject):
             auto_show_detail_dialog: Tampilkan TransactionDetailDialog otomatis saat tombol Detail diklik.
             cashier_name: Nama kasir yang sedang login saat ini.
             parent: Objek QObject induk opsional.
+            async_printer: Orkestrator cetak nota asinkron opsional untuk injeksi pengujian.
         """
         super().__init__(parent or page)
         self.page: RiwayatTransaksiPage = page
@@ -95,6 +106,11 @@ class RiwayatTransaksiHelper(QObject):
 
         self.repository: RiwayatRepository = self.backend._repository
         self.exporter: RiwayatExporter = self.backend._exporter
+        self.async_printer: AsyncReceiptPrinter = (
+            async_printer
+            if async_printer is not None
+            else AsyncReceiptPrinter(parent=self)
+        )
 
         self._on_data_loaded_callbacks: list[Callable[[PaginatedTransactionsResult], None]] = []
         self._on_detail_callbacks: list[Callable[[TransactionFullDetail], None]] = []
@@ -115,12 +131,14 @@ class RiwayatTransaksiHelper(QObject):
         setattr(self.page, "_riwayat_backend", self.backend)
 
     def _setup_connections(self) -> None:
-        """Menghubungkan sinyal-sinyal RiwayatBackend ke handler internal helper."""
+        """Menghubungkan sinyal-sinyal RiwayatBackend dan printer asinkron ke handler."""
         self.backend.data_loaded.connect(self._handle_data_loaded)
         self.backend.detail_loaded.connect(self._handle_detail_loaded)
         self.backend.print_data_ready.connect(self._handle_print_data_ready)
         self.backend.export_succeeded.connect(self._handle_export_succeeded)
         self.backend.error_occurred.connect(self._handle_error_occurred)
+        self.async_printer.print_succeeded.connect(self._handle_receipt_printed)
+        self.async_printer.print_failed.connect(self._handle_receipt_print_failed)
 
     def _handle_data_loaded(self, result: PaginatedTransactionsResult) -> None:
         """Menangani event pemuatan data berhasil dari backend.
@@ -154,8 +172,10 @@ class RiwayatTransaksiHelper(QObject):
                 detail=detail,
                 parent=self.page,
                 payment_handler=self._handle_debt_payment,
+                async_printer=self.async_printer,
+                print_handler=self._handle_print_data_ready,
+                enable_notifications=self.enable_notifications,
             )
-            dialog.print_requested.connect(self._handle_print_data_ready)
             dialog.exec()
 
     def _handle_debt_payment(
@@ -194,6 +214,27 @@ class RiwayatTransaksiHelper(QObject):
             )
         return updated_detail
 
+    def print_transaction_receipt(
+        self,
+        detail: TransactionFullDetail,
+    ) -> bool:
+        """Menjadwalkan pencetakan nota transaksi secara asinkron via core/system/printer.
+
+        Args:
+            detail: Objek TransactionFullDetail rincian faktur yang akan dicetak.
+
+        Returns:
+            True jika pekerjaan cetak berhasil dikirim ke worker asinkron.
+        """
+        active_config = self.async_printer.service.reload_config()
+        receipt_data = ReceiptData.from_transaction_detail(detail)
+        self.async_printer.print_receipt_async(
+            receipt=receipt_data,
+            config_override=active_config,
+            reload_config=False,
+        )
+        return True
+
     def _handle_print_data_ready(self, detail: TransactionFullDetail) -> None:
         """Menangani permintaan cetak struk dari baris tabel atau dialog detail.
 
@@ -201,19 +242,65 @@ class RiwayatTransaksiHelper(QObject):
             detail: Objek TransactionFullDetail rincian faktur yang akan dicetak.
         """
         self.print_data_ready.emit(detail)
-
-        if self.enable_notifications:
-            self.show_toast(
-                title="Pencetakan Struk",
-                message=f"Data struk faktur {detail.metadata.invoice_number} siap dicetak.",
-                is_success=True,
-            )
+        self.print_transaction_receipt(detail)
 
         for callback in self._on_print_callbacks:
             try:
                 callback(detail)
             except Exception:
                 logger.exception("Kesalahan pada callback print_data_ready")
+
+    def _handle_receipt_printed(self, job_result: object) -> None:
+        """Menangani sinyal keberhasilan pencetakan nota dari worker asinkron.
+
+        Args:
+            job_result: Objek PrintJobResult berisi rincian eksekusi cetak.
+        """
+        if not isinstance(job_result, PrintJobResult):
+            return
+
+        logger.info(
+            "Nota %s selesai dicetak [Mode: %s | Printer: %s]",
+            job_result.invoice_number,
+            job_result.mode,
+            job_result.printer_name,
+        )
+        self.receipt_printed.emit(job_result)
+
+        if self.enable_notifications:
+            title = (
+                "Simulasi Nota Tersimpan"
+                if job_result.mode == "simulator"
+                else "Pencetakan Struk Berhasil"
+            )
+            self.show_toast(
+                title=title,
+                message=job_result.message,
+                is_success=True,
+            )
+
+    def _handle_receipt_print_failed(self, job_result: object) -> None:
+        """Menangani sinyal kegagalan pencetakan nota dari worker asinkron.
+
+        Args:
+            job_result: Objek PrintJobResult berisi rincian penyebab kegagalan.
+        """
+        if not isinstance(job_result, PrintJobResult):
+            return
+
+        logger.warning(
+            "Pencetakan nota %s gagal: %s",
+            job_result.invoice_number,
+            job_result.message,
+        )
+        self.receipt_print_failed.emit(job_result)
+
+        if self.enable_notifications:
+            self.show_toast(
+                title="Cetak Nota Gagal",
+                message=job_result.message,
+                is_success=False,
+            )
 
     def _handle_export_succeeded(self, export_format: str, file_path: str) -> None:
         """Menangani notifikasi ekspor laporan berhasil.
@@ -262,8 +349,9 @@ class RiwayatTransaksiHelper(QObject):
             message: Isi pesan notifikasi.
             is_success: True untuk gaya sukses (hijau), False untuk kesalahan (merah).
         """
+        target_parent: QWidget = self.page.window() or self.page
         display_toast(
-            parent=self.page,
+            parent=target_parent,
             title=title,
             message=message,
             is_success=is_success,
@@ -350,6 +438,7 @@ def bind_riwayat_to_backend(
     enable_notifications: bool = True,
     auto_show_detail_dialog: bool = True,
     cashier_name: Optional[str] = None,
+    async_printer: Optional[AsyncReceiptPrinter] = None,
 ) -> RiwayatTransaksiHelper:
     """Menghubungkan instance RiwayatTransaksiPage yang ada ke backend transaksi.
 
@@ -360,6 +449,7 @@ def bind_riwayat_to_backend(
         enable_notifications: Status aktifkan popup notifikasi toast.
         auto_show_detail_dialog: Status tampilkan dialog modal detail otomatis saat tombol Detail diklik.
         cashier_name: Nama kasir yang sedang login saat ini.
+        async_printer: Orkestrator cetak nota asinkron opsional.
 
     Returns:
         Instance RiwayatTransaksiHelper yang telah terhubung.
@@ -371,6 +461,7 @@ def bind_riwayat_to_backend(
         enable_notifications=enable_notifications,
         auto_show_detail_dialog=auto_show_detail_dialog,
         cashier_name=cashier_name,
+        async_printer=async_printer,
     )
 
 
@@ -381,6 +472,7 @@ def create_connected_riwayat_page(
     enable_notifications: bool = True,
     auto_show_detail_dialog: bool = True,
     cashier_name: Optional[str] = None,
+    async_printer: Optional[AsyncReceiptPrinter] = None,
 ) -> RiwayatTransaksiPage:
     """Membuat instance RiwayatTransaksiPage baru sekaligus mengikatnya dengan backend transaksi.
 
@@ -391,6 +483,7 @@ def create_connected_riwayat_page(
         enable_notifications: Status aktifkan popup notifikasi toast.
         auto_show_detail_dialog: Status tampilkan dialog modal detail otomatis saat tombol Detail diklik.
         cashier_name: Nama kasir yang sedang login saat ini.
+        async_printer: Orkestrator cetak nota asinkron opsional.
 
     Returns:
         RiwayatTransaksiPage: Instance halaman riwayat yang telah terhubung ke database.
@@ -403,6 +496,7 @@ def create_connected_riwayat_page(
         enable_notifications=enable_notifications,
         auto_show_detail_dialog=auto_show_detail_dialog,
         cashier_name=cashier_name,
+        async_printer=async_printer,
     )
     return page
 
@@ -414,6 +508,7 @@ def create_connected_riwayat_window(
     enable_notifications: bool = True,
     auto_show_detail_dialog: bool = True,
     cashier_name: Optional[str] = None,
+    async_printer: Optional[AsyncReceiptPrinter] = None,
 ) -> RiwayatTransaksiWindow:
     """Membuat jendela standalone RiwayatTransaksiWindow yang telah terhubung ke backend.
 
@@ -424,6 +519,7 @@ def create_connected_riwayat_window(
         enable_notifications: Status aktifkan popup notifikasi toast.
         auto_show_detail_dialog: Status tampilkan dialog modal detail otomatis saat tombol Detail diklik.
         cashier_name: Nama kasir yang sedang login saat ini.
+        async_printer: Orkestrator cetak nota asinkron opsional.
 
     Returns:
         RiwayatTransaksiWindow: Jendela mandiri riwayat yang siap ditampilkan.
@@ -436,6 +532,7 @@ def create_connected_riwayat_window(
         enable_notifications=enable_notifications,
         auto_show_detail_dialog=auto_show_detail_dialog,
         cashier_name=cashier_name,
+        async_printer=async_printer,
     )
     window.page.on_page_entered()
     return window

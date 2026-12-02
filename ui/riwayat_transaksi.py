@@ -10,7 +10,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from core.system.printer import AsyncReceiptPrinter
 
 from PySide6.QtCore import (
     QByteArray,
@@ -2265,6 +2268,8 @@ class RiwayatTransaksiPage(QWidget):
         page_size: int = 20,
         enable_notifications: bool = True,
         auto_show_detail_dialog: bool = True,
+        cashier_name: str | None = None,
+        async_printer: AsyncReceiptPrinter | None = None,
     ) -> object:
         """Mengikat halaman ini ke backend database SQLite melalui RiwayatTransaksiHelper.
 
@@ -2273,6 +2278,8 @@ class RiwayatTransaksiPage(QWidget):
             page_size: Jumlah baris data per halaman.
             enable_notifications: Aktifkan popup notifikasi toast.
             auto_show_detail_dialog: Tampilkan dialog modal detail otomatis saat tombol Detail diklik.
+            cashier_name: Nama kasir yang sedang login saat ini.
+            async_printer: Orkestrator cetak nota asinkron opsional dari core/system/printer.
 
         Returns:
             Instance RiwayatTransaksiHelper yang mengendalikan halaman ini.
@@ -2285,6 +2292,8 @@ class RiwayatTransaksiPage(QWidget):
             page_size=page_size,
             enable_notifications=enable_notifications,
             auto_show_detail_dialog=auto_show_detail_dialog,
+            cashier_name=cashier_name,
+            async_printer=async_printer,
         )
 
 

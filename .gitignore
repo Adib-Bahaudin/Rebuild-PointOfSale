@@ -71,3 +71,4 @@ ehthumbs.db
 # ==============================
 config/*
 logs/*
+*.lock

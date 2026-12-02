@@ -11,6 +11,7 @@ detail tidak berubah.
 
 from __future__ import annotations
 
+import logging
 from typing import Callable
 
 from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QRectF, QSize, Qt, QTimer, Signal
@@ -31,9 +32,17 @@ from PySide6.QtWidgets import (
 )
 
 from core.riwayat_backend import TransactionFullDetail, format_rupiah
+from core.system.printer import (
+    AsyncReceiptPrinter,
+    PrintJobResult,
+    ReceiptData,
+)
 from ui.dialog.dialogbayarhutang import DialogBayarHutang
 from util.customdialog import CustomDialog
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
+from util.helper.toast_helper import show_toast as display_toast
+
+logger = logging.getLogger(__name__)
 
 
 class _C:
@@ -536,6 +545,8 @@ class TransactionDetailDialog(CustomDialog):
     """Dialog modal elegan untuk menampilkan rincian lengkap satu faktur transaksi."""
 
     print_requested = Signal(object)
+    receipt_printed = Signal(object)
+    receipt_print_failed = Signal(object)
     debt_payment_submitted = Signal(str, int, str, str)
 
     def __init__(
@@ -543,6 +554,9 @@ class TransactionDetailDialog(CustomDialog):
         detail: TransactionFullDetail,
         parent: QWidget | None = None,
         payment_handler: Callable[[str, int, str, str], TransactionFullDetail | None] | None = None,
+        async_printer: AsyncReceiptPrinter | None = None,
+        print_handler: Callable[[TransactionFullDetail], object] | None = None,
+        enable_notifications: bool = True,
     ) -> None:
         """Menginisialisasi dialog detail transaksi.
 
@@ -551,10 +565,29 @@ class TransactionDetailDialog(CustomDialog):
             parent: Widget induk opsional.
             payment_handler: Callback opsional untuk memproses pembayaran hutang
                 dan mengembalikan TransactionFullDetail terbaru.
+            async_printer: Orkestrator cetak nota asinkron opsional dari core/system/printer.
+            print_handler: Callback opsional untuk mendelegasikan proses cetak ke controller/helper.
+            enable_notifications: Aktifkan notifikasi toast hasil cetak saat dialog mencetak mandiri.
         """
         super().__init__(parent=parent)
         self.detail: TransactionFullDetail = detail
         self._payment_handler = payment_handler
+        self._print_handler = print_handler
+        self.enable_notifications: bool = enable_notifications
+        self._awaiting_print: bool = False
+        self._print_signals_connected: bool = False
+
+        if self._print_handler is None:
+            self.async_printer: AsyncReceiptPrinter | None = (
+                async_printer
+                if async_printer is not None
+                else AsyncReceiptPrinter(parent=self)
+            )
+            self.async_printer.print_succeeded.connect(self._handle_receipt_printed)
+            self.async_printer.print_failed.connect(self._handle_receipt_print_failed)
+            self._print_signals_connected = True
+        else:
+            self.async_printer = async_printer
 
         self.setWindowTitle(f"Detail Transaksi - {detail.metadata.invoice_number}")
         self.setMinimumSize(700, 540)
@@ -597,13 +630,13 @@ class TransactionDetailDialog(CustomDialog):
         self.view_payments_btn.clicked.connect(self._on_view_payments_clicked)
         self.view_payments_btn.setVisible(self._can_view_payments())
 
-        print_btn = _HoverIconButton(
+        self.print_btn = _HoverIconButton(
             "Cetak Struk", "printer", "#FFFFFF", "#FFFFFF", self.content_widget
         )
-        print_btn.setObjectName("PrintButton")
-        print_btn.setFixedHeight(34)
-        print_btn.setMinimumWidth(130)
-        print_btn.clicked.connect(self._on_print_clicked)
+        self.print_btn.setObjectName("PrintButton")
+        self.print_btn.setFixedHeight(34)
+        self.print_btn.setMinimumWidth(130)
+        self.print_btn.clicked.connect(self._on_print_clicked)
 
         close_btn = _HoverIconButton(
             "Tutup", "close", _C.SUBTEXT, "#FFFFFF", self.content_widget, icon_size=14
@@ -616,7 +649,7 @@ class TransactionDetailDialog(CustomDialog):
         footer_layout.addWidget(self.pay_debt_btn)
         footer_layout.addWidget(self.view_payments_btn)
         footer_layout.addStretch()
-        footer_layout.addWidget(print_btn)
+        footer_layout.addWidget(self.print_btn)
         footer_layout.addWidget(close_btn)
         self._main_layout.addLayout(footer_layout)
 
@@ -1127,7 +1160,92 @@ class TransactionDetailDialog(CustomDialog):
             notes,
         )
 
+    def _set_print_busy(self, busy: bool) -> None:
+        """Mengatur status tombol cetak saat proses cetak asinkron berlangsung."""
+        self.print_btn.setEnabled(not busy)
+        self.print_btn.setText("Mencetak..." if busy else "Cetak Struk")
+
+    def _show_print_toast(self, title: str, message: str, is_success: bool) -> None:
+        """Menampilkan notifikasi toast hasil pencetakan nota pada dialog."""
+        if not self.enable_notifications:
+            return
+        display_toast(
+            parent=self,
+            title=title,
+            message=message,
+            is_success=is_success,
+            duration_ms=4000,
+            border_radius=6,
+        )
+
+    def _handle_receipt_printed(self, job_result: object) -> None:
+        """Menangani sinyal cetak nota berhasil dari AsyncReceiptPrinter."""
+        if not self._awaiting_print or not isinstance(job_result, PrintJobResult):
+            return
+
+        self._awaiting_print = False
+        self._set_print_busy(False)
+        logger.info(
+            "Nota %s selesai dicetak dari dialog detail [Mode: %s | Printer: %s]",
+            job_result.invoice_number,
+            job_result.mode,
+            job_result.printer_name,
+        )
+        self.receipt_printed.emit(job_result)
+
+        title = (
+            "Simulasi Nota Tersimpan"
+            if job_result.mode == "simulator"
+            else "Pencetakan Struk Berhasil"
+        )
+        self._show_print_toast(title=title, message=job_result.message, is_success=True)
+
+    def _handle_receipt_print_failed(self, job_result: object) -> None:
+        """Menangani sinyal cetak nota gagal dari AsyncReceiptPrinter."""
+        if not self._awaiting_print or not isinstance(job_result, PrintJobResult):
+            return
+
+        self._awaiting_print = False
+        self._set_print_busy(False)
+        logger.warning(
+            "Pencetakan nota %s dari dialog detail gagal: %s",
+            job_result.invoice_number,
+            job_result.message,
+        )
+        self.receipt_print_failed.emit(job_result)
+        self._show_print_toast(
+            title="Cetak Nota Gagal",
+            message=job_result.message,
+            is_success=False,
+        )
+
+    def done(self, result: int) -> None:
+        """Memutus koneksi sinyal printer saat dialog ditutup agar aman dari sinyal tertunda."""
+        self._awaiting_print = False
+        if self._print_signals_connected and self.async_printer is not None:
+            try:
+                self.async_printer.print_succeeded.disconnect(self._handle_receipt_printed)
+                self.async_printer.print_failed.disconnect(self._handle_receipt_print_failed)
+            except (RuntimeError, TypeError):
+                pass
+            self._print_signals_connected = False
+        super().done(result)
+
     def _on_print_clicked(self) -> None:
-        """Memancarkan sinyal print_requested dan menutup dialog."""
+        """Memproses pencetakan nota melalui print_handler atau core/system/printer."""
         self.print_requested.emit(self.detail)
-        self.accept()
+        if self._print_handler is not None:
+            self._print_handler(self.detail)
+            self.accept()
+            return
+
+        if self.async_printer is None:
+            return
+
+        self._awaiting_print = True
+        self._set_print_busy(True)
+        receipt_data = ReceiptData.from_transaction_detail(self.detail)
+        self.async_printer.print_receipt_async(
+            receipt=receipt_data,
+            reload_config=True,
+        )
