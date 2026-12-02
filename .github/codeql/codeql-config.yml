@@ -1,0 +1,12 @@
+name: "Rebuild-PointOfSale CodeQL Config"
+
+queries:
+  - uses: security-extended
+
+paths-ignore:
+  - assets
+  - seed_inventory_testing.py
+  - "**/*.example"
+  - tests
+  - "**/test_*.py"
+  - "**/*_test.py"
