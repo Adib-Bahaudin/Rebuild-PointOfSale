@@ -101,6 +101,7 @@ class PrinterDetector:
         "pdf",
         "snagit",
         "send to",
+        "evernote",
     )
 
     MIN_THERMAL_WIDTH_MM: float = 40.0
