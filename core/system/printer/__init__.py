@@ -11,8 +11,10 @@ from core.system.printer.models import (
     ReceiptItem,
 )
 from core.system.printer.printer_detector import PrinterDetector
+from core.system.printer.receipt_formatter import FormattedReceipt, ReceiptFormatter
 
 __all__ = [
+    "FormattedReceipt",
     "PaperWidthMm",
     "PrinterCategory",
     "PrinterConfig",
@@ -21,5 +23,6 @@ __all__ = [
     "PrinterInfo",
     "PrinterMode",
     "ReceiptData",
+    "ReceiptFormatter",
     "ReceiptItem",
 ]
