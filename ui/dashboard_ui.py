@@ -895,6 +895,14 @@ class QuantityControlWidget(QWidget):
                 border: 1.5px solid #22D3EE;
                 color: #67E8F9;
             }
+            QSpinBox::up-button,
+            QSpinBox::down-button {
+                subcontrol-origin: border;
+                width: 0px;
+                height: 0px;
+                border: none;
+                background: transparent;
+            }
             """
         )
 

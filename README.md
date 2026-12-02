@@ -38,7 +38,7 @@
 # Download
 ![Status Build](https://img.shields.io/badge/Windows_.exe-Release-orange?style=for-the-badge)
 
-Versi stabil - 2.0.5 - [Release](https://github.com/Adib-Bahaudin/Rebuild-PointOfSale/releases/tag/v2.0.5)
+<p><!-- APP_VERSION_START -->Versi stabil - 2.0.5 - <a href="https://github.com/Adib-Bahaudin/Rebuild-PointOfSale/releases/tag/v2.0.5">Release</a><!-- APP_VERSION_END --></p>
 
 > **Catatan Pengembangan:** Fitur auto update tidak dapat dimatikan. untuk memastikan pengguna selalu menggunakan versi terbaru.
 

@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  statuses: write
 
 jobs:
   build-windows:
@@ -16,6 +17,9 @@ jobs:
     steps:
       - name: Checkout repositori
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Python 3.11
         uses: actions/setup-python@v6
@@ -125,3 +129,100 @@ jobs:
             --tag "${{ github.ref_name }}" `
             --releaseName "Release ${{ github.ref_name }}" `
             --publish
+
+      - name: Sinkronkan versi README.md dari config.py dan pertahankan status centang commit
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $appVersion = (@'
+          import re
+          from pathlib import Path
+
+          text = Path("config.py").read_text(encoding="utf-8")
+          match = re.search(r'APP_VERSION[^=]*=\s*["\']([^"\']+)["\']', text)
+          if not match:
+              raise ValueError("APP_VERSION tidak ditemukan di config.py")
+          print(match.group(1))
+          '@ | python -).Trim()
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($appVersion)) {
+            throw "Gagal membaca APP_VERSION dari config.py."
+          }
+          Write-Host "Versi aplikasi dari config.py: $appVersion"
+
+          git fetch origin main
+          git checkout -B main origin/main
+
+          @"
+          import re
+          from pathlib import Path
+
+          version = "$appVersion"
+          readme_path = Path("README.md")
+          content = readme_path.read_text(encoding="utf-8")
+          repo_url = "https://github.com/${{ github.repository }}"
+          new_line = (
+              f"<!-- APP_VERSION_START -->Versi stabil - {version} - "
+              f'<a href="{repo_url}/releases/tag/v{version}">Release</a><!-- APP_VERSION_END -->'
+          )
+
+          marker_pattern = re.compile(
+              r"<!-- APP_VERSION_START -->.*?<!-- APP_VERSION_END -->",
+              re.DOTALL,
+          )
+          if marker_pattern.search(content):
+              updated = marker_pattern.sub(new_line, content, count=1)
+          else:
+              fallback_pattern = re.compile(
+                  r"^(?:<p>)?Versi stabil - [^\r\n]+(?:</p>)?$",
+                  re.MULTILINE,
+              )
+              updated, count = fallback_pattern.subn(f"<p>{new_line}</p>", content, count=1)
+              if count != 1:
+                  raise ValueError("Baris versi pada README.md tidak ditemukan.")
+
+          if updated != content:
+              readme_path.write_text(updated, encoding="utf-8")
+              print(f"README.md diperbarui ke versi {version}")
+          else:
+              print("README.md sudah sesuai dengan config.py")
+          "@ | python -
+          if ($LASTEXITCODE -ne 0) {
+            throw "Gagal memperbarui README.md."
+          }
+
+          $readmeChanged = (git status --porcelain README.md)
+          if ([string]::IsNullOrWhiteSpace($readmeChanged)) {
+            Write-Host "Tidak ada perubahan pada README.md untuk di-commit."
+            exit 0
+          }
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "docs: sinkronkan versi README ke v$appVersion [skip ci]"
+          git push origin main
+
+          $newSha = (git rev-parse HEAD).Trim()
+          $headers = @{
+            Authorization = "Bearer $env:GITHUB_TOKEN"
+            Accept        = "application/vnd.github+json"
+          }
+          $body = @{
+            state       = "success"
+            context     = "Build & Release BarokahPOS"
+            description = "Rilis v$appVersion & sinkronisasi README.md berhasil"
+            target_url  = "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } | ConvertTo-Json
+
+          Invoke-RestMethod `
+            -Method Post `
+            -Uri "https://api.github.com/repos/${{ github.repository }}/statuses/$newSha" `
+            -Headers $headers `
+            -ContentType "application/json" `
+            -Body $body | Out-Null
+
+          Write-Host "Commit $newSha berhasil diberi status success."

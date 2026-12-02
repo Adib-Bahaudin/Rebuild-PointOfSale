@@ -2315,6 +2315,18 @@ class TambahStokPage(QWidget):
                 border: 1.5px solid #22D3EE;
                 background-color: #131C36;
             }
+            QSpinBox#footerSpinBox::up-button,
+            QSpinBox#footerSpinBox::down-button,
+            QSpinBox#summarySpinBox::up-button,
+            QSpinBox#summarySpinBox::down-button,
+            QDoubleSpinBox#gridSpinBox::up-button,
+            QDoubleSpinBox#gridSpinBox::down-button {
+                subcontrol-origin: border;
+                width: 0px;
+                height: 0px;
+                border: none;
+                background: transparent;
+            }
             QTableWidget#cartTable {
                 background-color: #0F1324;
                 alternate-background-color: #13182E;
