@@ -36,7 +36,6 @@ from config import (
 logger = logging.getLogger(__name__)
 
 _SEMVER_PATTERN = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)")
-_VELOPACK_DOWNLOAD_PHASE_CAP = 70
 _MONITOR_POLL_INTERVAL_SEC = 0.12
 
 
@@ -732,7 +731,6 @@ class UpdateDownloadWorker(QThread):
                     and self._plan.full_asset is not None
                     and self._active_total_bytes > 0
                     and downloaded < self._active_total_bytes
-                    and self._last_raw_velopack_percent < _VELOPACK_DOWNLOAD_PHASE_CAP
                 ):
                     full_bytes = self._read_asset_bytes(
                         packages_dir, self._plan.full_asset
@@ -777,19 +775,7 @@ class UpdateDownloadWorker(QThread):
                 else:
                     fallback_percent = max(
                         self._last_emitted_percent,
-                        min(
-                            99,
-                            round(
-                                (
-                                    min(
-                                        self._last_raw_velopack_percent,
-                                        _VELOPACK_DOWNLOAD_PHASE_CAP,
-                                    )
-                                    * 100
-                                )
-                                / _VELOPACK_DOWNLOAD_PHASE_CAP
-                            ),
-                        ),
+                        min(99, self._last_raw_velopack_percent),
                     )
                     self._emit_snapshot_locked(
                         percent=fallback_percent,
@@ -800,14 +786,15 @@ class UpdateDownloadWorker(QThread):
                     )
 
     def _emit_progress(self, percent: int) -> None:
-        """Memproses callback persentase dari Velopack dengan normalisasi fase.
+        """Memproses callback persentase 0 sampai 100 dari Velopack.
 
         Saat pelacakan byte di disk aktif, progres fase unduhan sepenuhnya
-        mengikuti ukuran byte nyata dan callback Velopack digunakan untuk
-        mendeteksi transisi ke fase verifikasi atau penyusunan paket.
+        mengikuti ukuran byte nyata pada disk. Apabila pemantauan disk tidak
+        tersedia, nilai callback Velopack dipetakan langsung pada rentang 0
+        hingga 100 dan baru masuk fase verifikasi saat mencapai 100%.
 
         Args:
-            percent: Nilai persentase progres mentah dari callback Velopack.
+            percent: Nilai persentase progres dari callback Velopack (0 sampai 100).
         """
         raw_clamped = max(0, min(100, int(percent)))
         with self._state_lock:
@@ -815,7 +802,7 @@ class UpdateDownloadWorker(QThread):
             total = self._active_total_bytes
 
             if self._observed_disk_progress:
-                if raw_clamped >= _VELOPACK_DOWNLOAD_PHASE_CAP and (
+                if raw_clamped >= 100 and (
                     total == 0 or self._last_emitted_bytes >= total
                 ):
                     self._emit_snapshot_locked(
@@ -827,7 +814,7 @@ class UpdateDownloadWorker(QThread):
                     )
                 return
 
-            if raw_clamped >= _VELOPACK_DOWNLOAD_PHASE_CAP:
+            if raw_clamped >= 100:
                 self._emit_snapshot_locked(
                     percent=100,
                     downloaded_bytes=total,
@@ -837,11 +824,7 @@ class UpdateDownloadWorker(QThread):
                 )
                 return
 
-            normalized = min(
-                99,
-                round((raw_clamped * 100) / _VELOPACK_DOWNLOAD_PHASE_CAP),
-            )
-            monotonic_percent = max(self._last_emitted_percent, normalized)
+            monotonic_percent = max(self._last_emitted_percent, raw_clamped)
             estimated_bytes = (
                 int((total * monotonic_percent) / 100) if total > 0 else 0
             )
