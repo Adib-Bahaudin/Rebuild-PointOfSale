@@ -1,23 +1,30 @@
 """Layanan backend pembaruan aplikasi berbasis Velopack dan kebijakan SemVer.
 
-Modul ini menyediakan utilitas pembandingan versi semantik, worker QThread
-untuk pengecekan serta pengunduhan pembaruan di latar belakang, dan eksekusi
-penerapan pembaruan menggunakan SDK Velopack.
+Modul ini menyediakan utilitas pembandingan versi semantik, pemformatan ukuran
+data unduhan, worker QThread untuk pengecekan serta pengunduhan pembaruan di
+latar belakang dengan pelacakan byte real-time, dan eksekusi penerapan
+pembaruan menggunakan SDK Velopack.
 """
 
 from __future__ import annotations
 
 import importlib
 import logging
+import os
 import re
+import sys
+import threading
+import time
 from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
 from typing import Callable
 from urllib.parse import urlparse
 
 from PySide6.QtCore import QObject, QThread, Signal
 
 from config import (
+    APP_ID,
     APP_VERSION,
     IS_PRODUCTION,
     MANUAL_RELEASE_URL,
@@ -29,6 +36,8 @@ from config import (
 logger = logging.getLogger(__name__)
 
 _SEMVER_PATTERN = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)")
+_VELOPACK_DOWNLOAD_PHASE_CAP = 70
+_MONITOR_POLL_INTERVAL_SEC = 0.12
 
 
 class UpdateStatus(Enum):
@@ -60,6 +69,74 @@ class UpdateCheckResult:
     manual_url: str = MANUAL_RELEASE_URL
     update_info: object | None = None
     error_message: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadProgress:
+    """Snapshot progres pengunduhan paket pembaruan secara real-time.
+
+    Attributes:
+        percent: Persentase progres unduhan dari 0 hingga 100.
+        downloaded_bytes: Jumlah byte yang telah berhasil diunduh.
+        total_bytes: Total ukuran byte paket yang sedang diunduh.
+        phase: Fase proses saat ini ('connecting', 'downloading', 'verifying', 'finished').
+        speed_bytes_per_sec: Perkiraan kecepatan unduhan saat ini dalam byte per detik.
+    """
+
+    percent: int
+    downloaded_bytes: int
+    total_bytes: int
+    phase: str = "downloading"
+    speed_bytes_per_sec: float = 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class _AssetSpec:
+    """Spesifikasi ringkas berkas aset rilis Velopack.
+
+    Attributes:
+        filename: Nama berkas aman di dalam direktori packages Velopack.
+        size_bytes: Ukuran berkas dalam byte sesuai metadata feed rilis.
+    """
+
+    filename: str
+    size_bytes: int
+
+
+@dataclass(frozen=True, slots=True)
+class _DownloadPlan:
+    """Rencana aset yang akan diunduh oleh Velopack beserta cadangan paket penuh.
+
+    Attributes:
+        primary_assets: Daftar aset utama yang diperkirakan akan diunduh (delta atau penuh).
+        primary_total_bytes: Total ukuran byte dari primary_assets.
+        full_asset: Aset paket penuh sebagai rujukan jika Velopack fallback dari delta.
+        uses_delta: True apabila rencana utama menggunakan paket delta.
+    """
+
+    primary_assets: tuple[_AssetSpec, ...]
+    primary_total_bytes: int
+    full_asset: _AssetSpec | None
+    uses_delta: bool
+
+
+def format_bytes(num_bytes: int | float) -> str:
+    """Memformat jumlah byte menjadi string yang mudah dibaca (B, KB, MB, GB).
+
+    Args:
+        num_bytes: Jumlah ukuran data dalam satuan byte.
+
+    Returns:
+        String ukuran data terformat dengan satuan yang sesuai.
+    """
+    value = max(0.0, float(num_bytes))
+    if value < 1024.0:
+        return f"{int(value)} B"
+    if value < 1024.0**2:
+        return f"{value / 1024.0:.1f} KB"
+    if value < 1024.0**3:
+        return f"{value / (1024.0**2):.2f} MB"
+    return f"{value / (1024.0**3):.2f} GB"
 
 
 def parse_semver(version_text: str) -> tuple[int, int, int]:
@@ -153,6 +230,146 @@ def _get_target_release(update_info: object) -> object | None:
     if target_release is None:
         target_release = getattr(update_info, "target_full_release", None)
     return target_release
+
+
+def _get_delta_releases(update_info: object) -> list[object]:
+    """Mengambil daftar objek DeltasToTarget dari UpdateInfo Velopack.
+
+    Args:
+        update_info: Objek UpdateInfo hasil check_for_updates.
+
+    Returns:
+        Daftar objek aset delta jika tersedia, atau daftar kosong.
+    """
+    deltas = getattr(update_info, "DeltasToTarget", None)
+    if deltas is None:
+        deltas = getattr(update_info, "deltas_to_target", None)
+    if isinstance(deltas, (list, tuple)):
+        return list(deltas)
+    return []
+
+
+def _extract_asset_spec(asset: object | None) -> _AssetSpec | None:
+    """Mengekstrak nama berkas aman dan ukuran byte dari objek VelopackAsset.
+
+    Args:
+        asset: Objek VelopackAsset dari SDK Velopack.
+
+    Returns:
+        Objek _AssetSpec atau None apabila aset tidak valid.
+    """
+    if asset is None:
+        return None
+
+    raw_name = getattr(asset, "FileName", None)
+    if not raw_name:
+        raw_name = getattr(asset, "file_name", "")
+    safe_name = Path(str(raw_name)).name if raw_name else ""
+
+    raw_size = getattr(asset, "Size", None)
+    if raw_size is None:
+        raw_size = getattr(asset, "size", 0)
+    try:
+        size_bytes = max(0, int(raw_size))
+    except (TypeError, ValueError):
+        size_bytes = 0
+
+    if not safe_name and size_bytes <= 0:
+        return None
+    return _AssetSpec(filename=safe_name, size_bytes=size_bytes)
+
+
+def _build_download_plan(update_info: object) -> _DownloadPlan:
+    """Menyusun rencana unduhan berdasarkan strategi delta atau paket penuh Velopack.
+
+    Args:
+        update_info: Objek UpdateInfo hasil pemeriksaan Velopack.
+
+    Returns:
+        Objek _DownloadPlan berisi daftar aset target dan total ukuran byte.
+    """
+    full_spec = _extract_asset_spec(_get_target_release(update_info))
+    delta_specs = [
+        spec
+        for asset in _get_delta_releases(update_info)
+        if (spec := _extract_asset_spec(asset)) is not None
+    ]
+
+    full_size = full_spec.size_bytes if full_spec is not None else 0
+    delta_size = sum(spec.size_bytes for spec in delta_specs)
+
+    if delta_specs and (full_size == 0 or delta_size < full_size):
+        return _DownloadPlan(
+            primary_assets=tuple(delta_specs),
+            primary_total_bytes=delta_size,
+            full_asset=full_spec,
+            uses_delta=True,
+        )
+
+    if full_spec is not None:
+        return _DownloadPlan(
+            primary_assets=(full_spec,),
+            primary_total_bytes=full_spec.size_bytes,
+            full_asset=full_spec,
+            uses_delta=False,
+        )
+
+    return _DownloadPlan(
+        primary_assets=(),
+        primary_total_bytes=0,
+        full_asset=None,
+        uses_delta=False,
+    )
+
+
+def get_expected_download_size(update_info: object | None) -> int:
+    """Mengambil perkiraan total ukuran unduhan dalam byte dari UpdateInfo.
+
+    Args:
+        update_info: Objek UpdateInfo dari hasil check_for_updates.
+
+    Returns:
+        Total ukuran unduhan dalam byte, atau 0 jika metadata tidak tersedia.
+    """
+    if update_info is None:
+        return 0
+    return _build_download_plan(update_info).primary_total_bytes
+
+
+def _find_velopack_packages_dir(manager: object) -> Path | None:
+    """Mencari direktori packages lokal tempat Velopack menulis berkas unduhan.
+
+    Args:
+        manager: Instance UpdateManager Velopack.
+
+    Returns:
+        Path direktori packages yang ditemukan, atau None jika tidak tersedia.
+    """
+    locator = getattr(manager, "locator", None)
+    if locator is None:
+        locator = getattr(manager, "Locator", None)
+    if locator is not None:
+        raw_dir = getattr(locator, "packages_dir", None)
+        if not raw_dir:
+            raw_dir = getattr(locator, "PackagesDir", None)
+        if raw_dir:
+            candidate = Path(str(raw_dir))
+            if candidate.exists() and candidate.is_dir():
+                return candidate
+
+    candidates: list[Path] = []
+    exe_dir = Path(sys.executable).resolve().parent
+    candidates.append(exe_dir.parent / "packages")
+    candidates.append(exe_dir / "packages")
+
+    local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+    if local_app_data:
+        candidates.append(Path(local_app_data) / APP_ID / "packages")
+
+    for candidate in candidates:
+        if candidate.exists() and candidate.is_dir():
+            return candidate
+    return None
 
 
 def _extract_target_version(update_info: object) -> str:
@@ -305,15 +522,18 @@ class UpdateCheckWorker(QThread):
 
 
 class UpdateDownloadWorker(QThread):
-    """Worker thread untuk mengunduh paket pembaruan Velopack beserta progresnya.
+    """Worker thread untuk mengunduh paket pembaruan Velopack dengan progres byte nyata.
 
     Attributes:
         progress_changed: Sinyal persentase progres unduhan (0 hingga 100).
+        download_progress: Sinyal objek DownloadProgress berisi persentase, byte,
+            fase proses, serta kecepatan unduhan.
         download_finished: Sinyal yang dipancarkan setelah unduhan selesai.
         download_failed: Sinyal yang dipancarkan membawa pesan kesalahan unduhan.
     """
 
     progress_changed = Signal(int)
+    download_progress = Signal(object)
     download_finished = Signal()
     download_failed = Signal(str)
 
@@ -333,23 +553,341 @@ class UpdateDownloadWorker(QThread):
         super().__init__(parent)
         self._update_info = update_info
         self._feed_url = feed_url
+        self._plan = _build_download_plan(update_info)
+        self._state_lock = threading.Lock()
+        self._stop_monitor = threading.Event()
 
-    def _emit_progress(self, percent: int) -> None:
-        """Meneruskan nilai progres unduhan dalam rentang 0 sampai 100.
+        self._active_assets: tuple[_AssetSpec, ...] = self._plan.primary_assets
+        self._active_total_bytes: int = self._plan.primary_total_bytes
+        self._using_delta_plan: bool = self._plan.uses_delta
+        self._observed_disk_progress: bool = False
+        self._last_raw_velopack_percent: int = 0
+        self._last_emitted_percent: int = 0
+        self._last_emitted_bytes: int = 0
+        self._last_emitted_phase: str = "connecting"
+        self._last_sample_time: float = 0.0
+        self._last_sample_bytes: int = 0
+        self._smoothed_speed: float = 0.0
+        self._initial_file_sizes: dict[str, tuple[int, float]] = {}
+
+    def _snapshot_existing_files(self, packages_dir: Path) -> None:
+        """Mencatat ukuran dan waktu modifikasi awal berkas target sebelum unduhan dimulai.
 
         Args:
-            percent: Nilai persentase progres dari callback Velopack.
+            packages_dir: Direktori packages lokal Velopack.
         """
-        clamped = max(0, min(100, int(percent)))
-        self.progress_changed.emit(clamped)
+        filenames: set[str] = {
+            asset.filename for asset in self._plan.primary_assets if asset.filename
+        }
+        if self._plan.full_asset is not None and self._plan.full_asset.filename:
+            filenames.add(self._plan.full_asset.filename)
+
+        snapshot: dict[str, tuple[int, float]] = {}
+        for name in filenames:
+            for candidate_name in (name, f"{name}.partial"):
+                path = packages_dir / candidate_name
+                if path.exists() and path.is_file():
+                    try:
+                        stat_info = path.stat()
+                        snapshot[candidate_name] = (
+                            int(stat_info.st_size),
+                            float(stat_info.st_mtime),
+                        )
+                    except OSError:
+                        continue
+        self._initial_file_sizes = snapshot
+
+    def _read_asset_bytes(self, packages_dir: Path, asset: _AssetSpec) -> int:
+        """Membaca jumlah byte terbaru di disk untuk satu aset rilis Velopack.
+
+        Args:
+            packages_dir: Direktori packages lokal Velopack.
+            asset: Spesifikasi aset yang sedang dipantau.
+
+        Returns:
+            Jumlah byte saat ini pada disk untuk aset tersebut.
+        """
+        if not asset.filename:
+            return 0
+
+        final_path = packages_dir / asset.filename
+        if final_path.exists() and final_path.is_file():
+            try:
+                stat_info = final_path.stat()
+                initial = self._initial_file_sizes.get(asset.filename)
+                if initial is None or stat_info.st_mtime != initial[1]:
+                    return int(stat_info.st_size)
+            except OSError:
+                return 0
+
+        partial_name = f"{asset.filename}.partial"
+        partial_path = packages_dir / partial_name
+        if partial_path.exists() and partial_path.is_file():
+            try:
+                stat_info = partial_path.stat()
+                initial = self._initial_file_sizes.get(partial_name)
+                if (
+                    initial is None
+                    or stat_info.st_size != initial[0]
+                    or stat_info.st_mtime != initial[1]
+                ):
+                    return int(stat_info.st_size)
+            except OSError:
+                return 0
+
+        return 0
+
+    def _compute_speed_locked(self, downloaded_bytes: int, now: float) -> float:
+        """Menghitung kecepatan unduhan terhalus menggunakan rata-rata bergerak.
+
+        Args:
+            downloaded_bytes: Total byte yang sudah diunduh saat ini.
+            now: Timestamp monotonic saat ini dalam detik.
+
+        Returns:
+            Kecepatan unduhan dalam byte per detik.
+        """
+        if self._last_sample_time <= 0.0:
+            self._last_sample_time = now
+            self._last_sample_bytes = downloaded_bytes
+            return 0.0
+
+        elapsed = now - self._last_sample_time
+        if elapsed < 0.25:
+            return self._smoothed_speed
+
+        delta_bytes = max(0, downloaded_bytes - self._last_sample_bytes)
+        instant_speed = delta_bytes / elapsed
+        if self._smoothed_speed <= 0.0:
+            self._smoothed_speed = instant_speed
+        else:
+            self._smoothed_speed = (0.35 * instant_speed) + (0.65 * self._smoothed_speed)
+
+        self._last_sample_time = now
+        self._last_sample_bytes = downloaded_bytes
+        return self._smoothed_speed
+
+    def _emit_snapshot_locked(
+        self,
+        percent: int,
+        downloaded_bytes: int,
+        total_bytes: int,
+        phase: str,
+        speed_bytes_per_sec: float = 0.0,
+        force: bool = False,
+    ) -> None:
+        """Memancarkan sinyal progres apabila terjadi perubahan bermakna.
+
+        Args:
+            percent: Persentase progres 0 sampai 100.
+            downloaded_bytes: Jumlah byte yang telah diunduh.
+            total_bytes: Total ukuran byte paket.
+            phase: Nama fase proses saat ini.
+            speed_bytes_per_sec: Kecepatan unduhan dalam byte per detik.
+            force: Jika True, selalu pancarkan meskipun nilainya sama.
+        """
+        clamped_percent = max(0, min(100, int(percent)))
+        safe_downloaded = max(0, int(downloaded_bytes))
+        safe_total = max(0, int(total_bytes))
+        if safe_total > 0:
+            safe_downloaded = min(safe_downloaded, safe_total)
+
+        if (
+            not force
+            and clamped_percent == self._last_emitted_percent
+            and safe_downloaded == self._last_emitted_bytes
+            and phase == self._last_emitted_phase
+        ):
+            return
+
+        self._last_emitted_percent = clamped_percent
+        self._last_emitted_bytes = safe_downloaded
+        self._last_emitted_phase = phase
+
+        snapshot = DownloadProgress(
+            percent=clamped_percent,
+            downloaded_bytes=safe_downloaded,
+            total_bytes=safe_total,
+            phase=phase,
+            speed_bytes_per_sec=max(0.0, float(speed_bytes_per_sec)),
+        )
+        self.progress_changed.emit(clamped_percent)
+        self.download_progress.emit(snapshot)
+
+    def _monitor_download_files(self, packages_dir: Path) -> None:
+        """Memantau pertumbuhan berkas unduhan di disk secara berkala.
+
+        Args:
+            packages_dir: Direktori packages lokal Velopack yang dipantau.
+        """
+        while not self._stop_monitor.wait(_MONITOR_POLL_INTERVAL_SEC):
+            with self._state_lock:
+                downloaded = sum(
+                    self._read_asset_bytes(packages_dir, asset)
+                    for asset in self._active_assets
+                )
+
+                if (
+                    self._using_delta_plan
+                    and self._plan.full_asset is not None
+                    and self._active_total_bytes > 0
+                    and downloaded < self._active_total_bytes
+                    and self._last_raw_velopack_percent < _VELOPACK_DOWNLOAD_PHASE_CAP
+                ):
+                    full_bytes = self._read_asset_bytes(
+                        packages_dir, self._plan.full_asset
+                    )
+                    if full_bytes > 0:
+                        self._using_delta_plan = False
+                        self._active_assets = (self._plan.full_asset,)
+                        self._active_total_bytes = self._plan.full_asset.size_bytes
+                        self._last_emitted_percent = 0
+                        self._last_sample_time = 0.0
+                        self._last_sample_bytes = 0
+                        self._smoothed_speed = 0.0
+                        downloaded = full_bytes
+
+                if downloaded <= 0:
+                    continue
+
+                self._observed_disk_progress = True
+                now = time.monotonic()
+                speed = self._compute_speed_locked(downloaded, now)
+                total = self._active_total_bytes
+
+                if total > 0:
+                    if downloaded >= total:
+                        self._emit_snapshot_locked(
+                            percent=100,
+                            downloaded_bytes=total,
+                            total_bytes=total,
+                            phase="verifying",
+                            speed_bytes_per_sec=0.0,
+                        )
+                    else:
+                        real_percent = min(99, int((downloaded * 100) / total))
+                        monotonic_percent = max(self._last_emitted_percent, real_percent)
+                        self._emit_snapshot_locked(
+                            percent=monotonic_percent,
+                            downloaded_bytes=downloaded,
+                            total_bytes=total,
+                            phase="downloading",
+                            speed_bytes_per_sec=speed,
+                        )
+                else:
+                    fallback_percent = max(
+                        self._last_emitted_percent,
+                        min(
+                            99,
+                            round(
+                                (
+                                    min(
+                                        self._last_raw_velopack_percent,
+                                        _VELOPACK_DOWNLOAD_PHASE_CAP,
+                                    )
+                                    * 100
+                                )
+                                / _VELOPACK_DOWNLOAD_PHASE_CAP
+                            ),
+                        ),
+                    )
+                    self._emit_snapshot_locked(
+                        percent=fallback_percent,
+                        downloaded_bytes=downloaded,
+                        total_bytes=0,
+                        phase="downloading",
+                        speed_bytes_per_sec=speed,
+                    )
+
+    def _emit_progress(self, percent: int) -> None:
+        """Memproses callback persentase dari Velopack dengan normalisasi fase.
+
+        Saat pelacakan byte di disk aktif, progres fase unduhan sepenuhnya
+        mengikuti ukuran byte nyata dan callback Velopack digunakan untuk
+        mendeteksi transisi ke fase verifikasi atau penyusunan paket.
+
+        Args:
+            percent: Nilai persentase progres mentah dari callback Velopack.
+        """
+        raw_clamped = max(0, min(100, int(percent)))
+        with self._state_lock:
+            self._last_raw_velopack_percent = raw_clamped
+            total = self._active_total_bytes
+
+            if self._observed_disk_progress:
+                if raw_clamped >= _VELOPACK_DOWNLOAD_PHASE_CAP and (
+                    total == 0 or self._last_emitted_bytes >= total
+                ):
+                    self._emit_snapshot_locked(
+                        percent=100,
+                        downloaded_bytes=total if total > 0 else self._last_emitted_bytes,
+                        total_bytes=total,
+                        phase="verifying",
+                        speed_bytes_per_sec=0.0,
+                    )
+                return
+
+            if raw_clamped >= _VELOPACK_DOWNLOAD_PHASE_CAP:
+                self._emit_snapshot_locked(
+                    percent=100,
+                    downloaded_bytes=total,
+                    total_bytes=total,
+                    phase="verifying",
+                    speed_bytes_per_sec=0.0,
+                )
+                return
+
+            normalized = min(
+                99,
+                round((raw_clamped * 100) / _VELOPACK_DOWNLOAD_PHASE_CAP),
+            )
+            monotonic_percent = max(self._last_emitted_percent, normalized)
+            estimated_bytes = (
+                int((total * monotonic_percent) / 100) if total > 0 else 0
+            )
+            speed = (
+                self._compute_speed_locked(estimated_bytes, time.monotonic())
+                if estimated_bytes > 0
+                else 0.0
+            )
+            self._emit_snapshot_locked(
+                percent=monotonic_percent,
+                downloaded_bytes=estimated_bytes,
+                total_bytes=total,
+                phase="downloading",
+                speed_bytes_per_sec=speed,
+            )
 
     def run(self) -> None:
         """Mengunduh paket pembaruan melalui Velopack UpdateManager."""
+        monitor_thread: threading.Thread | None = None
         try:
             manager = _create_update_manager(self._feed_url)
             download_method = getattr(manager, "download_updates", None)
             if not callable(download_method):
                 raise RuntimeError("Metode download_updates tidak tersedia.")
+
+            with self._state_lock:
+                self._emit_snapshot_locked(
+                    percent=0,
+                    downloaded_bytes=0,
+                    total_bytes=self._active_total_bytes,
+                    phase="connecting",
+                    speed_bytes_per_sec=0.0,
+                    force=True,
+                )
+
+            packages_dir = _find_velopack_packages_dir(manager)
+            if packages_dir is not None and self._active_assets:
+                self._snapshot_existing_files(packages_dir)
+                self._stop_monitor.clear()
+                monitor_thread = threading.Thread(
+                    target=self._monitor_download_files,
+                    args=(packages_dir,),
+                    name="VelopackDownloadMonitor",
+                    daemon=True,
+                )
+                monitor_thread.start()
 
             callback: Callable[[int], None] = self._emit_progress
             try:
@@ -357,8 +895,28 @@ class UpdateDownloadWorker(QThread):
             except TypeError:
                 download_method(self._update_info)
 
-            self.progress_changed.emit(100)
+            self._stop_monitor.set()
+            if monitor_thread is not None:
+                monitor_thread.join(timeout=1.0)
+
+            with self._state_lock:
+                final_total = self._active_total_bytes
+                final_downloaded = (
+                    final_total if final_total > 0 else self._last_emitted_bytes
+                )
+                self._emit_snapshot_locked(
+                    percent=100,
+                    downloaded_bytes=final_downloaded,
+                    total_bytes=final_total,
+                    phase="finished",
+                    speed_bytes_per_sec=0.0,
+                    force=True,
+                )
+
             self.download_finished.emit()
         except Exception as exc:
+            self._stop_monitor.set()
+            if monitor_thread is not None:
+                monitor_thread.join(timeout=1.0)
             logger.exception("Gagal mengunduh pembaruan Velopack.")
             self.download_failed.emit(str(exc))

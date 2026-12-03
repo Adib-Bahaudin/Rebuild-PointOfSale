@@ -35,10 +35,13 @@ from PySide6.QtWidgets import (
 )
 
 from core.system.updater_backend import (
+    DownloadProgress,
     UpdateCheckResult,
     UpdateDownloadWorker,
     UpdateStatus,
     apply_update_and_restart,
+    format_bytes,
+    get_expected_download_size,
 )
 from util.customdialog import CustomDialog
 from util.helper.svg_helper import render_svg_pixmap
@@ -147,6 +150,9 @@ class DialogUpdateWajib(CustomDialog):
         self._is_manual_mode: bool = (
             result.status == UpdateStatus.MANUAL_UPDATE_REQUIRED
         )
+        self._expected_download_bytes: int = get_expected_download_size(
+            result.update_info
+        )
 
         self._accent: str = "#F43F5E" if self._is_manual_mode else "#3B82F6"
         self._accent_glow: str = "#FB7185" if self._is_manual_mode else "#22D3EE"
@@ -165,6 +171,7 @@ class DialogUpdateWajib(CustomDialog):
         self._version_box: QFrame
         self._progress_bar: QProgressBar
         self._progress_label: QLabel
+        self._progress_size_label: QLabel
         self._primary_btn: QPushButton
         self._exit_btn: QPushButton
 
@@ -347,6 +354,10 @@ class DialogUpdateWajib(CustomDialog):
         safety_row.addWidget(safety_label)
         safety_row.addStretch()
 
+        progress_header_row = QHBoxLayout()
+        progress_header_row.setContentsMargins(0, 0, 0, 0)
+        progress_header_row.setSpacing(8)
+
         self._progress_label = QLabel("", content)
         self._progress_label.setObjectName("progressStatusLabel")
         self._progress_label.setWordWrap(True)
@@ -358,6 +369,20 @@ class DialogUpdateWajib(CustomDialog):
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
         self._progress_label.hide()
+
+        self._progress_size_label = QLabel("", content)
+        self._progress_size_label.setObjectName("progressSizeLabel")
+        self._progress_size_label.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        self._progress_size_label.setSizePolicy(
+            QSizePolicy.Policy.Minimum,
+            QSizePolicy.Policy.Minimum,
+        )
+        self._progress_size_label.hide()
+
+        progress_header_row.addWidget(self._progress_label, 1)
+        progress_header_row.addWidget(self._progress_size_label, 0)
 
         self._progress_bar = QProgressBar(content)
         self._progress_bar.setObjectName("updateProgressBar")
@@ -399,7 +424,7 @@ class DialogUpdateWajib(CustomDialog):
         main_layout.addWidget(self._desc_label)
         main_layout.addWidget(self._version_box)
         main_layout.addLayout(safety_row)
-        main_layout.addWidget(self._progress_label)
+        main_layout.addLayout(progress_header_row)
         main_layout.addWidget(self._progress_bar)
         main_layout.addWidget(divider)
         main_layout.addLayout(button_row)
@@ -519,6 +544,12 @@ class DialogUpdateWajib(CustomDialog):
                 font-size: 12px;
                 background: transparent;
             }
+            QLabel#progressSizeLabel {
+                color: #67E8F9;
+                font-size: 11px;
+                font-weight: 600;
+                background: transparent;
+            }
             QProgressBar#updateProgressBar {
                 background-color: #10101A;
                 border: 1px solid #2E2F45;
@@ -622,9 +653,38 @@ class DialogUpdateWajib(CustomDialog):
         self.adjustSize()
         self._recenter_after_layout()
 
+    @staticmethod
+    def _format_size_detail(progress: DownloadProgress) -> str:
+        """Menyusun teks ringkasan ukuran data dan kecepatan unduhan.
+
+        Args:
+            progress: Snapshot progres unduhan dari UpdateDownloadWorker.
+
+        Returns:
+            Teks ukuran data seperti '12.40 MB / 48.20 MB • 3.20 MB/s'.
+        """
+        if progress.total_bytes > 0:
+            size_text = (
+                f"{format_bytes(progress.downloaded_bytes)} / "
+                f"{format_bytes(progress.total_bytes)}"
+            )
+        elif progress.downloaded_bytes > 0:
+            size_text = f"{format_bytes(progress.downloaded_bytes)} diunduh"
+        else:
+            size_text = ""
+
+        if (
+            progress.phase == "downloading"
+            and progress.speed_bytes_per_sec >= 1024.0
+            and size_text
+        ):
+            return f"{size_text} • {format_bytes(progress.speed_bytes_per_sec)}/s"
+        return size_text
+
     def _handle_open_manual_download(self) -> None:
         """Membuka halaman GitHub Releases di browser bawaan sistem."""
         opened = QDesktopServices.openUrl(QUrl(self._result.manual_url))
+        self._progress_size_label.hide()
         self._progress_label.show()
         if opened:
             self._progress_label.setText(
@@ -649,7 +709,16 @@ class DialogUpdateWajib(CustomDialog):
         self._primary_btn.setText("Mengunduh Pembaruan...")
         self._progress_label.setText("Menghubungkan ke server rilis...")
         self._progress_label.show()
-        self._progress_bar.setValue(0)
+
+        if self._expected_download_bytes > 0:
+            self._progress_size_label.setText(
+                f"0 B / {format_bytes(self._expected_download_bytes)}"
+            )
+            self._progress_size_label.show()
+        else:
+            self._progress_size_label.hide()
+
+        self._progress_bar.setRange(0, 0)
         self._progress_bar.show()
         self._sync_dialog_size()
 
@@ -657,24 +726,57 @@ class DialogUpdateWajib(CustomDialog):
             update_info=self._result.update_info,
             parent=self,
         )
-        worker.progress_changed.connect(self._on_download_progress)
+        worker.download_progress.connect(self._on_download_progress)
         worker.download_finished.connect(self._on_download_finished)
         worker.download_failed.connect(self._on_download_failed)
         worker.finished.connect(worker.deleteLater)
         self._download_worker = worker
         worker.start()
 
-    def _on_download_progress(self, percent: int) -> None:
-        """Memperbarui bar progres dan status teks selama pengunduhan.
+    def _on_download_progress(self, progress: object) -> None:
+        """Memperbarui bar progres, status fase, dan ukuran byte selama pengunduhan.
 
         Args:
-            percent: Persentase progres unduhan dari 0 hingga 100.
+            progress: Objek DownloadProgress dari sinyal UpdateDownloadWorker.
         """
-        self._progress_bar.setValue(percent)
-        self._progress_label.setText(f"Mengunduh paket pembaruan... {percent}%")
+        if not isinstance(progress, DownloadProgress):
+            return
+
+        size_detail = self._format_size_detail(progress)
+        if size_detail:
+            self._progress_size_label.setText(size_detail)
+            self._progress_size_label.show()
+        else:
+            self._progress_size_label.hide()
+
+        if progress.phase == "connecting":
+            self._progress_bar.setRange(0, 0)
+            self._progress_label.setText("Menghubungkan ke server rilis...")
+            return
+
+        if self._progress_bar.maximum() == 0:
+            self._progress_bar.setRange(0, 100)
+
+        self._progress_bar.setValue(progress.percent)
+
+        if progress.phase == "verifying":
+            self._progress_label.setText(
+                "Memverifikasi & menyiapkan paket pembaruan..."
+            )
+        elif progress.phase == "finished":
+            self._progress_label.setText(
+                "Unduhan selesai. Menerapkan pembaruan dan memulai ulang aplikasi..."
+            )
+        else:
+            self._progress_label.setText(
+                f"Mengunduh paket pembaruan... {progress.percent}%"
+            )
 
     def _on_download_finished(self) -> None:
         """Menerapkan pembaruan dan memulai ulang aplikasi setelah unduhan selesai."""
+        if self._progress_bar.maximum() == 0:
+            self._progress_bar.setRange(0, 100)
+        self._progress_bar.setValue(100)
         self._progress_label.setText(
             "Unduhan selesai. Menerapkan pembaruan dan memulai ulang aplikasi..."
         )
@@ -701,6 +803,10 @@ class DialogUpdateWajib(CustomDialog):
             error_message: Detail kesalahan yang terjadi selama proses pembaruan.
         """
         self._download_worker = None
+        if self._progress_bar.maximum() == 0:
+            self._progress_bar.setRange(0, 100)
+            self._progress_bar.setValue(0)
+        self._progress_size_label.hide()
         self._progress_label.setText(
             f"Pembaruan gagal: {error_message}. Periksa koneksi internet lalu coba lagi."
         )
