@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSpinBox,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -29,13 +30,50 @@ from core.system.printer.models import (
 from util.customtooltip import TooltipPosition, attach_tooltip, TooltipStyle
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
-SVG_APP_SETTINGS = (
+SVG_PRINTER = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
     'stroke="{color}" stroke-width="2" stroke-linecap="round" '
     'stroke-linejoin="round">'
     '<polyline points="6 9 6 2 18 2 18 9"/>'
     '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>'
     '<rect x="6" y="14" width="12" height="8"/>'
+    "</svg>"
+)
+
+SVG_APP_SETTINGS = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round">'
+    '<circle cx="12" cy="12" r="3"/>'
+    '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06'
+    'a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09'
+    'A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83'
+    'l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09'
+    'A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83'
+    'l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09'
+    'a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83'
+    'l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09'
+    'a1.65 1.65 0 0 0-1.51 1Z"/>'
+    "</svg>"
+)
+
+SVG_SYSTEM = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round">'
+    '<rect x="4" y="4" width="16" height="16" rx="2"/>'
+    '<rect x="9" y="9" width="6" height="6"/>'
+    '<path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/>'
+    '<path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>'
+    "</svg>"
+)
+
+SVG_INFO = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round">'
+    '<circle cx="12" cy="12" r="10"/>'
+    '<path d="M12 16v-4"/><path d="M12 8h.01"/>'
     "</svg>"
 )
 
@@ -126,31 +164,63 @@ class PengaturanAplikasiPage(QWidget):
         self._test_print_button = QPushButton("  Test Cetak", self)
         self._save_button = QPushButton("  Simpan Pengaturan", self)
 
+        self._tabs = QTabWidget(self)
+        self._printer_tab = QWidget(self)
+        self._printer_tab.setObjectName("tabPage")
+        self._system_tab = QWidget(self)
+        self._system_tab.setObjectName("tabPage")
+        self._info_tab = QWidget(self)
+        self._info_tab.setObjectName("tabPage")
+
         self._setup_ui()
         self._connect_signals()
         self._apply_styles()
 
     def _setup_ui(self) -> None:
-        """Menyusun struktur header, kartu pengaturan printer, identitas nota, dan tombol aksi."""
+        """Menyusun struktur header dan tab pengaturan (Printer, System, Informasi)."""
         root_layout = QVBoxLayout(self)
         root_layout.setContentsMargins(22, 18, 22, 18)
         root_layout.setSpacing(14)
 
         root_layout.addWidget(self._build_header_card())
 
+        self._tabs.setObjectName("mainTabs")
+        self._tabs.setIconSize(QSize(16, 16))
+        self._tabs.addTab(
+            self._build_printer_tab(),
+            build_svg_icon(SVG_PRINTER, color="#38BDF8", size=16),
+            "Printer",
+        )
+        self._tabs.addTab(
+            self._system_tab,
+            build_svg_icon(SVG_SYSTEM, color="#A855F7", size=16),
+            "System",
+        )
+        self._tabs.addTab(
+            self._info_tab,
+            build_svg_icon(SVG_INFO, color="#10B981", size=16),
+            "Informasi",
+        )
+        root_layout.addWidget(self._tabs, 1)
+
+    def _build_printer_tab(self) -> QWidget:
+        """Membangun isi tab Printer berisi kartu pengaturan printer dan kartu nota."""
+        tab_layout = QVBoxLayout(self._printer_tab)
+        tab_layout.setContentsMargins(0, 0, 0, 0)
+        tab_layout.setSpacing(0)
+
         content_row = QHBoxLayout()
         content_row.setSpacing(14)
         content_row.addWidget(self._build_printer_card(), 1)
         content_row.addWidget(self._build_receipt_card(), 1)
-        root_layout.addLayout(content_row, 1)
-
-        root_layout.addWidget(self._build_footer_bar())
+        tab_layout.addLayout(content_row, 1)
+        return self._printer_tab
 
     def _build_header_card(self) -> QFrame:
         """Membangun header ringkas halaman Pengaturan Aplikasi.
 
         Returns:
-            Widget QFrame berisi ikon, judul halaman, dan tombol pemindaian printer.
+            Widget QFrame berisi ikon dan judul halaman.
         """
         header = QFrame(self)
         header.setObjectName("headerCard")
@@ -185,7 +255,7 @@ class PengaturanAplikasiPage(QWidget):
         title_label.setObjectName("pageTitle")
 
         subtitle_label = QLabel(
-            "Konfigurasi printer thermal kasir, ukuran kertas, dan identitas nota penjualan.",
+            "Kelola konfigurasi printer thermal kasir, sistem aplikasi, dan informasi versi.",
             header,
         )
         subtitle_label.setObjectName("pageSubtitle")
@@ -193,17 +263,8 @@ class PengaturanAplikasiPage(QWidget):
         title_col.addWidget(title_label)
         title_col.addWidget(subtitle_label)
 
-        self._refresh_button.setObjectName("secondaryButton")
-        self._refresh_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._refresh_button.setMinimumHeight(38)
-        self._refresh_button.setIcon(
-            build_svg_icon(SVG_REFRESH, color="#38BDF8", size=15)
-        )
-        self._refresh_button.setIconSize(QSize(15, 15))
-
         layout.addWidget(emblem)
         layout.addLayout(title_col, 1)
-        layout.addWidget(self._refresh_button)
         return header
 
     def _build_printer_card(self) -> QFrame:
@@ -215,31 +276,31 @@ class PengaturanAplikasiPage(QWidget):
         card = QFrame(self)
         card.setObjectName("surfaceCard")
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(18, 16, 18, 18)
-        layout.setSpacing(12)
+        layout.setContentsMargins(18, 14, 18, 16)
+        layout.setSpacing(10)
 
         section_title = QLabel("Perangkat Printer Thermal", card)
         section_title.setObjectName("sectionTitle")
 
         form_grid = QGridLayout()
         form_grid.setHorizontalSpacing(12)
-        form_grid.setVerticalSpacing(10)
+        form_grid.setVerticalSpacing(8)
 
         self._mode_combo.setObjectName("formCombo")
-        self._mode_combo.setMinimumHeight(38)
+        self._mode_combo.setFixedHeight(34)
         self._mode_combo.setCursor(Qt.CursorShape.PointingHandCursor)
         self._mode_combo.addItem("Simulator (File Preview .txt / .bin)", "simulator")
         self._mode_combo.addItem("Printer Fisik (Windows Spooler)", "win32")
 
         self._printer_combo.setObjectName("formCombo")
-        self._printer_combo.setMinimumHeight(38)
+        self._printer_combo.setFixedHeight(34)
         self._printer_combo.setCursor(Qt.CursorShape.PointingHandCursor)
 
         self._printer_meta_label.setObjectName("mutedMetaLabel")
         self._printer_meta_label.setWordWrap(True)
 
         self._paper_width_combo.setObjectName("formCombo")
-        self._paper_width_combo.setMinimumHeight(38)
+        self._paper_width_combo.setFixedHeight(34)
         self._paper_width_combo.setCursor(Qt.CursorShape.PointingHandCursor)
         self._paper_width_combo.addItem("58 mm (32 karakter/baris)", 58)
         self._paper_width_combo.addItem("80 mm (48 karakter/baris)", 80)
@@ -248,7 +309,7 @@ class PengaturanAplikasiPage(QWidget):
         self._copies_spin.setRange(1, 5)
         self._copies_spin.setValue(1)
         self._copies_spin.setSuffix(" salinan")
-        self._copies_spin.setMinimumHeight(38)
+        self._copies_spin.setFixedHeight(34)
 
         form_grid.addWidget(self._create_field_label("Mode Cetak", card), 0, 0)
         form_grid.addWidget(self._mode_combo, 0, 1)
@@ -264,8 +325,8 @@ class PengaturanAplikasiPage(QWidget):
         options_box = QFrame(card)
         options_box.setObjectName("innerBox")
         options_layout = QVBoxLayout(options_box)
-        options_layout.setContentsMargins(14, 12, 14, 12)
-        options_layout.setSpacing(10)
+        options_layout.setContentsMargins(14, 10, 14, 10)
+        options_layout.setSpacing(8)
 
         for checkbox in (
             self._auto_print_check,
@@ -277,22 +338,31 @@ class PengaturanAplikasiPage(QWidget):
             checkbox.setCursor(Qt.CursorShape.PointingHandCursor)
             options_layout.addWidget(checkbox)
 
+        self._refresh_button.setObjectName("secondaryButton")
+        self._refresh_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._refresh_button.setFixedHeight(36)
+        self._refresh_button.setIcon(
+            build_svg_icon(SVG_REFRESH, color="#38BDF8", size=15)
+        )
+        self._refresh_button.setIconSize(QSize(15, 15))
+
         layout.addWidget(section_title)
         layout.addLayout(form_grid)
         layout.addWidget(options_box)
+        layout.addWidget(self._refresh_button)
         layout.addStretch(1)
         return card
 
     def _build_receipt_card(self) -> QFrame:
-        """Membangun kartu identitas toko pada nota beserta area pratinjau struk.
+        """Membangun kartu identitas toko pada nota, pratinjau struk, dan tombol aksi.
 
         Returns:
-            Widget QFrame berisi input header/footer nota dan pratinjau hasil test cetak.
+            Widget QFrame berisi input header/footer nota, pratinjau, dan tombol aksi kanan.
         """
         card = QFrame(self)
         card.setObjectName("surfaceCard")
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(18, 16, 18, 18)
+        layout.setContentsMargins(18, 14, 18, 16)
         layout.setSpacing(10)
 
         section_title = QLabel("Identitas Nota & Pratinjau", card)
@@ -300,7 +370,7 @@ class PengaturanAplikasiPage(QWidget):
 
         form_grid = QGridLayout()
         form_grid.setHorizontalSpacing(12)
-        form_grid.setVerticalSpacing(10)
+        form_grid.setVerticalSpacing(8)
 
         for field_input, placeholder in (
             (self._store_name_input, "Contoh: BAROKAH COPY & PRINTING"),
@@ -310,7 +380,7 @@ class PengaturanAplikasiPage(QWidget):
         ):
             field_input.setObjectName("formInput")
             field_input.setPlaceholderText(placeholder)
-            field_input.setMinimumHeight(36)
+            field_input.setFixedHeight(34)
 
         form_grid.addWidget(self._create_field_label("Nama Toko", card), 0, 0)
         form_grid.addWidget(self._store_name_input, 0, 1)
@@ -327,6 +397,7 @@ class PengaturanAplikasiPage(QWidget):
 
         self._preview_output.setObjectName("receiptPreview")
         self._preview_output.setReadOnly(True)
+        self._preview_output.setMinimumHeight(80)
         self._preview_output.setPlaceholderText(
             "Tekan tombol 'Test Cetak' untuk melihat simulasi tampilan nota di sini."
         )
@@ -334,50 +405,36 @@ class PengaturanAplikasiPage(QWidget):
         mono_font.setStyleHint(QFont.StyleHint.Monospace)
         self._preview_output.setFont(mono_font)
 
-        layout.addWidget(section_title)
-        layout.addLayout(form_grid)
-        layout.addWidget(preview_label)
-        layout.addWidget(self._preview_output, 1)
-        return card
-
-    def _build_footer_bar(self) -> QFrame:
-        """Membangun bilah aksi bawah berisi tombol Test Cetak dan Simpan Pengaturan.
-
-        Returns:
-            Widget QFrame bilah aksi bagian bawah halaman.
-        """
-        footer = QFrame(self)
-        footer.setObjectName("surfaceCard")
-        layout = QHBoxLayout(footer)
-        layout.setContentsMargins(16, 12, 16, 12)
-        layout.setSpacing(10)
-
-        hint_label = QLabel(
-            "Gunakan mode Simulator apabila printer thermal fisik belum terhubung.",
-            footer,
-        )
-        hint_label.setObjectName("mutedMetaLabel")
+        action_row = QHBoxLayout()
+        action_row.setContentsMargins(0, 2, 0, 0)
+        action_row.setSpacing(10)
 
         self._test_print_button.setObjectName("secondaryButton")
         self._test_print_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._test_print_button.setMinimumHeight(40)
+        self._test_print_button.setFixedHeight(38)
         self._test_print_button.setIcon(
-            build_svg_icon(SVG_APP_SETTINGS, color="#38BDF8", size=16)
+            build_svg_icon(SVG_PRINTER, color="#38BDF8", size=16)
         )
         self._test_print_button.setIconSize(QSize(16, 16))
 
         self._save_button.setObjectName("primaryButton")
         self._save_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._save_button.setMinimumHeight(40)
+        self._save_button.setFixedHeight(38)
         self._save_button.setIcon(
             build_svg_icon(SVG_SAVE, color="#FFFFFF", size=16)
         )
         self._save_button.setIconSize(QSize(16, 16))
 
-        layout.addWidget(hint_label, 1)
-        layout.addWidget(self._test_print_button)
-        layout.addWidget(self._save_button)
-        return footer
+        action_row.addStretch(1)
+        action_row.addWidget(self._test_print_button)
+        action_row.addWidget(self._save_button)
+
+        layout.addWidget(section_title)
+        layout.addLayout(form_grid)
+        layout.addWidget(preview_label)
+        layout.addWidget(self._preview_output, 1)
+        layout.addLayout(action_row)
+        return card
 
     def _create_field_label(self, text: str, parent: QWidget) -> QLabel:
         """Membuat label nama field dengan gaya seragam.
@@ -412,6 +469,41 @@ class PengaturanAplikasiPage(QWidget):
                 color: #F1F5F9;
                 font-family: "Segoe UI", "Inter", sans-serif;
                 font-size: 13px;
+            }}
+            QTabWidget#mainTabs,
+            QTabWidget#mainTabs QTabBar,
+            QTabWidget#mainTabs QStackedWidget,
+            QWidget#tabPage {{
+                background-color: transparent;
+                border: none;
+            }}
+            QTabWidget#mainTabs::pane {{
+                border: none;
+                background-color: transparent;
+                margin-top: 8px;
+            }}
+            QTabWidget#mainTabs QTabBar::tab {{
+                background-color: rgba(15, 23, 42, 0.85);
+                color: #94A3B8;
+                border: 1px solid rgba(148, 163, 184, 0.16);
+                border-radius: 10px;
+                padding: 9px 18px;
+                margin-right: 8px;
+                font-weight: 600;
+            }}
+            QTabWidget#mainTabs QTabBar::tab:selected {{
+                background-color: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:0,
+                    stop:0 rgba(6, 182, 212, 0.22),
+                    stop:1 rgba(59, 130, 246, 0.22)
+                );
+                color: #FFFFFF;
+                border: 1px solid rgba(56, 189, 248, 0.55);
+            }}
+            QTabWidget#mainTabs QTabBar::tab:hover:!selected {{
+                color: #E2E8F0;
+                background-color: rgba(30, 41, 59, 0.85);
+                border: 1px solid rgba(56, 189, 248, 0.28);
             }}
             QFrame#headerCard,
             QFrame#surfaceCard {{
