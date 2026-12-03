@@ -44,7 +44,7 @@ jobs:
           pip install -r requirements.txt
           pip install nuitka ordered-set zstandard
 
-      - name: Generate util/helper/database/db_vault.pyx dari GitHub Secrets
+      - name: Generate database/db_vault.pyx dari GitHub Secrets
         shell: python
         env:
           VAULT_MASK: ${{ secrets.VAULT_MASK }}
@@ -56,8 +56,8 @@ jobs:
           import re
           from pathlib import Path
 
-          template_path = Path("util/helper/database/db_vault.pyx.example")
-          output_path = Path("util/helper/database/db_vault.pyx")
+          template_path = Path("database/db_vault.pyx.example")
+          output_path = Path("database/db_vault.pyx")
 
           content = template_path.read_text(encoding="utf-8")
 
@@ -88,7 +88,7 @@ jobs:
                   raise ValueError(f"Gagal mengganti pola '{pattern}' pada {template_path}.")
 
           output_path.write_text(content, encoding="utf-8")
-          print("File util/helper/database/db_vault.pyx berhasil dibuat.")
+          print("File database/db_vault.pyx berhasil dibuat.")
 
       - name: Unduh rilis sebelumnya untuk membuat paket Delta
         continue-on-error: true
@@ -104,8 +104,8 @@ jobs:
         run: |
           from pathlib import Path
           for file_path in [
-              Path("util/helper/database/db_vault.pyx"),
-              Path("util/helper/database/db_vault.c"),
+              Path("database/db_vault.pyx"),
+              Path("database/db_vault.c"),
           ]:
               file_path.unlink(missing_ok=True)
 

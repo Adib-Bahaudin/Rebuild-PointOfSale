@@ -53,7 +53,7 @@ from util.core.user_helper import create_connected_pengaturan_user_page
 from util.core.pengaturan_aplikasi_helper import (
     create_connected_pengaturan_aplikasi_page,
 )
-from util.helper.database.initdatabase import InitDatabase
+from database.initdatabase import InitDatabase
 from util.helper.toast_helper import show_toast
 from util.ui.MainShell import MainShell
 from util.ui.scrollbar_manager import GlobalScrollBarManager

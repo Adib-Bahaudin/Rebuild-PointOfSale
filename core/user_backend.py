@@ -19,7 +19,7 @@ from typing import Final
 from sqlcipher3 import dbapi2 as sqlcipher
 
 from config import DEFAULT_DB_PATH
-from util.helper.database.db_connection import create_sqlite_connection
+from database.db_connection import create_sqlite_connection
 
 logger = logging.getLogger(__name__)
 

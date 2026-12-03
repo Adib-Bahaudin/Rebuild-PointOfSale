@@ -20,8 +20,8 @@ from typing import Any, Final
 from sqlcipher3 import dbapi2 as sqlcipher
 
 from config import DEFAULT_DB_PATH
-from util.helper.database.db_connection import create_sqlite_connection
-from util.helper.database.db_vault import (
+from database.db_connection import create_sqlite_connection
+from database.db_vault import (
     export_connection_to_local_db,
     open_encrypted_connection,
 )

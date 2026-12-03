@@ -37,7 +37,7 @@ from ui.tambahstok import (
     SupplierOption,
     TambahStokPage,
 )
-from util.helper.database.db_connection import create_sqlite_connection
+from database.db_connection import create_sqlite_connection
 from util.helper.file_dialog_helper import get_default_downloads_dir
 from util.helper.formatrupiah import (
     format_qty as format_quantity,
