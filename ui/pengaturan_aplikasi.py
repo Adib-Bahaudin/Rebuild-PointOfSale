@@ -27,6 +27,7 @@ from core.system.printer.models import (
     PrinterInfo,
     PrinterMode,
 )
+from core.system.system_config import SystemConfig
 from util.customtooltip import TooltipPosition, attach_tooltip, TooltipStyle
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
@@ -96,18 +97,30 @@ SVG_SAVE = (
     "</svg>"
 )
 
+SVG_DANGER_ALERT = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="2.1" stroke-linecap="round" '
+    'stroke-linejoin="round">'
+    '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>'
+    '<line x1="12" y1="9" x2="12" y2="13"/>'
+    '<line x1="12" y1="17" x2="12.01" y2="17"/>'
+    "</svg>"
+)
+
 
 class PengaturanAplikasiPage(QWidget):
-    """Halaman Pengaturan Aplikasi untuk konfigurasi printer thermal dan cetak nota.
+    """Halaman Pengaturan Aplikasi untuk konfigurasi printer thermal, sistem, dan informasi.
 
     Signals:
         save_config_requested: Dipancarkan membawa objek PrinterConfig saat tombol Simpan ditekan.
+        save_system_config_requested: Dipancarkan membawa objek SystemConfig saat pengaturan sistem disimpan.
         test_print_requested: Dipancarkan membawa objek PrinterConfig saat tombol Test Cetak ditekan.
         refresh_printers_requested: Dipancarkan saat pengguna meminta pemindaian ulang printer.
         page_entered: Dipancarkan saat halaman dibuka melalui navigasi MainShell.
     """
 
     save_config_requested = Signal(object)
+    save_system_config_requested = Signal(object)
     test_print_requested = Signal(object)
     refresh_printers_requested = Signal()
     page_entered = Signal()
@@ -164,6 +177,21 @@ class PengaturanAplikasiPage(QWidget):
         self._test_print_button = QPushButton("  Test Cetak", self)
         self._save_button = QPushButton("  Simpan Pengaturan", self)
 
+        self._auto_backup_restore_check = QCheckBox(
+            "Auto Backup & Restore saat update",
+            self,
+        )
+        self._auto_backup_restore_tooltip = attach_tooltip(
+            self._auto_backup_restore_check,
+            "KEPUTUSAN FATAL: Jika aktif, aplikasi membuat backup database tanpa enkripsi "
+            "sebelum proses update, memulihkan & mengunci kembali database sebelum login, "
+            "lalu menghapus file backup sementara setelah restore sukses. Jika dinonaktifkan, "
+            "update berjalan tanpa pemulihan database otomatis.",
+            position=TooltipPosition.TOP_LEFT,
+            style=TooltipStyle(max_width=520),
+        )
+        self._save_system_button = QPushButton("  Simpan Pengaturan Sistem", self)
+
         self._tabs = QTabWidget(self)
         self._printer_tab = QWidget(self)
         self._printer_tab.setObjectName("tabPage")
@@ -192,7 +220,7 @@ class PengaturanAplikasiPage(QWidget):
             "Printer",
         )
         self._tabs.addTab(
-            self._system_tab,
+            self._build_system_tab(),
             build_svg_icon(SVG_SYSTEM, color="#A855F7", size=16),
             "System",
         )
@@ -436,6 +464,95 @@ class PengaturanAplikasiPage(QWidget):
         layout.addLayout(action_row)
         return card
 
+    def _build_system_tab(self) -> QWidget:
+        """Membangun isi tab System berisi pengaturan pembaruan dan pemulihan database.
+
+        Returns:
+            Widget QWidget tab System.
+        """
+        tab_layout = QVBoxLayout(self._system_tab)
+        tab_layout.setContentsMargins(0, 0, 0, 0)
+        tab_layout.setSpacing(14)
+
+        card = QFrame(self._system_tab)
+        card.setObjectName("surfaceCard")
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(18, 16, 18, 18)
+        card_layout.setSpacing(14)
+
+        header_row = QHBoxLayout()
+        header_row.setSpacing(10)
+
+        section_title = QLabel("Pembaruan Aplikasi & Keamanan Database", card)
+        section_title.setObjectName("sectionTitle")
+        header_row.addWidget(section_title)
+        header_row.addStretch(1)
+
+        danger_box = QFrame(card)
+        danger_box.setObjectName("dangerZoneBox")
+        danger_layout = QVBoxLayout(danger_box)
+        danger_layout.setContentsMargins(16, 14, 16, 14)
+        danger_layout.setSpacing(10)
+
+        danger_header = QHBoxLayout()
+        danger_header.setSpacing(8)
+
+        danger_icon = QLabel(danger_box)
+        danger_icon.setFixedSize(QSize(18, 18))
+        danger_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        danger_icon.setPixmap(
+            render_svg_pixmap(SVG_DANGER_ALERT.replace("{color}", "#F87171"), size=17)
+        )
+        danger_icon.setStyleSheet("background: transparent; border: none;")
+
+        danger_badge = QLabel("KEPUTUSAN FATAL  •  KENDALI SISTEM", danger_box)
+        danger_badge.setObjectName("dangerBadge")
+
+        danger_header.addWidget(danger_icon)
+        danger_header.addWidget(danger_badge)
+        danger_header.addStretch(1)
+
+        self._auto_backup_restore_check.setObjectName("dangerCheckBox")
+        self._auto_backup_restore_check.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        danger_desc = QLabel(
+            "Mengaktifkan opsi ini akan membuat salinan backup database sementara TANPA ENKRIPSI "
+            "tepat sebelum prosedur update berjalan, kemudian memulihkan, mengunci kembali database "
+            "dengan enkripsi lokal sebelum halaman login ditampilkan, dan menghapus file backup sementara "
+            "setelah restore berhasil.\n\n"
+            "Perhatian: Mengubah pengaturan ini adalah keputusan fatal. Jika dinonaktifkan, pembaruan "
+            "berjalan tanpa pemulihan database otomatis bila terjadi perubahan struktur atau kunci enkripsi; "
+            "pastikan Anda selalu memiliki backup terenkripsi manual sebelum melakukan update.",
+            danger_box,
+        )
+        danger_desc.setObjectName("dangerDescription")
+        danger_desc.setWordWrap(True)
+
+        danger_layout.addLayout(danger_header)
+        danger_layout.addWidget(self._auto_backup_restore_check)
+        danger_layout.addWidget(danger_desc)
+
+        action_row = QHBoxLayout()
+        action_row.setContentsMargins(0, 4, 0, 0)
+        action_row.addStretch(1)
+
+        self._save_system_button.setObjectName("dangerActionButton")
+        self._save_system_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._save_system_button.setFixedHeight(38)
+        self._save_system_button.setIcon(
+            build_svg_icon(SVG_SAVE, color="#FFFFFF", size=16)
+        )
+        self._save_system_button.setIconSize(QSize(16, 16))
+        action_row.addWidget(self._save_system_button)
+
+        card_layout.addLayout(header_row)
+        card_layout.addWidget(danger_box)
+        card_layout.addStretch(1)
+        card_layout.addLayout(action_row)
+
+        tab_layout.addWidget(card, 1)
+        return self._system_tab
+
     def _create_field_label(self, text: str, parent: QWidget) -> QLabel:
         """Membuat label nama field dengan gaya seragam.
 
@@ -455,6 +572,7 @@ class PengaturanAplikasiPage(QWidget):
         self._refresh_button.clicked.connect(self.refresh_printers_requested.emit)
         self._test_print_button.clicked.connect(self._emit_test_print)
         self._save_button.clicked.connect(self._emit_save_config)
+        self._save_system_button.clicked.connect(self._emit_save_system_config)
         self._printer_combo.currentIndexChanged.connect(
             self._update_selected_printer_meta
         )
@@ -599,6 +717,72 @@ class PengaturanAplikasiPage(QWidget):
             QCheckBox#formCheckBox::indicator:checked {{
                 border: 1.5px solid #38BDF8;
                 background-color: #0284C7;
+            }}
+            QFrame#dangerZoneBox {{
+                background-color: rgba(127, 29, 29, 0.24);
+                border: 1.5px solid rgba(239, 68, 68, 0.65);
+                border-radius: 12px;
+            }}
+            QLabel#dangerBadge {{
+                color: #FCA5A5;
+                background-color: rgba(239, 68, 68, 0.20);
+                border: 1px solid rgba(248, 113, 113, 0.55);
+                border-radius: 8px;
+                padding: 3px 10px;
+                font-size: 10px;
+                font-weight: 800;
+            }}
+            QCheckBox#dangerCheckBox {{
+                color: #F87171;
+                font-size: 14px;
+                font-weight: 700;
+                spacing: 10px;
+                background: transparent;
+            }}
+            QCheckBox#dangerCheckBox:hover {{
+                color: #FCA5A5;
+            }}
+            QCheckBox#dangerCheckBox::indicator {{
+                width: 18px;
+                height: 18px;
+                border-radius: 5px;
+                border: 2px solid #EF4444;
+                background-color: #1F0B10;
+            }}
+            QCheckBox#dangerCheckBox::indicator:hover {{
+                border: 2px solid #F87171;
+                background-color: rgba(239, 68, 68, 0.22);
+            }}
+            QCheckBox#dangerCheckBox::indicator:checked {{
+                border: 2px solid #FCA5A5;
+                background-color: #DC2626;
+            }}
+            QLabel#dangerDescription {{
+                color: #FECDD3;
+                font-size: 12px;
+                background: transparent;
+            }}
+            QPushButton#dangerActionButton {{
+                background-color: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #DC2626,
+                    stop:1 #E11D48
+                );
+                color: #FFFFFF;
+                border: 1px solid rgba(252, 165, 165, 0.45);
+                border-radius: 10px;
+                padding: 0px 18px;
+                font-weight: 700;
+            }}
+            QPushButton#dangerActionButton:hover {{
+                background-color: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #EF4444,
+                    stop:1 #F43F5E
+                );
+            }}
+            QPushButton#dangerActionButton:pressed {{
+                background-color: #B91C1C;
             }}
             QPlainTextEdit#receiptPreview {{
                 background-color: #070D19;
@@ -811,6 +995,30 @@ class PengaturanAplikasiPage(QWidget):
     def _emit_save_config(self) -> None:
         """Memancarkan sinyal penyimpanan konfigurasi printer."""
         self.save_config_requested.emit(self.get_config())
+
+    def _emit_save_system_config(self) -> None:
+        """Memancarkan sinyal penyimpanan konfigurasi sistem."""
+        self.save_system_config_requested.emit(self.get_system_config())
+
+    def set_system_config(self, config: SystemConfig) -> None:
+        """Menerapkan nilai SystemConfig ke komponen pengaturan sistem.
+
+        Args:
+            config: Objek SystemConfig yang dimuat dari penyimpanan.
+        """
+        self._auto_backup_restore_check.setChecked(
+            bool(config.auto_backup_restore_on_update)
+        )
+
+    def get_system_config(self) -> SystemConfig:
+        """Membaca input pengaturan sistem saat ini dan membentuk objek SystemConfig.
+
+        Returns:
+            Instance SystemConfig sesuai status antarmuka saat ini.
+        """
+        return SystemConfig(
+            auto_backup_restore_on_update=self._auto_backup_restore_check.isChecked()
+        )
 
     def _emit_test_print(self) -> None:
         """Memancarkan sinyal permintaan uji cetak menggunakan konfigurasi form saat ini."""
