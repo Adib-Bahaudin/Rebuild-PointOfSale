@@ -1,13 +1,14 @@
-"""Modul autocomplete pencarian produk untuk panel kasir DashboardPOS."""
+"""Modul autocomplete pencarian produk instan berbasis memori untuk panel kasir DashboardPOS."""
 
 from __future__ import annotations
 
 import logging
 from typing import TYPE_CHECKING, Optional
 
-from PySide6.QtCore import QObject, QStringListModel, QTimer, Signal
-from PySide6.QtWidgets import QComboBox, QCompleter, QLineEdit
+from PySide6.QtCore import QEvent, QObject, QPoint, QStringListModel, Qt, QTimer, Signal
+from PySide6.QtWidgets import QApplication, QComboBox, QCompleter, QLineEdit, QListView
 
+from ui.dashboard_ui import SCROLLBAR_STYLE
 from util.helper.formatrupiah import format_rupiah
 
 if TYPE_CHECKING:
@@ -17,7 +18,10 @@ logger = logging.getLogger(__name__)
 
 
 class ProductSearchCompleter(QObject):
-    """Mengelola dropdown autocomplete pencarian produk berbasis database.
+    """Mengelola dropdown autocomplete pencarian produk instan berbasis cache katalog.
+
+    Katalog produk aktif dimuat ke memori agar pemfilteran ``MatchContains``
+    berjalan seketika tanpa query database berulang saat kasir mengetik.
 
     Signals:
         product_selected: Dipancarkan ketika pengguna memilih salah satu item saran.
@@ -30,15 +34,15 @@ class ProductSearchCompleter(QObject):
         search_input: QLineEdit,
         category_combo: QComboBox,
         repository: TransactionRepository,
-        max_items: int = 10,
+        max_items: int = 20,
         parent: Optional[QObject] = None,
     ) -> None:
-        """Menginisialisasi completer pencarian produk dengan debounce timer.
+        """Menginisialisasi completer pencarian produk berbasis katalog in-memory.
 
         Args:
             search_input: Widget QLineEdit target input pencarian.
             category_combo: Widget QComboBox filter kategori aktif.
-            repository: Repository transaksi untuk query katalog produk.
+            repository: Repository transaksi untuk memuat katalog produk.
             max_items: Jumlah maksimum saran yang ditampilkan pada dropdown.
             parent: Objek QObject induk opsional.
         """
@@ -46,92 +50,238 @@ class ProductSearchCompleter(QObject):
         self._search_input = search_input
         self._category_combo = category_combo
         self._repository = repository
-        self._max_items = max_items
+        self._max_items = max(1, int(max_items))
+
+        self._all_products: list[CatalogProduct] = []
+        self._filtered_products: list[CatalogProduct] = []
         self._label_to_product: dict[str, CatalogProduct] = {}
+        self._label_lower_to_product: dict[str, CatalogProduct] = {}
 
         self._model = QStringListModel(self)
         self._completer = QCompleter(self._model, self._search_input)
-        self._completer.setCompletionMode(
-            QCompleter.CompletionMode.UnfilteredPopupCompletion
-        )
+        self._completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self._completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        self._completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
         self._completer.setMaxVisibleItems(self._max_items)
+
+        self._configure_popup()
+        self._search_input.setCompleter(self._completer)
 
         popup = self._completer.popup()
         if popup is not None:
-            popup.setStyleSheet(
-                """
-                QListView {
-                    background-color: #11111B;
-                    color: #CDD6F4;
-                    border: 1px solid #313244;
-                    selection-background-color: #0078D7;
-                    padding: 4px;
-                }
-                """
-            )
-        self._search_input.setCompleter(self._completer)
+            popup.installEventFilter(self)
 
-        self._timer = QTimer(self)
-        self._timer.setSingleShot(True)
-        self._timer.setInterval(200)
-        self._timer.timeout.connect(self._fetch_suggestions)
-
-        self._search_input.textEdited.connect(self._on_text_edited)
+        self._search_input.textEdited.connect(self._schedule_popup_adjust)
         self._category_combo.currentTextChanged.connect(self._on_category_changed)
         self._completer.activated.connect(self._on_item_activated)
 
-    def _hide_popup(self) -> None:
-        """Menyembunyikan popup daftar saran autocomplete jika sedang terbuka."""
+        self.refresh_catalog()
+
+    def _schedule_popup_adjust(self, *_args: object) -> None:
+        """Menjadwalkan penyesuaian ukuran popup setelah model completer diperbarui."""
+        QTimer.singleShot(0, self._adjust_popup_geometry)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        """Menyesuaikan tinggi dan lebar popup setiap kali dropdown saran dibuka."""
         popup = self._completer.popup()
-        if popup is not None:
-            popup.hide()
+        if popup is not None and watched is popup and event.type() == QEvent.Type.Show:
+            self._schedule_popup_adjust()
+        return super().eventFilter(watched, event)
 
-    def _on_text_edited(self, text: str) -> None:
-        """Memicu pencarian saran saat teks input pencarian berubah."""
-        if not text.strip():
-            self._label_to_product.clear()
-            self._model.setStringList([])
-            self._hide_popup()
-            return
-        self._timer.start()
-
-    def _on_category_changed(self, _category: str) -> None:
-        """Memuat ulang saran autocomplete ketika kategori filter diubah."""
-        if self._search_input.text().strip():
-            self._timer.start()
-
-    def _fetch_suggestions(self) -> None:
-        """Mengambil daftar saran produk dari repository dan memperbarui model."""
-        query = self._search_input.text().strip()
-        if not query:
+    def _adjust_popup_geometry(self) -> None:
+        """Mengatur tinggi dropdown secara fleksibel sesuai jumlah item dan ruang layar."""
+        popup = self._completer.popup()
+        if popup is None or not popup.isVisible():
             return
 
-        category = self._category_combo.currentText()
+        count = self._completer.completionCount()
+        if count <= 0:
+            return
+
+        popup.ensurePolished()
+        row_h = max(24, popup.sizeHintForRow(0))
+        spacing = popup.spacing() if isinstance(popup, QListView) else 0
+        margins = popup.contentsMargins()
+        frame = popup.frameWidth() * 2
+        chrome_h = margins.top() + margins.bottom() + frame + 4
+
+        screen = self._search_input.screen() or QApplication.primaryScreen()
+        if screen is not None:
+            avail = screen.availableGeometry()
+            input_top = self._search_input.mapToGlobal(QPoint(0, 0)).y()
+            input_bottom = self._search_input.mapToGlobal(
+                QPoint(0, self._search_input.height())
+            ).y()
+            space_below = avail.bottom() - input_bottom - 12
+            space_above = input_top - avail.top() - 12
+            max_avail_h = space_below if space_below >= 220 else max(space_below, space_above, 220)
+            max_avail_w = max(300, avail.width() - 24)
+        else:
+            max_avail_h = 480
+            max_avail_w = 900
+
+        per_row = row_h + spacing
+        max_fit_rows = max(1, (max_avail_h - chrome_h + spacing) // per_row)
+        visible_rows = min(count, max_fit_rows)
+
+        target_h = (visible_rows * row_h) + (max(0, visible_rows - 1) * spacing) + chrome_h
+        target_w = min(
+            max_avail_w,
+            max(self._search_input.width(), popup.sizeHintForColumn(0) + 36),
+        )
+
+        popup.resize(target_w, target_h)
+        if screen is not None and popup.y() >= input_bottom - 2:
+            if popup.y() + target_h > avail.bottom() - 8:
+                popup.move(popup.x(), max(avail.top() + 8, input_top - target_h - 4))
+
+    def _configure_popup(self) -> None:
+        """Menata tampilan visual popup dropdown saran agar lega, jelas, dan modern."""
+        popup = self._completer.popup()
+        if popup is None:
+            return
+
+        popup.setObjectName("searchCompleterPopup")
+        if isinstance(popup, QListView):
+            popup.setUniformItemSizes(True)
+            popup.setSpacing(2)
+
+        popup.setStyleSheet(
+            f"""
+            QListView#searchCompleterPopup {{
+                background-color: #13192D;
+                color: #E2E8F0;
+                border: 1.5px solid #06B6D4;
+                border-radius: 8px;
+                padding: 5px;
+                outline: none;
+                font-size: 13px;
+            }}
+            QListView#searchCompleterPopup::item {{
+                padding: 8px 12px;
+                border-radius: 6px;
+            }}
+            QListView#searchCompleterPopup::item:selected {{
+                background-color: rgba(14, 165, 233, 0.25);
+                color: #67E8F9;
+                font-weight: 600;
+            }}
+            QListView#searchCompleterPopup::item:hover {{
+                background-color: rgba(56, 189, 248, 0.14);
+            }}
+            {SCROLLBAR_STYLE}
+            """
+        )
+
+    @staticmethod
+    def _format_product_label(product: CatalogProduct) -> str:
+        """Menyusun teks baris saran autocomplete dalam format SKU | Nama Barang - Harga."""
+        price_str = format_rupiah(product.selling_price)
+        return f"{product.sku} | {product.display_name} - {price_str}"
+
+    @staticmethod
+    def _matches_category(product: CatalogProduct, category_filter: str) -> bool:
+        """Memeriksa apakah produk sesuai dengan filter kategori dropdown saat ini."""
+        cleaned = category_filter.strip()
+        if not cleaned or cleaned == "Semua Produk":
+            return True
+        if cleaned == "Produk Satuan":
+            return product.line_type == "ITEM" and product.conversion_qty == 1
+        if cleaned == "Produk Paket":
+            return product.line_type == "ITEM" and product.conversion_qty > 1
+        if cleaned == "Jasa":
+            return product.line_type == "SERVICE"
+        return (
+            product.line_type == "ITEM"
+            and product.category_name.strip().lower() == cleaned.lower()
+        )
+
+    def refresh_catalog(self) -> None:
+        """Memuat ulang daftar katalog aktif dari repository ke cache in-memory."""
+        fetch_fn = getattr(self._repository, "fetch_active_catalog", None)
+        if not callable(fetch_fn):
+            return
+
         try:
-            matches = self._repository.search_catalog(query, category)
+            self._all_products = list(fetch_fn())
         except Exception as exc:
-            logger.warning("Gagal memuat saran autocomplete: %s", exc)
+            logger.warning("Gagal memuat katalog autocomplete produk: %s", exc)
             return
+
+        self._apply_category_filter()
+
+    def _apply_category_filter(self) -> None:
+        """Menyaring katalog in-memory sesuai kategori aktif dan memperbarui model."""
+        category = self._category_combo.currentText()
+        filtered: list[CatalogProduct] = []
+        labels: list[str] = []
 
         self._label_to_product.clear()
-        labels: list[str] = []
-        for product in matches[: self._max_items]:
-            label = (
-                f"[{product.sku}] {product.display_name} - "
-                f"{format_rupiah(product.selling_price)}"
-            )
-            self._label_to_product[label] = product
-            labels.append(label)
+        self._label_lower_to_product.clear()
 
+        for product in self._all_products:
+            if not self._matches_category(product, category):
+                continue
+            label = self._format_product_label(product)
+            filtered.append(product)
+            labels.append(label)
+            self._label_to_product[label] = product
+            self._label_lower_to_product[label.lower()] = product
+
+        self._filtered_products = filtered
         self._model.setStringList(labels)
 
-        if labels:
+    def _on_category_changed(self, _category: str) -> None:
+        """Memperbarui daftar saran instan ketika kategori filter diubah."""
+        self._apply_category_filter()
+        query = self._search_input.text().strip()
+        if query and self._search_input.hasFocus():
+            self._completer.setCompletionPrefix(query)
             self._completer.complete()
-        else:
-            self._hide_popup()
+            self._schedule_popup_adjust()
+
+    def resolve_by_label(self, label_text: str) -> Optional[CatalogProduct]:
+        """Mencari produk berdasarkan teks label dropdown persis."""
+        cleaned = label_text.strip()
+        if not cleaned:
+            return None
+        return (
+            self._label_to_product.get(cleaned)
+            or self._label_lower_to_product.get(cleaned.lower())
+        )
+
+    def find_matching_products(
+        self,
+        query: str,
+        category_filter: str = "Semua Produk",
+    ) -> list[CatalogProduct]:
+        """Mencari produk dari cache in-memory sesuai kata kunci dan kategori."""
+        cleaned = query.strip().lower()
+        if not cleaned or not self._all_products:
+            return []
+
+        exact_or_partial: list[CatalogProduct] = []
+        for product in self._all_products:
+            if not self._matches_category(product, category_filter):
+                continue
+            if (
+                cleaned in product.sku.lower()
+                or cleaned in product.name.lower()
+                or cleaned in product.variant_name.lower()
+            ):
+                exact_or_partial.append(product)
+
+        exact_or_partial.sort(
+            key=lambda prod: (
+                0 if prod.sku.lower() == cleaned else 1,
+                prod.name.lower(),
+                prod.conversion_qty,
+            )
+        )
+        return exact_or_partial[:50]
 
     def _on_item_activated(self, text: str) -> None:
         """Memancarkan sinyal product_selected saat pengguna memilih item saran."""
-        selected = self._label_to_product.get(text)
+        selected = self.resolve_by_label(text)
         if selected is not None:
             self.product_selected.emit(selected)

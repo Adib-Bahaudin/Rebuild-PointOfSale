@@ -139,9 +139,10 @@ class DashboardTransaksiHelper(QObject):
             self.dashboard.page_entered.connect(self._handle_page_entered)
 
     def _handle_page_entered(self) -> None:
-        """Menyegarkan kategori pencarian, daftar pelanggan, dan default cetak nota saat halaman dibuka."""
+        """Menyegarkan kategori pencarian, katalog, daftar pelanggan, dan default cetak nota saat halaman dibuka."""
         self.load_categories()
         self.load_customers()
+        self.controller.refresh_search_catalog()
         self.sync_default_print_receipt(force_apply=False)
 
     def sync_default_print_receipt(self, force_apply: bool = False) -> bool:
@@ -275,6 +276,7 @@ class DashboardTransaksiHelper(QObject):
         self.sale_succeeded.emit(result)
         self.print_transaction_receipt(result, force=False)
         self.load_customers()
+        self.controller.refresh_search_catalog()
 
         for callback in self._on_completed_callbacks:
             try:

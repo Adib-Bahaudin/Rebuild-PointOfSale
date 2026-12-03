@@ -301,6 +301,98 @@ class TransactionRepository:
             )
         return lastrowid
 
+    def fetch_active_catalog(self) -> list[CatalogProduct]:
+        """Mengambil seluruh daftar produk barang dan jasa aktif dalam satu query koneksi.
+
+        Digunakan untuk mengisi cache autocomplete in-memory agar pencarian kasir
+        berjalan instan tanpa membuka ulang koneksi SQLCipher pada setiap ketikan.
+
+        Returns:
+            Daftar objek CatalogProduct terurut berdasarkan nama dan konversi satuan.
+        """
+        results: list[CatalogProduct] = []
+        with self._connect() as conn:
+            stock_rows = conn.execute(
+                """
+                SELECT item_id, COALESCE(SUM(remaining_qty), 0) AS total_stock
+                FROM inventory_layers
+                WHERE remaining_qty > 0
+                GROUP BY item_id;
+                """
+            ).fetchall()
+            stock_by_item: dict[int, float] = {
+                int(row["item_id"]): float(row["total_stock"])
+                for row in stock_rows
+            }
+
+            item_rows = conn.execute(
+                """
+                SELECT
+                    i.id AS item_id,
+                    i.sku AS sku,
+                    i.name AS item_name,
+                    c.name AS category_name,
+                    iu.id AS item_unit_id,
+                    iu.variant_name AS variant_name,
+                    iu.conversion_qty AS conversion_qty,
+                    iu.selling_price AS selling_price
+                FROM items i
+                INNER JOIN item_units iu ON iu.item_id = i.id
+                INNER JOIN categories c ON c.id = i.category_id
+                WHERE i.is_active = 1
+                  AND iu.is_active = 1
+                ORDER BY iu.is_default DESC, i.name ASC, iu.conversion_qty ASC;
+                """
+            ).fetchall()
+
+            for row in item_rows:
+                item_id = int(row["item_id"])
+                results.append(
+                    CatalogProduct(
+                        line_type="ITEM",
+                        sku=str(row["sku"]),
+                        name=str(row["item_name"]),
+                        category_name=str(row["category_name"]),
+                        selling_price=int(row["selling_price"]),
+                        item_id=item_id,
+                        item_unit_id=int(row["item_unit_id"]),
+                        variant_name=str(row["variant_name"]),
+                        conversion_qty=float(row["conversion_qty"]),
+                        available_stock=stock_by_item.get(item_id, 0.0),
+                    )
+                )
+
+            service_rows = conn.execute(
+                """
+                SELECT
+                    s.id AS service_id,
+                    s.sku AS sku,
+                    s.name AS service_name,
+                    s.selling_price AS selling_price
+                FROM services s
+                WHERE s.is_active = 1
+                ORDER BY s.name ASC;
+                """
+            ).fetchall()
+
+            for row in service_rows:
+                results.append(
+                    CatalogProduct(
+                        line_type="SERVICE",
+                        sku=str(row["sku"]),
+                        name=str(row["service_name"]),
+                        category_name="Jasa",
+                        selling_price=int(row["selling_price"]),
+                        service_id=int(row["service_id"]),
+                        variant_name="Jasa",
+                        conversion_qty=1.0,
+                        available_stock=0.0,
+                    )
+                )
+
+        results.sort(key=lambda prod: (prod.name.lower(), prod.conversion_qty))
+        return results
+
     def search_catalog(
         self,
         query: str,
@@ -1241,7 +1333,7 @@ class TransactionController(QObject):
             search_input=self.dashboard.search_panel.search_input,
             category_combo=self.dashboard.search_panel.category_combo,
             repository=self.repository,
-            max_items=10,
+            max_items=20,
             parent=self,
         )
         self._search_completer.product_selected.connect(
@@ -1256,6 +1348,10 @@ class TransactionController(QObject):
             cashier_name: Nama kasir baru yang sedang bertugas.
         """
         self.cashier_name = cashier_name
+
+    def refresh_search_catalog(self) -> None:
+        """Menyegarkan cache katalog produk autocomplete dari database."""
+        self._search_completer.refresh_catalog()
 
     def _connect_dashboard_signals(self) -> None:
         """Menghubungkan seluruh sinyal publik DashboardPOS ke slot controller."""
@@ -1365,15 +1461,24 @@ class TransactionController(QObject):
             )
             return
 
-        try:
-            matches = self.repository.search_catalog(cleaned_query, category)
-        except Exception as exc:
-            logger.exception("Gagal mencari produk di database")
-            self.dashboard.search_panel.set_helper_text(
-                f"Gagal membaca database: {exc}",
-                is_error=True,
+        direct_match = self._search_completer.resolve_by_label(cleaned_query)
+        if direct_match is not None:
+            matches = [direct_match]
+        else:
+            matches = self._search_completer.find_matching_products(
+                cleaned_query,
+                category,
             )
-            return
+            if not matches:
+                try:
+                    matches = self.repository.search_catalog(cleaned_query, category)
+                except Exception as exc:
+                    logger.exception("Gagal mencari produk di database")
+                    self.dashboard.search_panel.set_helper_text(
+                        f"Gagal membaca database: {exc}",
+                        is_error=True,
+                    )
+                    return
 
         if not matches:
             self.dashboard.search_panel.set_helper_text(
