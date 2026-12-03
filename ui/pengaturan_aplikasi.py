@@ -95,6 +95,14 @@ class PengaturanAplikasiPage(QWidget):
             "Cetak nota otomatis saat transaksi selesai",
             self,
         )
+        self._default_print_receipt_check = QCheckBox(
+            "Default cetak nota setiap transaksi (jika nonaktif: tanpa nota)",
+            self,
+        )
+        self._default_print_receipt_check.setToolTip(
+            "Centang agar opsi 'Cetak Nota Transaksi' di kasir aktif secara bawaan setiap transaksi. "
+            "Hilangkan centang untuk mode bawaan tanpa nota."
+        )
         self._auto_cut_check = QCheckBox(
             "Potong kertas otomatis (Auto-Cut ESC/POS)",
             self,
@@ -257,6 +265,7 @@ class PengaturanAplikasiPage(QWidget):
 
         for checkbox in (
             self._auto_print_check,
+            self._default_print_receipt_check,
             self._auto_cut_check,
             self._cash_drawer_check,
         ):
@@ -607,6 +616,7 @@ class PengaturanAplikasiPage(QWidget):
 
         self._copies_spin.setValue(max(1, min(5, config.copies)))
         self._auto_print_check.setChecked(config.auto_print)
+        self._default_print_receipt_check.setChecked(config.default_print_receipt)
         self._auto_cut_check.setChecked(config.auto_cut)
         self._cash_drawer_check.setChecked(config.open_cash_drawer)
 
@@ -634,6 +644,7 @@ class PengaturanAplikasiPage(QWidget):
             mode=mode,
             paper_width_mm=paper_width,
             auto_print=self._auto_print_check.isChecked(),
+            default_print_receipt=self._default_print_receipt_check.isChecked(),
             auto_cut=self._auto_cut_check.isChecked(),
             open_cash_drawer=self._cash_drawer_check.isChecked(),
             copies=self._copies_spin.value(),

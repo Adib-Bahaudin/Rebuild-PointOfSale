@@ -1503,6 +1503,7 @@ class PaymentPanel(CardWidget):
             parent: Widget induk opsional.
         """
         super().__init__(parent, border_color="#2E3B63")
+        self._default_print_receipt: bool = False
         self._setup_ui()
 
     def _build_input_style(self) -> str:
@@ -1849,7 +1850,22 @@ class PaymentPanel(CardWidget):
         self.cust_input.setPlaceholderText("Opsional, misal: Pelanggan ...")
         self.note_input.clear()
         self.set_change_amount(0)
-        self.print_check.setChecked(False)
+        self.print_check.setChecked(self._default_print_receipt)
+
+    def set_default_print_receipt(
+        self,
+        default_enabled: bool,
+        apply_now: bool = True,
+    ) -> None:
+        """Mengatur status bawaan toggle cetak nota pada panel pembayaran.
+
+        Args:
+            default_enabled: True untuk default cetak nota setiap transaksi, False untuk tanpa nota.
+            apply_now: Jika True, langsung menerapkan nilai bawaan ke toggle saat ini.
+        """
+        self._default_print_receipt = bool(default_enabled)
+        if apply_now:
+            self.print_check.setChecked(self._default_print_receipt)
 
     def set_customers(self, customers: Sequence[str | dict[str, Any]]) -> None:
         """Mengisi daftar pelanggan pada dropdown auto-completer tanpa menimpa ketikan aktif.
@@ -2265,6 +2281,22 @@ class DashboardPOS(QWidget):
         """
         self.cart_panel.set_items(items)
         self._update_cart_tab_order()
+
+    def set_default_print_receipt(
+        self,
+        default_enabled: bool,
+        apply_now: bool = True,
+    ) -> None:
+        """Memperbarui status bawaan toggle cetak nota pada panel pembayaran.
+
+        Args:
+            default_enabled: True untuk default cetak nota setiap transaksi, False untuk tanpa nota.
+            apply_now: Jika True, langsung menerapkan nilai bawaan ke toggle saat ini.
+        """
+        self.payment_panel.set_default_print_receipt(
+            default_enabled=default_enabled,
+            apply_now=apply_now,
+        )
 
     def get_cart_items(self) -> list[dict[str, Any]]:
         """Mengambil data item yang sedang berada di dalam keranjang belanja.
