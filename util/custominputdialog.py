@@ -5,8 +5,21 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QIcon, QMouseEvent, QPixmap, QShowEvent
+from PySide6.QtCore import QByteArray, QPointF, QRectF, QSize, Qt, QTemporaryDir
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QIcon,
+    QLinearGradient,
+    QMouseEvent,
+    QPainter,
+    QPaintEvent,
+    QPen,
+    QPixmap,
+    QRadialGradient,
+    QShowEvent,
+)
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -19,12 +32,171 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QStyle,
+    QStyledItemDelegate,
     QVBoxLayout,
     QWidget,
 )
 
 from config import get_asset_path
 from ui.customwindowtitlebar import ButtonIconPaths, TitleBarButton
+
+_DEFAULT_BORDER_COLOR = "#313244"
+_CARD_RADIUS = 14
+
+# Pasangan warna gradasi per jenis input: (awal, akhir).
+_ACCENTS: dict[str, tuple[str, str]] = {
+    "text": ("#22D3EE", "#6C8CFF"),
+    "multiline": ("#8B93FF", "#D47CFF"),
+    "int": ("#2EE88A", "#22D3EE"),
+    "double": ("#FFD23F", "#FF8A4C"),
+    "item": ("#FF6EC7", "#A98BFF"),
+    "password": ("#FF6B8B", "#FFB03A"),
+}
+
+# Isi ikon badge (kanvas 24x24, digambar dengan garis).
+_BADGE_GLYPHS: dict[str, str] = {
+    "text": '<path d="M5 7V5h10v2M10 5v14M8 19h4M18 9v10M16.5 9h3M16.5 19h3"/>',
+    "multiline": '<path d="M4 6h16M4 10.5h16M4 15h16M4 19.5h9"/>',
+    "int": '<path d="M9.5 4L7.5 20M16.5 4l-2 16M5 9h15M4 15h15"/>',
+    "double": (
+        '<ellipse cx="6.5" cy="12" rx="3.2" ry="5.5"/>'
+        '<ellipse cx="17.5" cy="12" rx="3.2" ry="5.5"/>'
+        '<path d="M12 17.4v.2"/>'
+    ),
+    "item": '<path d="M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5"/>',
+    "password": (
+        '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/>'
+        '<path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.5"/>'
+    ),
+}
+
+_LINE_GLYPHS: dict[str, str] = {
+    "plus": '<path d="M12 5v14M5 12h14"/>',
+    "minus": '<path d="M5 12h14"/>',
+    "chevron": '<path d="M6 9l6 6 6-6"/>',
+    "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    "close": '<path d="M6 6l12 12M18 6L6 18"/>',
+}
+
+
+def _line_svg(name: str, color: str, width: float = 2.6) -> str:
+    """Menyusun SVG ikon garis dengan warna tertentu."""
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        f'stroke="{color}" stroke-width="{width}" stroke-linecap="round" '
+        f'stroke-linejoin="round">{_LINE_GLYPHS[name]}</svg>'
+    )
+
+
+def _badge_svg(mode: str) -> str:
+    """Menyusun SVG badge bergradasi sesuai jenis input."""
+    start, end = _ACCENTS[mode]
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
+        '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+        f'<stop offset="0" stop-color="{start}"/>'
+        f'<stop offset="1" stop-color="{end}"/>'
+        "</linearGradient></defs>"
+        '<rect x="1" y="1" width="46" height="46" rx="14" fill="url(#g)"/>'
+        '<g transform="translate(12 12)" fill="none" stroke="#11111B" '
+        'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
+        f"{_BADGE_GLYPHS[mode]}</g></svg>"
+    )
+
+
+def _svg_pixmap(svg: str, size: int, ratio: float = 3.0) -> QPixmap:
+    """Merender string SVG menjadi pixmap tajam (aman untuk layar HiDPI)."""
+    pixmap = QPixmap(round(size * ratio), round(size * ratio))
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    QSvgRenderer(QByteArray(svg.encode("utf-8"))).render(painter)
+    painter.end()
+    pixmap.setDevicePixelRatio(ratio)
+    return pixmap
+
+
+_qss_icon_dir: QTemporaryDir | None = None
+
+
+def _qss_icon(name: str, color: str) -> str:
+    """
+    Menulis ikon SVG ke folder sementara dan mengembalikan path-nya.
+    Diperlukan karena properti `image` pada stylesheet Qt hanya menerima file.
+    """
+    global _qss_icon_dir
+    if _qss_icon_dir is None:
+        _qss_icon_dir = QTemporaryDir()
+    file_path = _qss_icon_dir.filePath(f"{name}_{color.lstrip('#')}.svg")
+    try:
+        with open(file_path, "w", encoding="utf-8") as handle:
+            handle.write(_line_svg(name, color))
+    except OSError:
+        return ""
+    return file_path.replace("\\", "/")
+
+
+class _NeonCard(QFrame):
+    """Latar dialog: sudut membulat, pendar warna, dan garis tepi bergradasi."""
+
+    def __init__(self, parent: QWidget, border_color: str | None) -> None:
+        """Menginisialisasi kartu; border_color None berarti memakai gradasi."""
+        super().__init__(parent)
+        self._border_color = border_color
+        self._accent = _ACCENTS["text"]
+        self.header_height = 44
+
+    def set_accent(self, accent: tuple[str, str]) -> None:
+        """Mengganti warna gradasi kartu."""
+        self._accent = accent
+        self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """Menggambar latar, pendar, garis header, dan tepi kartu."""
+        start, end = (QColor(c) for c in self._accent)
+        rect = QRectF(self.rect()).adjusted(0.75, 0.75, -0.75, -0.75)
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#181825"))
+        painter.drawRoundedRect(rect, _CARD_RADIUS, _CARD_RADIUS)
+
+        # Pendar lembut di pojok kiri atas dan kanan bawah.
+        for center, color, alpha in (
+            (rect.topLeft(), start, 70),
+            (rect.bottomRight(), end, 45),
+        ):
+            glow = QRadialGradient(center, rect.width() * 0.6)
+            inner, outer = QColor(color), QColor(color)
+            inner.setAlpha(alpha)
+            outer.setAlpha(0)
+            glow.setColorAt(0.0, inner)
+            glow.setColorAt(1.0, outer)
+            painter.setBrush(QBrush(glow))
+            painter.drawRoundedRect(rect, _CARD_RADIUS, _CARD_RADIUS)
+
+        # Garis pemisah header yang memudar ke kanan.
+        y = self.header_height + 1.0
+        line = QLinearGradient(QPointF(0, y), QPointF(rect.width(), y))
+        faded = QColor(end)
+        faded.setAlpha(0)
+        line.setColorAt(0.0, start)
+        line.setColorAt(0.6, end)
+        line.setColorAt(1.0, faded)
+        painter.fillRect(QRectF(1.5, y, rect.width() - 1.5, 2.0), QBrush(line))
+
+        if self._border_color:
+            border = QBrush(QColor(self._border_color))
+        else:
+            gradient = QLinearGradient(rect.topLeft(), rect.bottomRight())
+            gradient.setColorAt(0.0, start)
+            gradient.setColorAt(0.5, QColor(_DEFAULT_BORDER_COLOR))
+            gradient.setColorAt(1.0, end)
+            border = QBrush(gradient)
+        painter.setPen(QPen(border, 1.5))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(rect, _CARD_RADIUS, _CARD_RADIUS)
+        painter.end()
 
 
 class _CustomTitleBar(QFrame):
@@ -39,7 +211,7 @@ class _CustomTitleBar(QFrame):
         close_btn_text_color: str,
         close_btn_hover_color: str,
         close_btn_pressed_color: str,
-        height: int = 36,
+        height: int = 44,
         close_symbol: str | None = None,
         close_icon_paths: ButtonIconPaths | None = None,
         bottom_border_color: str = "#313244",
@@ -53,8 +225,8 @@ class _CustomTitleBar(QFrame):
         self.setFixedHeight(height)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 0, 0, 0)
-        layout.setSpacing(8)
+        layout.setContentsMargins(14, 0, 8, 0)
+        layout.setSpacing(9)
 
         self._icon_label = QLabel(self)
         self._icon_label.setObjectName("CustomTitleIcon")
@@ -66,39 +238,47 @@ class _CustomTitleBar(QFrame):
         self._title_label.setObjectName("CustomTitleLabel")
         self._title_label.setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
+        button_height = min(30, height - 6)
         if close_icon_paths is not None:
             self._close_btn = TitleBarButton(
                 icon_paths=close_icon_paths,
                 parent=self,
-                button_size=QSize(42, height),
+                button_size=QSize(34, button_height),
                 icon_size=QSize(14, 14),
                 hover_bg_color=close_btn_hover_color,
                 pressed_bg_color=close_btn_pressed_color,
             )
         else:
-            self._close_btn = QPushButton(close_symbol or "✕", self)
+            self._close_btn = QPushButton(close_symbol or "", self)
             self._close_btn.setObjectName("CustomCloseButton")
-            self._close_btn.setFixedSize(40, height)
+            self._close_btn.setFixedSize(34, button_height)
             self._close_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             self._close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            if not close_symbol:
+                color = QColor(close_btn_text_color).name()
+                self._close_btn.setIcon(QIcon(_svg_pixmap(_line_svg("close", color), 14)))
+                self._close_btn.setIconSize(QSize(14, 14))
 
         self._close_btn.clicked.connect(self._dialog.reject)
 
         layout.addWidget(self._icon_label)
         layout.addWidget(self._title_label, 1)
-        layout.addWidget(self._close_btn)
+        layout.addWidget(self._close_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self.setStyleSheet(
             f"""
             QFrame#CustomTitleBar {{
                 background-color: {titlebar_color};
                 border: none;
+                border-top-left-radius: {_CARD_RADIUS - 2}px;
+                border-top-right-radius: {_CARD_RADIUS - 2}px;
                 border-bottom: 1px solid {bottom_border_color};
             }}
             QLabel#CustomTitleLabel {{
                 color: {title_text_color};
-                font-weight: 600;
-                font-size: 13px;
+                font-family: 'Segoe UI', sans-serif;
+                font-weight: 700;
+                font-size: 14px;
                 background: transparent;
             }}
             QLabel#CustomTitleIcon {{
@@ -108,6 +288,7 @@ class _CustomTitleBar(QFrame):
                 background-color: {close_btn_color};
                 color: {close_btn_text_color};
                 border: none;
+                border-radius: 8px;
                 font-size: 13px;
                 font-weight: bold;
             }}
@@ -169,14 +350,14 @@ class CustomInputDialog(QDialog):
     Signature pemanggilan dan return value sama persis dengan QInputDialog.
     """
 
-    TITLEBAR_COLOR = "#181825"
-    TITLE_TEXT_COLOR = "#CDD6F4"
+    TITLEBAR_COLOR = "transparent"
+    TITLE_TEXT_COLOR = "#E6E9FF"
     CLOSE_BTN_COLOR = "transparent"
     CLOSE_BTN_TEXT_COLOR = "#CDD6F4"
     CLOSE_BTN_HOVER_COLOR = "#E81123"
     CLOSE_BTN_PRESSED_COLOR = "#F1707A"
-    BORDER_COLOR = "#313244"
-    TITLEBAR_HEIGHT = 36
+    BORDER_COLOR = _DEFAULT_BORDER_COLOR
+    TITLEBAR_HEIGHT = 44
     CLOSE_ICON_NORMAL = "icons/close.svg"
     CLOSE_ICON_HOVER = "icons/close_hover.svg"
     CLOSE_SYMBOL = None
@@ -213,18 +394,17 @@ class CustomInputDialog(QDialog):
                     hover=hover_path,
                 )
 
-        effective_border_color = border_color or self.BORDER_COLOR
-        self._container = QFrame(self)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setObjectName("CustomInputDialog")
+        self.setStyleSheet("QDialog#CustomInputDialog { background: transparent; }")
+
+        # Warna tepi buatan sendiri tetap dihormati; jika bawaan, pakai gradasi.
+        custom_border_color = border_color
+        if custom_border_color is None and self.BORDER_COLOR != _DEFAULT_BORDER_COLOR:
+            custom_border_color = self.BORDER_COLOR
+
+        self._container = _NeonCard(self, custom_border_color)
         self._container.setObjectName("CustomInputContainer")
-        self._container.setStyleSheet(
-            f"""
-            QFrame#CustomInputContainer {{
-                background-color: #181825;
-                border: 1px solid {effective_border_color};
-                border-radius: 0px;
-            }}
-            """
-        )
 
         self._title_bar = _CustomTitleBar(
             dialog=self,
@@ -239,7 +419,7 @@ class CustomInputDialog(QDialog):
             height=titlebar_height or self.TITLEBAR_HEIGHT,
             close_symbol=close_symbol or self.CLOSE_SYMBOL,
             close_icon_paths=resolved_close_icon_paths,
-            bottom_border_color=effective_border_color,
+            bottom_border_color="transparent",
         )
 
         self._input_dialog = QInputDialog(self._container)
@@ -247,136 +427,314 @@ class CustomInputDialog(QDialog):
         self._input_dialog.accepted.connect(self.accept)
         self._input_dialog.rejected.connect(self.reject)
 
-        self._apply_theme_style()
+        self._container.header_height = titlebar_height or self.TITLEBAR_HEIGHT
+
+        self._badge = QLabel(self._container)
+        self._badge.setFixedSize(48, 48)
+        self._badge.setStyleSheet("background: transparent;")
+
+        self._apply_theme_style("text")
+
+        body_layout = QHBoxLayout()
+        body_layout.setContentsMargins(18, 18, 18, 18)
+        body_layout.setSpacing(16)
+        body_layout.addWidget(self._badge, 0, Qt.AlignmentFlag.AlignTop)
+        body_layout.addWidget(self._input_dialog, 1)
 
         container_layout = QVBoxLayout(self._container)
-        container_layout.setContentsMargins(1, 1, 1, 1)
+        container_layout.setContentsMargins(2, 2, 2, 2)
         container_layout.setSpacing(0)
         container_layout.addWidget(self._title_bar)
-        container_layout.addWidget(self._input_dialog)
+        container_layout.addLayout(body_layout)
+        # Lebar minimum lewat strut agar label panjang tetap bisa melebarkan dialog.
+        container_layout.addStrut(436)
 
         outer_layout = QVBoxLayout(self)
         outer_layout.setContentsMargins(0, 0, 0, 0)
         outer_layout.addWidget(self._container)
 
-        self.setMinimumWidth(380)
         self._update_titlebar_icon()
 
-    def _apply_theme_style(self) -> None:
-        """Menerapkan gaya visual gelap selaras tema POS pada dialog input."""
+    def _apply_theme_style(self, mode: str) -> None:
+        """Menerapkan badge, warna aksen, dan stylesheet sesuai jenis input."""
+        start, end = _ACCENTS[mode]
+        accent = QColor(start)
+        rgb = f"{accent.red()}, {accent.green()}, {accent.blue()}"
+        gradient = (
+            f"qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {start}, stop:1 {end})"
+        )
+        plus = _qss_icon("plus", start)
+        minus = _qss_icon("minus", start)
+        plus_off = _qss_icon("plus", "#585B70")
+        minus_off = _qss_icon("minus", "#585B70")
+        chevron = _qss_icon("chevron", start)
+
+        self._container.set_accent((start, end))
+        self._badge.setPixmap(_svg_pixmap(_badge_svg(mode), 48))
+
         self._input_dialog.setStyleSheet(
-            """
-            QInputDialog {
-                background-color: #181825;
+            f"""
+            QInputDialog {{
+                background: transparent;
                 color: #CDD6F4;
                 font-family: 'Segoe UI', sans-serif;
-            }
-            QLabel {
-                color: #CDD6F4;
-                font-size: 13px;
-                font-weight: 500;
-                background-color: transparent;
-                padding-bottom: 4px;
-            }
-            QSpinBox, QDoubleSpinBox, QLineEdit {
-                background-color: #11111B;
-                border: 1px solid #313244;
-                border-radius: 6px;
-                padding: 7px 12px;
-                color: #CDD6F4;
+            }}
+            QLabel {{
+                color: #E6E9FF;
                 font-size: 14px;
-                font-weight: bold;
-                selection-background-color: #89B4FA;
+                font-weight: 600;
+                background: transparent;
+                padding: 2px 0px;
+            }}
+            QLineEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QComboBox, QListView {{
+                background-color: #11111B;
+                border: 2px solid #35374D;
+                border-radius: 10px;
+                color: #F2F4FF;
+                selection-background-color: {start};
                 selection-color: #11111B;
-            }
-            QSpinBox:focus, QDoubleSpinBox:focus, QLineEdit:focus {
-                border: 1px solid #2ECC71;
-                background-color: #11111B;
-            }
-            QSpinBox::up-button, QSpinBox::down-button,
-            QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {
-                background-color: #1E1E2E;
-                border: 1px solid #313244;
-                border-radius: 3px;
-                width: 24px;
-                margin: 1px 2px;
-            }
-            QSpinBox::up-button:hover, QSpinBox::down-button:hover,
-            QDoubleSpinBox::up-button:hover, QDoubleSpinBox::down-button:hover {
-                background-color: #313244;
-                border-color: #2ECC71;
-            }
-            QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
-                border-left: 4px solid transparent;
-                border-right: 4px solid transparent;
-                border-bottom: 5px solid #CDD6F4;
-                width: 0px;
-                height: 0px;
-            }
-            QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
-                border-left: 4px solid transparent;
-                border-right: 4px solid transparent;
-                border-top: 5px solid #CDD6F4;
-                width: 0px;
-                height: 0px;
-            }
-            QComboBox {
-                background-color: #11111B;
-                border: 1px solid #313244;
-                border-radius: 6px;
+            }}
+            QLineEdit {{
+                min-height: 26px;
                 padding: 7px 12px;
-                color: #CDD6F4;
-                font-size: 13px;
-            }
-            QComboBox:focus {
-                border: 1px solid #2ECC71;
-            }
-            QComboBox::drop-down {
+                font-size: 15px;
+                font-weight: 600;
+            }}
+            QPlainTextEdit {{
+                padding: 6px 8px;
+                font-size: 14px;
+            }}
+            QLineEdit:hover, QPlainTextEdit:hover, QSpinBox:hover,
+            QDoubleSpinBox:hover, QComboBox:hover {{
+                border-color: rgba({rgb}, 120);
+            }}
+            QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus,
+            QDoubleSpinBox:focus, QComboBox:focus, QListView:focus {{
+                border-color: {start};
+                background-color: #14141F;
+            }}
+
+            /* Spinbox bergaya stepper: [ - ]  angka  [ + ] */
+            QSpinBox, QDoubleSpinBox {{
+                min-height: 44px;
+                padding: 0px 46px;
+                font-size: 20px;
+                font-weight: 700;
+                qproperty-alignment: AlignCenter;
+            }}
+            QAbstractSpinBox QLineEdit, QAbstractSpinBox QLineEdit:focus,
+            QAbstractSpinBox QLineEdit:hover, QComboBox QLineEdit,
+            QComboBox QLineEdit:focus, QComboBox QLineEdit:hover {{
+                background: transparent;
+                border: none;
+                border-radius: 0px;
+                padding: 0px;
+                min-height: 0px;
+                font-size: inherit;
+            }}
+            QSpinBox::up-button, QDoubleSpinBox::up-button,
+            QSpinBox::down-button, QDoubleSpinBox::down-button {{
+                subcontrol-origin: border;
+                width: 38px;
+                height: 38px;
+                border: none;
+                border-radius: 8px;
+                background-color: rgba({rgb}, 32);
+            }}
+            QSpinBox::up-button, QDoubleSpinBox::up-button {{
+                subcontrol-position: center right;
+                right: 5px;
+            }}
+            QSpinBox::down-button, QDoubleSpinBox::down-button {{
+                subcontrol-position: center left;
+                left: 5px;
+            }}
+            QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
+            QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {{
+                background-color: rgba({rgb}, 70);
+            }}
+            QSpinBox::up-button:pressed, QDoubleSpinBox::up-button:pressed,
+            QSpinBox::down-button:pressed, QDoubleSpinBox::down-button:pressed {{
+                background-color: rgba({rgb}, 110);
+            }}
+            QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{
+                image: url("{plus}");
+                width: 16px;
+                height: 16px;
+            }}
+            QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{
+                image: url("{minus}");
+                width: 16px;
+                height: 16px;
+            }}
+            QSpinBox::up-arrow:disabled, QSpinBox::up-arrow:off,
+            QDoubleSpinBox::up-arrow:disabled, QDoubleSpinBox::up-arrow:off {{
+                image: url("{plus_off}");
+            }}
+            QSpinBox::down-arrow:disabled, QSpinBox::down-arrow:off,
+            QDoubleSpinBox::down-arrow:disabled, QDoubleSpinBox::down-arrow:off {{
+                image: url("{minus_off}");
+            }}
+
+            /* Dropdown */
+            QComboBox {{
+                combobox-popup: 0;
+                min-height: 26px;
+                padding: 7px 12px;
+                font-size: 14px;
+                font-weight: 600;
+            }}
+            QComboBox::drop-down {{
                 subcontrol-origin: padding;
-                subcontrol-position: top right;
-                width: 28px;
-                border-left: 1px solid #313244;
-            }
-            QComboBox QAbstractItemView {
-                background-color: #181825;
+                subcontrol-position: center right;
+                width: 34px;
+                border: none;
+            }}
+            QComboBox::down-arrow {{
+                image: url("{chevron}");
+                width: 16px;
+                height: 16px;
+            }}
+            QComboBox QAbstractItemView, QListView {{
+                background-color: #11111B;
                 color: #CDD6F4;
-                border: 1px solid #313244;
-                selection-background-color: #313244;
-                selection-color: #FFFFFF;
+                border: 2px solid rgba({rgb}, 140);
                 outline: none;
                 padding: 4px;
-            }
-            QDialogButtonBox QPushButton {
-                background-color: #313244;
-                color: #CDD6F4;
-                border: 1px solid transparent;
+                font-size: 13px;
+            }}
+            QComboBox QAbstractItemView::item, QListView::item {{
+                min-height: 30px;
+                padding: 0px 8px;
                 border-radius: 6px;
+            }}
+            QComboBox QAbstractItemView::item:hover, QListView::item:hover {{
+                background-color: rgba({rgb}, 36);
+            }}
+            QComboBox QAbstractItemView::item:selected, QListView::item:selected {{
+                background-color: rgba({rgb}, 70);
+                color: #FFFFFF;
+            }}
+
+            QScrollBar:vertical {{
+                background: transparent;
+                width: 10px;
+                margin: 2px;
+            }}
+            QScrollBar::handle:vertical {{
+                background: #45475A;
+                border-radius: 3px;
+                min-height: 24px;
+            }}
+            QScrollBar::handle:vertical:hover {{
+                background: {start};
+            }}
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
+                height: 0px;
+            }}
+            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+                background: transparent;
+            }}
+
+            /* Tombol */
+            QDialogButtonBox {{
+                background: transparent;
+            }}
+            QDialogButtonBox QPushButton {{
+                background-color: #2A2B3D;
+                color: #CDD6F4;
+                border: 2px solid #3B3D55;
+                border-radius: 10px;
                 padding: 7px 18px;
-                font-size: 12px;
-                font-weight: 600;
-                min-width: 80px;
-            }
-            QDialogButtonBox QPushButton:hover {
-                background-color: #45475A;
+                font-size: 13px;
+                font-weight: 700;
+                min-width: 78px;
+                min-height: 20px;
+            }}
+            QDialogButtonBox QPushButton:hover {{
+                background-color: #363850;
+                border-color: #585B70;
                 color: #FFFFFF;
-            }
-            QDialogButtonBox QPushButton:pressed {
-                background-color: #181825;
-            }
-            QDialogButtonBox QPushButton[default="true"] {
-                background-color: #2ECC71;
+            }}
+            QDialogButtonBox QPushButton:focus {{
+                border-color: #CDD6F4;
+            }}
+            QDialogButtonBox QPushButton:pressed {{
+                background-color: #1E1E2E;
+            }}
+            QDialogButtonBox QPushButton#InputOkButton {{
+                background: {gradient};
+                border-color: transparent;
                 color: #11111B;
-                font-weight: bold;
-            }
-            QDialogButtonBox QPushButton[default="true"]:hover {
-                background-color: #27AE60;
-                color: #FFFFFF;
-            }
-            QDialogButtonBox QPushButton[default="true"]:pressed {
-                background-color: #1E8449;
-            }
+            }}
+            QDialogButtonBox QPushButton#InputOkButton:hover {{
+                border-color: #E6E9FF;
+            }}
+            QDialogButtonBox QPushButton#InputOkButton:focus {{
+                border-color: #FFFFFF;
+            }}
+            QDialogButtonBox QPushButton#InputOkButton:pressed {{
+                background: {end};
+            }}
+            QDialogButtonBox QPushButton#InputOkButton:disabled {{
+                background: #313244;
+                color: #6C7086;
+                border-color: transparent;
+            }}
+
+            QMenu {{
+                background-color: #1E1E2E;
+                color: #CDD6F4;
+                border: 1px solid #45475A;
+                padding: 4px;
+            }}
+            QMenu::item {{
+                padding: 5px 22px;
+            }}
+            QMenu::item:selected {{
+                background-color: rgba({rgb}, 70);
+            }}
+            QMenu::item:disabled {{
+                color: #6C7086;
+            }}
             """
         )
+
+    def _resolve_mode(self) -> str:
+        """Membaca konfigurasi QInputDialog (tanpa mengubahnya) untuk memilih tema."""
+        input_dialog = self._input_dialog
+        input_mode = input_dialog.inputMode()
+        if input_mode == QInputDialog.InputMode.IntInput:
+            return "int"
+        if input_mode == QInputDialog.InputMode.DoubleInput:
+            return "double"
+        if input_dialog.comboBoxItems():
+            return "item"
+        if input_dialog.testOption(
+            QInputDialog.InputDialogOption.UsePlainTextEditForTextInput
+        ):
+            return "multiline"
+        if input_dialog.textEchoMode() != QLineEdit.EchoMode.Normal:
+            return "password"
+        return "text"
+
+    def _prepare_appearance(self) -> None:
+        """Menyiapkan tampilan sebelum ukuran jendela dihitung oleh Qt."""
+        self._input_dialog.sizeHint()  # memastikan widget internal sudah dibuat
+        inner_layout = self._input_dialog.layout()
+        if inner_layout is not None:
+            inner_layout.setContentsMargins(0, 0, 0, 0)
+            inner_layout.setSpacing(12)
+        for combo in self._input_dialog.findChildren(QComboBox):
+            combo.setItemDelegate(QStyledItemDelegate(combo))
+        self._style_dialog_buttons()
+        self._apply_theme_style(self._resolve_mode())
+
+    def setVisible(self, visible: bool) -> None:
+        """Menerapkan tema tepat sebelum dialog ditampilkan."""
+        if visible and not self.isVisible():
+            self._prepare_appearance()
+        super().setVisible(visible)
 
     def _resolve_native_icon(self) -> QIcon:
         """Mengikuti hierarki icon title bar asli: dialog -> parent -> app -> style standar."""
@@ -403,11 +761,25 @@ class CustomInputDialog(QDialog):
         self._title_bar.set_icon(self._resolve_native_icon())
 
     def _style_dialog_buttons(self) -> None:
-        """Menyesuaikan tombol OK dan Cancel agar menggunakan kursor pointer."""
+        """Memberi kursor pointer, ikon, dan penanda gaya pada tombol OK dan Cancel."""
         button_box = self._input_dialog.findChild(QDialogButtonBox)
-        if button_box:
-            for btn in button_box.buttons():
-                btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        if not button_box:
+            return
+        for btn in button_box.buttons():
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setIconSize(QSize(14, 14))
+
+        ok_button = button_box.button(QDialogButtonBox.StandardButton.Ok)
+        if ok_button is not None:
+            ok_button.setObjectName("InputOkButton")
+            ok_button.setIcon(QIcon(_svg_pixmap(_line_svg("check", "#11111B", 3.2), 14)))
+
+        cancel_button = button_box.button(QDialogButtonBox.StandardButton.Cancel)
+        if cancel_button is not None:
+            cancel_button.setObjectName("InputCancelButton")
+            cancel_button.setIcon(
+                QIcon(_svg_pixmap(_line_svg("close", "#FF8FA3", 3.0), 14))
+            )
 
     def setWindowTitle(self, title: str) -> None:
         """Menetapkan judul jendela pada dialog dan title bar kustom."""
