@@ -638,8 +638,11 @@ class QuickSearchLineEdit(QLineEdit):
             return
 
         if key == Qt.Key.Key_Down and not popup_visible:
-            if completer is not None and self.text().strip():
-                completer.setCompletionPrefix(self.text().strip())
+            if (
+                completer is not None
+                and self.text().strip()
+                and completer.completionCount() > 0
+            ):
                 completer.complete()
                 event.accept()
                 return

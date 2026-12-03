@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Optional
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QStringListModel, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QStringListModel, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QComboBox, QCompleter, QLineEdit, QListView
 
 from ui.dashboard_ui import SCROLLBAR_STYLE
@@ -20,8 +20,9 @@ logger = logging.getLogger(__name__)
 class ProductSearchCompleter(QObject):
     """Mengelola dropdown autocomplete pencarian produk instan berbasis cache katalog.
 
-    Katalog produk aktif dimuat ke memori agar pemfilteran ``MatchContains``
-    berjalan seketika tanpa query database berulang saat kasir mengetik.
+    Katalog produk aktif dimuat ke memori agar pemfilteran berjalan seketika
+    tanpa query database berulang saat kasir mengetik, dengan batas maksimum
+    item pada dropdown sesuai ``max_items``.
 
     Signals:
         product_selected: Dipancarkan ketika pengguna memilih salah satu item saran.
@@ -60,8 +61,9 @@ class ProductSearchCompleter(QObject):
         self._model = QStringListModel(self)
         self._completer = QCompleter(self._model, self._search_input)
         self._completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        self._completer.setFilterMode(Qt.MatchFlag.MatchContains)
-        self._completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self._completer.setCompletionMode(
+            QCompleter.CompletionMode.UnfilteredPopupCompletion
+        )
         self._completer.setMaxVisibleItems(self._max_items)
 
         self._configure_popup()
@@ -71,11 +73,18 @@ class ProductSearchCompleter(QObject):
         if popup is not None:
             popup.installEventFilter(self)
 
-        self._search_input.textEdited.connect(self._schedule_popup_adjust)
+        self._search_input.textEdited.connect(self._on_text_edited)
+        self._search_input.textChanged.connect(self._on_text_changed)
         self._category_combo.currentTextChanged.connect(self._on_category_changed)
         self._completer.activated.connect(self._on_item_activated)
 
         self.refresh_catalog()
+
+    def _hide_popup(self) -> None:
+        """Menyembunyikan popup daftar saran autocomplete jika sedang terbuka."""
+        popup = self._completer.popup()
+        if popup is not None:
+            popup.hide()
 
     def _schedule_popup_adjust(self, *_args: object) -> None:
         """Menjadwalkan penyesuaian ukuran popup setelah model completer diperbarui."""
@@ -94,7 +103,7 @@ class ProductSearchCompleter(QObject):
         if popup is None or not popup.isVisible():
             return
 
-        count = self._completer.completionCount()
+        count = min(self._model.rowCount(), self._max_items)
         if count <= 0:
             return
 
@@ -106,6 +115,9 @@ class ProductSearchCompleter(QObject):
         chrome_h = margins.top() + margins.bottom() + frame + 4
 
         screen = self._search_input.screen() or QApplication.primaryScreen()
+        avail: QRect | None = None
+        input_top = 0
+        input_bottom = 0
         if screen is not None:
             avail = screen.availableGeometry()
             input_top = self._search_input.mapToGlobal(QPoint(0, 0)).y()
@@ -114,7 +126,11 @@ class ProductSearchCompleter(QObject):
             ).y()
             space_below = avail.bottom() - input_bottom - 12
             space_above = input_top - avail.top() - 12
-            max_avail_h = space_below if space_below >= 220 else max(space_below, space_above, 220)
+            max_avail_h = (
+                space_below
+                if space_below >= 220
+                else max(space_below, space_above, 220)
+            )
             max_avail_w = max(300, avail.width() - 24)
         else:
             max_avail_h = 480
@@ -122,16 +138,20 @@ class ProductSearchCompleter(QObject):
 
         per_row = row_h + spacing
         max_fit_rows = max(1, (max_avail_h - chrome_h + spacing) // per_row)
-        visible_rows = min(count, max_fit_rows)
+        visible_rows = min(count, max_fit_rows, self._max_items)
 
-        target_h = (visible_rows * row_h) + (max(0, visible_rows - 1) * spacing) + chrome_h
+        target_h = (
+            (visible_rows * row_h)
+            + (max(0, visible_rows - 1) * spacing)
+            + chrome_h
+        )
         target_w = min(
             max_avail_w,
             max(self._search_input.width(), popup.sizeHintForColumn(0) + 36),
         )
 
         popup.resize(target_w, target_h)
-        if screen is not None and popup.y() >= input_bottom - 2:
+        if avail is not None and popup.y() >= input_bottom - 2:
             if popup.y() + target_h > avail.bottom() - 8:
                 popup.move(popup.x(), max(avail.top() + 8, input_top - target_h - 4))
 
@@ -198,24 +218,24 @@ class ProductSearchCompleter(QObject):
 
     def refresh_catalog(self) -> None:
         """Memuat ulang daftar katalog aktif dari repository ke cache in-memory."""
-        fetch_fn = getattr(self._repository, "fetch_active_catalog", None)
-        if not callable(fetch_fn):
+        if not hasattr(self._repository, "fetch_active_catalog"):
             return
 
         try:
-            self._all_products = list(fetch_fn())
+            self._all_products = list(self._repository.fetch_active_catalog())
         except Exception as exc:
             logger.warning("Gagal memuat katalog autocomplete produk: %s", exc)
             return
 
         self._apply_category_filter()
+        query = self._search_input.text().strip()
+        if query:
+            self._update_suggestions(query, show_popup=self._search_input.hasFocus())
 
     def _apply_category_filter(self) -> None:
-        """Menyaring katalog in-memory sesuai kategori aktif dan memperbarui model."""
+        """Menyaring katalog in-memory sesuai kategori aktif."""
         category = self._category_combo.currentText()
         filtered: list[CatalogProduct] = []
-        labels: list[str] = []
-
         self._label_to_product.clear()
         self._label_lower_to_product.clear()
 
@@ -224,21 +244,54 @@ class ProductSearchCompleter(QObject):
                 continue
             label = self._format_product_label(product)
             filtered.append(product)
-            labels.append(label)
             self._label_to_product[label] = product
             self._label_lower_to_product[label.lower()] = product
 
         self._filtered_products = filtered
+
+    def _update_suggestions(self, query: str, *, show_popup: bool = True) -> None:
+        """Menyaring produk dari cache in-memory hingga max_items dan memperbarui popup."""
+        cleaned = query.strip()
+        if not cleaned:
+            self._model.setStringList([])
+            self._hide_popup()
+            return
+
+        category = self._category_combo.currentText()
+        matches = self.find_matching_products(
+            cleaned,
+            category_filter=category,
+            limit=self._max_items,
+        )
+        labels = [self._format_product_label(product) for product in matches]
         self._model.setStringList(labels)
+
+        if show_popup:
+            if labels:
+                self._completer.complete()
+                self._schedule_popup_adjust()
+            else:
+                self._hide_popup()
+
+    def _on_text_edited(self, text: str) -> None:
+        """Memperbarui daftar saran instan saat pengguna mengetik pada input pencarian."""
+        self._update_suggestions(text, show_popup=True)
+
+    def _on_text_changed(self, text: str) -> None:
+        """Membersihkan daftar saran dan menutup popup saat input dikosongkan."""
+        if not text.strip():
+            self._model.setStringList([])
+            self._hide_popup()
 
     def _on_category_changed(self, _category: str) -> None:
         """Memperbarui daftar saran instan ketika kategori filter diubah."""
         self._apply_category_filter()
         query = self._search_input.text().strip()
-        if query and self._search_input.hasFocus():
-            self._completer.setCompletionPrefix(query)
-            self._completer.complete()
-            self._schedule_popup_adjust()
+        if query:
+            self._update_suggestions(query, show_popup=self._search_input.hasFocus())
+        else:
+            self._model.setStringList([])
+            self._hide_popup()
 
     def resolve_by_label(self, label_text: str) -> Optional[CatalogProduct]:
         """Mencari produk berdasarkan teks label dropdown persis."""
@@ -254,8 +307,9 @@ class ProductSearchCompleter(QObject):
         self,
         query: str,
         category_filter: str = "Semua Produk",
+        limit: int = 50,
     ) -> list[CatalogProduct]:
-        """Mencari produk dari cache in-memory sesuai kata kunci dan kategori."""
+        """Mencari produk dari cache in-memory sesuai kata kunci, kategori, dan batas jumlah."""
         cleaned = query.strip().lower()
         if not cleaned or not self._all_products:
             return []
@@ -278,7 +332,7 @@ class ProductSearchCompleter(QObject):
                 prod.conversion_qty,
             )
         )
-        return exact_or_partial[:50]
+        return exact_or_partial[: max(1, int(limit))]
 
     def _on_item_activated(self, text: str) -> None:
         """Memancarkan sinyal product_selected saat pengguna memilih item saran."""
