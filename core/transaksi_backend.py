@@ -15,10 +15,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
 from PySide6.QtCore import QObject, Signal, QTimer
-from PySide6.QtWidgets import QMessageBox, QWidget
+from PySide6.QtWidgets import QWidget
 from ui.dialog.dialogbonus import DialogBonus
 from ui.dialog.dialogtip import DialogTip
 from util.custominputdialog import CustomInputDialog
+from util.custommessagebox import CustomMessageBox
 
 if TYPE_CHECKING:
     from ui.dashboard_ui import DashboardPOS
@@ -1631,7 +1632,7 @@ class TransactionController(QObject):
         """Membuka dialog input nominal atau persentase diskon transaksi."""
         subtotal = self._calculate_subtotal()
         if subtotal <= 0:
-            QMessageBox.information(
+            CustomMessageBox.information(
                 self._get_dialog_parent(),
                 "Diskon",
                 "Tambahkan produk ke keranjang terlebih dahulu.",
@@ -1682,7 +1683,7 @@ class TransactionController(QObject):
         """
         subtotal = self._calculate_subtotal()
         if subtotal <= 0:
-            QMessageBox.information(
+            CustomMessageBox.information(
                 self._get_dialog_parent(),
                 "Pembulatan",
                 "Tambahkan produk ke keranjang terlebih dahulu.",
@@ -1705,9 +1706,9 @@ class TransactionController(QObject):
         """Membuka dialog input nominal tip atau bonus kasir dengan opsi nilai cepat dan kembalian."""
         subtotal = self._calculate_subtotal()
         if subtotal <= 0:
-            QMessageBox.information(
+            CustomMessageBox.information(
                 self._get_dialog_parent(),
-                "Pembulatan",
+                "Tip / Bonus",
                 "Tambahkan produk ke keranjang terlebih dahulu.",
             )
             return
@@ -1781,7 +1782,7 @@ class TransactionController(QObject):
         if hasattr(self.dashboard, "validate_payment"):
             is_valid, val_err = self.dashboard.validate_payment()
             if not is_valid:
-                QMessageBox.warning(
+                CustomMessageBox.warning(
                     self._get_dialog_parent(),
                     "Validasi Pembayaran",
                     val_err,
@@ -1793,7 +1794,7 @@ class TransactionController(QObject):
         ):
             is_valid, val_err = self.dashboard.payment_panel.validate_payment()
             if not is_valid:
-                QMessageBox.warning(
+                CustomMessageBox.warning(
                     self._get_dialog_parent(),
                     "Validasi Pembayaran",
                     val_err,
@@ -1821,13 +1822,13 @@ class TransactionController(QObject):
             )
         except TransactionError as exc:
             logger.warning("Validasi transaksi ditolak: %s", exc)
-            QMessageBox.warning(self._get_dialog_parent(), "Transaksi Gagal", str(exc))
+            CustomMessageBox.warning(self._get_dialog_parent(), "Transaksi Gagal", str(exc))
             self.transaction_failed.emit(str(exc))
             return
         except Exception as exc:
             logger.exception("Terjadi kesalahan saat menyimpan transaksi")
             error_msg = f"Terjadi kesalahan sistem saat menyimpan transaksi:\n{exc}"
-            QMessageBox.critical(
+            CustomMessageBox.critical(
                 self._get_dialog_parent(),
                 "Kesalahan Database",
                 error_msg,

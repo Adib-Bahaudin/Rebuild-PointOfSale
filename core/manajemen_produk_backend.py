@@ -18,9 +18,9 @@ from sqlcipher3 import dbapi2 as sqlite3
 from typing import Any, Literal
 
 from PySide6.QtCore import QObject, QTimer, Signal
-from PySide6.QtWidgets import QMessageBox
 
 from config import DEFAULT_DB_PATH
+from util.custommessagebox import CustomMessageBox
 from util.helper.database.db_connection import create_sqlite_connection
 from util.helper.formatrupiah import (
     format_qty as _format_qty,
@@ -2102,7 +2102,7 @@ class ManajemenProdukBackend(QObject):
             db_path: Lokasi file database SQLite opsional.
             page_size: Jumlah baris maksimal per halaman tabel.
             low_stock_threshold: Batas stok menipis dalam satuan dasar.
-            show_dialogs: Jika True, menampilkan QMessageBox saat terjadi kesalahan.
+            show_dialogs: Jika True, menampilkan CustomMessageBox saat terjadi kesalahan.
         """
         super().__init__(page)
         self._page = page
@@ -2687,4 +2687,4 @@ class ManajemenProdukBackend(QObject):
         """
         self.error_occurred.emit(title, message)
         if self._show_dialogs:
-            QMessageBox.warning(self._page, title, message)
+            CustomMessageBox.warning(self._page, title, message)

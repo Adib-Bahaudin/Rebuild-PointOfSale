@@ -23,9 +23,10 @@ from typing import Any
 from PySide6.QtCore import QMarginsF, QObject, QTimer, Signal
 from PySide6.QtGui import QPageLayout, QPageSize, QTextDocument
 from PySide6.QtPrintSupport import QPrinter
-from PySide6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtWidgets import QFileDialog
 
 from config import DEFAULT_DB_PATH
+from util.custommessagebox import CustomMessageBox
 from ui.riwayat_transaksi import (
     FilterCriteria,
     RiwayatTransaksiPage,
@@ -1802,7 +1803,7 @@ class RiwayatBackend(QObject):
 
         self.export_succeeded.emit(export_format, str(saved_path))
         if self._show_dialogs:
-            QMessageBox.information(
+            CustomMessageBox.information(
                 self._page,
                 "Ekspor Berhasil",
                 f"Laporan {export_format.upper()} berhasil disimpan ke:\n{saved_path}",
@@ -1848,4 +1849,4 @@ class RiwayatBackend(QObject):
         """
         self.error_occurred.emit(title, message)
         if self._show_dialogs:
-            QMessageBox.warning(self._page, title, message)
+            CustomMessageBox.warning(self._page, title, message)

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Optional
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QStringListModel, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QComboBox, QCompleter, QLineEdit, QListView
+from shiboken6 import isValid
 
 from ui.dashboard_ui import SCROLLBAR_STYLE
 from util.helper.formatrupiah import format_rupiah
@@ -92,9 +93,14 @@ class ProductSearchCompleter(QObject):
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         """Menyesuaikan tinggi dan lebar popup setiap kali dropdown saran dibuka."""
-        popup = self._completer.popup()
-        if popup is not None and watched is popup and event.type() == QEvent.Type.Show:
-            self._schedule_popup_adjust()
+        try:
+            if not isValid(self._completer):
+                return False
+            popup = self._completer.popup()
+            if popup is not None and watched is popup and event.type() == QEvent.Type.Show:
+                self._schedule_popup_adjust()
+        except RuntimeError:
+            return False
         return super().eventFilter(watched, event)
 
     def _adjust_popup_geometry(self) -> None:
