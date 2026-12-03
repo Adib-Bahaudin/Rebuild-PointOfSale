@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -279,6 +280,10 @@ class DialogUpdateWajib(CustomDialog):
         self._title_label = QLabel(title_text, content)
         self._title_label.setObjectName("updateTitle")
         self._title_label.setWordWrap(True)
+        self._title_label.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Minimum,
+        )
 
         header_text_col.addLayout(badge_row)
         header_text_col.addWidget(self._title_label)
@@ -297,10 +302,18 @@ class DialogUpdateWajib(CustomDialog):
         self._desc_label = QLabel(desc_text, content)
         self._desc_label.setObjectName("updateDescription")
         self._desc_label.setWordWrap(True)
+        self._desc_label.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Minimum,
+        )
 
         self._version_box = QFrame(content)
         self._version_box.setObjectName("versionCard")
         self._version_box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._version_box.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed,
+        )
         version_layout = QHBoxLayout(self._version_box)
         version_layout.setContentsMargins(18, 14, 18, 14)
         version_layout.setSpacing(12)
@@ -337,6 +350,10 @@ class DialogUpdateWajib(CustomDialog):
         self._progress_label = QLabel("", content)
         self._progress_label.setObjectName("progressStatusLabel")
         self._progress_label.setWordWrap(True)
+        self._progress_label.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Minimum,
+        )
         self._progress_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
@@ -591,6 +608,20 @@ class DialogUpdateWajib(CustomDialog):
         else:
             self._primary_btn.clicked.connect(self._handle_start_auto_update)
 
+    def _sync_dialog_size(self) -> None:
+        """Menyesuaikan tinggi dialog agar konten dan bar progres tidak terpotong."""
+        content_layout = self.layout()
+        if content_layout is not None:
+            content_layout.activate()
+        container_layout = self._container.layout()
+        if container_layout is not None:
+            container_layout.activate()
+        outer_layout = super().layout()
+        if outer_layout is not None:
+            outer_layout.activate()
+        self.adjustSize()
+        self._recenter_after_layout()
+
     def _handle_open_manual_download(self) -> None:
         """Membuka halaman GitHub Releases di browser bawaan sistem."""
         opened = QDesktopServices.openUrl(QUrl(self._result.manual_url))
@@ -605,6 +636,7 @@ class DialogUpdateWajib(CustomDialog):
                 f"Gagal membuka browser otomatis. Buka tautan ini secara manual: "
                 f"{self._result.manual_url}"
             )
+        self._sync_dialog_size()
 
     def _handle_start_auto_update(self) -> None:
         """Memulai pengunduhan paket pembaruan Velopack di latar belakang."""
@@ -619,6 +651,7 @@ class DialogUpdateWajib(CustomDialog):
         self._progress_label.show()
         self._progress_bar.setValue(0)
         self._progress_bar.show()
+        self._sync_dialog_size()
 
         worker = UpdateDownloadWorker(
             update_info=self._result.update_info,
@@ -675,6 +708,7 @@ class DialogUpdateWajib(CustomDialog):
         self._primary_btn.setText("Coba Unduh Lagi")
         self._primary_btn.setEnabled(True)
         self._exit_btn.setEnabled(True)
+        self._sync_dialog_size()
 
     def _handle_exit_application(self) -> None:
         """Menutup dialog dan menghentikan seluruh aplikasi secara bersih."""
