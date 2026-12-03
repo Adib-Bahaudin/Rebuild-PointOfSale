@@ -94,11 +94,13 @@ class DashboardTransaksiHelper(QObject):
 
         self._on_completed_callbacks: list[Callable[[TransactionResult], None]] = []
         self._on_failed_callbacks: list[Callable[[str], None]] = []
+        self._last_default_print_receipt: bool | None = None
 
         self._attach_references()
         self._setup_connections()
         self.load_categories()
         self.load_customers()
+        self.sync_default_print_receipt(force_apply=True)
 
         logger.info(
             "DashboardTransaksiHelper berhasil diinisialisasi untuk kasir '%s' (DB: %s)",
@@ -137,9 +139,35 @@ class DashboardTransaksiHelper(QObject):
             self.dashboard.page_entered.connect(self._handle_page_entered)
 
     def _handle_page_entered(self) -> None:
-        """Menyegarkan kategori pencarian dan daftar pelanggan saat halaman dibuka."""
+        """Menyegarkan kategori pencarian, katalog, daftar pelanggan, dan default cetak nota saat halaman dibuka."""
         self.load_categories()
         self.load_customers()
+        self.controller.refresh_search_catalog()
+        self.sync_default_print_receipt(force_apply=False)
+
+    def sync_default_print_receipt(self, force_apply: bool = False) -> bool:
+        """Menyelaraskan status bawaan toggle cetak nota dashboard dengan pengaturan printer.
+
+        Args:
+            force_apply: Jika True, langsung memperbarui toggle cetak nota saat ini tanpa melihat isi keranjang.
+
+        Returns:
+            Nilai boolean default_print_receipt yang aktif pada konfigurasi printer.
+        """
+        active_config = self.async_printer.service.reload_config()
+        default_enabled = bool(active_config.default_print_receipt)
+        config_changed = self._last_default_print_receipt != default_enabled
+        self._last_default_print_receipt = default_enabled
+        should_apply = (
+            force_apply
+            or config_changed
+            or not self.dashboard.get_cart_items()
+        )
+        self.dashboard.set_default_print_receipt(
+            default_enabled=default_enabled,
+            apply_now=should_apply,
+        )
+        return default_enabled
 
     def _get_dialog_parent(self) -> QWidget:
         """Mengembalikan widget induk yang aman untuk menampilkan modal dialog.
@@ -248,6 +276,7 @@ class DashboardTransaksiHelper(QObject):
         self.sale_succeeded.emit(result)
         self.print_transaction_receipt(result, force=False)
         self.load_customers()
+        self.controller.refresh_search_catalog()
 
         for callback in self._on_completed_callbacks:
             try:

@@ -215,6 +215,7 @@ class PrinterConfig:
         mode: Mode eksekusi cetak berupa 'win32' untuk printer fisik atau 'simulator' untuk pengujian.
         paper_width_mm: Lebar kertas thermal dalam milimeter (58 atau 80).
         auto_print: Aktifkan pencetakan otomatis saat invoice berhasil disimpan.
+        default_print_receipt: Status bawaan toggle cetak nota di kasir (True untuk cetak setiap transaksi, False untuk tanpa nota).
         auto_cut: Kirim perintah potong kertas otomatis ESC/POS di akhir nota.
         open_cash_drawer: Kirim sinyal pembuka laci kasir (RJ11) saat mencetak.
         copies: Jumlah salinan nota yang dicetak per transaksi.
@@ -229,6 +230,7 @@ class PrinterConfig:
     mode: PrinterMode = "simulator"
     paper_width_mm: PaperWidthMm = 58
     auto_print: bool = True
+    default_print_receipt: bool = False
     auto_cut: bool = True
     open_cash_drawer: bool = False
     copies: int = 1
@@ -258,6 +260,7 @@ class PrinterConfig:
             "mode": self.mode,
             "paper_width_mm": self.paper_width_mm,
             "auto_print": self.auto_print,
+            "default_print_receipt": self.default_print_receipt,
             "auto_cut": self.auto_cut,
             "open_cash_drawer": self.open_cash_drawer,
             "copies": self.copies,
@@ -299,6 +302,7 @@ class PrinterConfig:
             mode=mode,
             paper_width_mm=paper_width_mm,
             auto_print=bool(data.get("auto_print", True)),
+            default_print_receipt=bool(data.get("default_print_receipt", False)),
             auto_cut=bool(data.get("auto_cut", True)),
             open_cash_drawer=bool(data.get("open_cash_drawer", False)),
             copies=copies,

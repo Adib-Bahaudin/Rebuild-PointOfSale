@@ -600,6 +600,56 @@ class TransactionHeader(QWidget):
         self.role_badge.setText(user_role.upper())
 
 
+class QuickSearchLineEdit(QLineEdit):
+    """Input pencarian produk cepat yang dioptimalkan untuk keyboard dan autocomplete.
+
+    Signals:
+        item_submitted: Dipancarkan saat Enter ditekan ketika popup autocomplete tidak terbuka.
+    """
+
+    item_submitted = Signal(str)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        """Menginisialisasi QuickSearchLineEdit dengan tombol hapus cepat.
+
+        Args:
+            parent: Widget induk opsional.
+        """
+        super().__init__(parent)
+        self.setClearButtonEnabled(True)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        """Menangani tombol Enter dan Panah Bawah agar tidak bentrok dengan popup completer.
+
+        Args:
+            event: Objek QKeyEvent dari sistem input Qt.
+        """
+        completer = self.completer()
+        popup_visible = False
+        if completer is not None:
+            popup = completer.popup()
+            if popup is not None:
+                popup_visible = popup.isVisible()
+
+        key = event.key()
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not popup_visible:
+            self.item_submitted.emit(self.text().strip())
+            event.accept()
+            return
+
+        if key == Qt.Key.Key_Down and not popup_visible:
+            if (
+                completer is not None
+                and self.text().strip()
+                and completer.completionCount() > 0
+            ):
+                completer.complete()
+                event.accept()
+                return
+
+        super().keyPressEvent(event)
+
+
 class ProductSearchPanel(CardWidget):
     """Panel pencarian produk di atas keranjang belanja.
 
@@ -629,8 +679,10 @@ class ProductSearchPanel(CardWidget):
         input_layout = QHBoxLayout()
         input_layout.setSpacing(10)
 
-        self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("Ketik nama produk / SKU lalu tekan Enter...")
+        self.search_input = QuickSearchLineEdit(self)
+        self.search_input.setPlaceholderText(
+            "Scan barcode atau ketik nama produk / SKU lalu tekan Enter..."
+        )
         self.search_input.setMinimumHeight(40)
         self.search_input.addAction(
             create_svg_icon(SVG_SEARCH, 17),
@@ -659,7 +711,7 @@ class ProductSearchPanel(CardWidget):
         layout.addLayout(input_layout)
         layout.addWidget(self.helper_label)
 
-        self.search_input.returnPressed.connect(self._on_search_enter)
+        self.search_input.item_submitted.connect(self._on_search_enter)
         self.add_btn.clicked.connect(self.add_requested.emit)
 
     def _apply_styles(self) -> None:
@@ -1503,6 +1555,7 @@ class PaymentPanel(CardWidget):
             parent: Widget induk opsional.
         """
         super().__init__(parent, border_color="#2E3B63")
+        self._default_print_receipt: bool = False
         self._setup_ui()
 
     def _build_input_style(self) -> str:
@@ -1849,7 +1902,22 @@ class PaymentPanel(CardWidget):
         self.cust_input.setPlaceholderText("Opsional, misal: Pelanggan ...")
         self.note_input.clear()
         self.set_change_amount(0)
-        self.print_check.setChecked(False)
+        self.print_check.setChecked(self._default_print_receipt)
+
+    def set_default_print_receipt(
+        self,
+        default_enabled: bool,
+        apply_now: bool = True,
+    ) -> None:
+        """Mengatur status bawaan toggle cetak nota pada panel pembayaran.
+
+        Args:
+            default_enabled: True untuk default cetak nota setiap transaksi, False untuk tanpa nota.
+            apply_now: Jika True, langsung menerapkan nilai bawaan ke toggle saat ini.
+        """
+        self._default_print_receipt = bool(default_enabled)
+        if apply_now:
+            self.print_check.setChecked(self._default_print_receipt)
 
     def set_customers(self, customers: Sequence[str | dict[str, Any]]) -> None:
         """Mengisi daftar pelanggan pada dropdown auto-completer tanpa menimpa ketikan aktif.
@@ -2265,6 +2333,22 @@ class DashboardPOS(QWidget):
         """
         self.cart_panel.set_items(items)
         self._update_cart_tab_order()
+
+    def set_default_print_receipt(
+        self,
+        default_enabled: bool,
+        apply_now: bool = True,
+    ) -> None:
+        """Memperbarui status bawaan toggle cetak nota pada panel pembayaran.
+
+        Args:
+            default_enabled: True untuk default cetak nota setiap transaksi, False untuk tanpa nota.
+            apply_now: Jika True, langsung menerapkan nilai bawaan ke toggle saat ini.
+        """
+        self.payment_panel.set_default_print_receipt(
+            default_enabled=default_enabled,
+            apply_now=apply_now,
+        )
 
     def get_cart_items(self) -> list[dict[str, Any]]:
         """Mengambil data item yang sedang berada di dalam keranjang belanja.
