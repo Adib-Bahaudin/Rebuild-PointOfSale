@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
+from enum import Enum
 from functools import partial
 from typing import Any, overload
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QColor, QKeyEvent, QPixmap
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QKeyEvent, QPixmap, QShowEvent
 from PySide6.QtWidgets import (
     QAbstractButton,
+    QApplication,
     QCheckBox,
     QDialog,
     QFrame,
@@ -25,6 +28,30 @@ from PySide6.QtWidgets import (
 
 from util.customdialog import CustomDialog, DialogTitleBarConfig
 from util.helper.svg_helper import render_svg_pixmap
+
+
+class MessageSoundPreset(Enum):
+    """Preset suara notifikasi yang diputar saat CustomMessageBox ditampilkan.
+
+    Attributes:
+        NONE: Menonaktifkan efek suara saat dialog muncul.
+        AUTO: Memilih suara sistem otomatis mengikuti tipe ikon pesan aktif.
+        INFO: Memutar suara notifikasi informasi standar sistem.
+        WARNING: Memutar suara peringatan standar sistem.
+        CRITICAL: Memutar suara kesalahan kritis standar sistem.
+        QUESTION: Memutar suara konfirmasi pertanyaan standar sistem.
+        DEFAULT: Memutar suara notifikasi default sistem.
+        BEEP: Memutar bunyi beep lintas platform melalui QApplication.
+    """
+
+    NONE = "none"
+    AUTO = "auto"
+    INFO = "info"
+    WARNING = "warning"
+    CRITICAL = "critical"
+    QUESTION = "question"
+    DEFAULT = "default"
+    BEEP = "beep"
 
 
 @dataclass(frozen=True, slots=True)
@@ -303,6 +330,14 @@ _THEMES: dict[QMessageBox.Icon, _MessageTheme] = {
     ),
 }
 
+_ICON_TO_SOUND_PRESET: dict[QMessageBox.Icon, MessageSoundPreset] = {
+    QMessageBox.Icon.Information: MessageSoundPreset.INFO,
+    QMessageBox.Icon.Warning: MessageSoundPreset.WARNING,
+    QMessageBox.Icon.Critical: MessageSoundPreset.CRITICAL,
+    QMessageBox.Icon.Question: MessageSoundPreset.QUESTION,
+    QMessageBox.Icon.NoIcon: MessageSoundPreset.DEFAULT,
+}
+
 _STANDARD_BUTTON_ORDER: tuple[QMessageBox.StandardButton, ...] = (
     QMessageBox.StandardButton.Help,
     QMessageBox.StandardButton.Reset,
@@ -379,13 +414,55 @@ _DEFAULT_TITLEBAR_CONFIG: DialogTitleBarConfig = DialogTitleBarConfig(
 )
 
 
+def _play_system_sound(preset: MessageSoundPreset, icon: QMessageBox.Icon) -> None:
+    """Memutar efek suara sistem non-blocking berdasarkan preset dan ikon pesan.
+
+    Args:
+        preset: Preset suara yang dipilih oleh pemanggil.
+        icon: Ikon pesan aktif untuk menentukan suara saat preset bernilai AUTO.
+    """
+    if preset == MessageSoundPreset.NONE:
+        return
+
+    resolved = (
+        _ICON_TO_SOUND_PRESET.get(icon, MessageSoundPreset.DEFAULT)
+        if preset == MessageSoundPreset.AUTO
+        else preset
+    )
+
+    if resolved == MessageSoundPreset.BEEP:
+        QApplication.beep()
+        return
+
+    if sys.platform == "win32":
+        import winsound
+
+        win_sound_map: dict[MessageSoundPreset, int] = {
+            MessageSoundPreset.INFO: winsound.MB_ICONASTERISK,
+            MessageSoundPreset.WARNING: winsound.MB_ICONEXCLAMATION,
+            MessageSoundPreset.CRITICAL: winsound.MB_ICONHAND,
+            MessageSoundPreset.QUESTION: winsound.MB_ICONQUESTION,
+            MessageSoundPreset.DEFAULT: winsound.MB_OK,
+        }
+        sound_flag = win_sound_map.get(resolved, winsound.MB_OK)
+        try:
+            winsound.MessageBeep(sound_flag)
+            return
+        except RuntimeError:
+            QApplication.beep()
+            return
+
+    QApplication.beep()
+
+
 class CustomMessageBox(CustomDialog):
     """Pengganti drop-in QMessageBox PySide6 bergaya neon dan gradasi modern.
 
     Menggunakan title bar frameless dari CustomDialog serta menyediakan API
     lengkap yang kompatibel dengan QMessageBox, termasuk metode statis
     information, warning, critical, question, about, aboutQt, tombol standar,
-    tombol kustom, teks informatif, teks detail yang dapat dilipat, dan checkbox.
+    tombol kustom, teks informatif, teks detail yang dapat dilipat, checkbox,
+    animasi fade-in halus, dan preset suara sistem.
 
     Attributes:
         buttonClicked: Sinyal yang dipancarkan saat salah satu tombol ditekan.
@@ -394,6 +471,11 @@ class CustomMessageBox(CustomDialog):
     Icon = QMessageBox.Icon
     StandardButton = QMessageBox.StandardButton
     ButtonRole = QMessageBox.ButtonRole
+    SoundPreset = MessageSoundPreset
+
+    DEFAULT_FADE_IN_ENABLED: bool = True
+    DEFAULT_FADE_IN_DURATION_MS: int = 180
+    DEFAULT_SOUND_PRESET: MessageSoundPreset = MessageSoundPreset.AUTO
 
     buttonClicked = Signal(QAbstractButton)
 
@@ -403,6 +485,9 @@ class CustomMessageBox(CustomDialog):
         parent: QWidget | None = None,
         *,
         titlebar_config: DialogTitleBarConfig | None = None,
+        fade_in: bool | None = None,
+        fade_duration_ms: int | None = None,
+        sound_preset: MessageSoundPreset | None = None,
     ) -> None: ...
 
     @overload
@@ -416,16 +501,25 @@ class CustomMessageBox(CustomDialog):
         flags: Qt.WindowType | None = None,
         *,
         titlebar_config: DialogTitleBarConfig | None = None,
+        fade_in: bool | None = None,
+        fade_duration_ms: int | None = None,
+        sound_preset: MessageSoundPreset | None = None,
     ) -> None: ...
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Menginisialisasi CustomMessageBox dengan konfigurasi penuh QMessageBox.
 
         Mendukung dua bentuk pemanggilan sesuai overload QMessageBox:
-            1. ``CustomMessageBox(parent=None, *, titlebar_config=None)``
-            2. ``CustomMessageBox(icon, title, text, buttons=NoButton, parent=None, flags=None, *, titlebar_config=None)``
+            1. ``CustomMessageBox(parent=None, *, titlebar_config=None, fade_in=None,
+               fade_duration_ms=None, sound_preset=None)``
+            2. ``CustomMessageBox(icon, title, text, buttons=NoButton, parent=None,
+               flags=None, *, titlebar_config=None, fade_in=None,
+               fade_duration_ms=None, sound_preset=None)``
         """
         titlebar_config: DialogTitleBarConfig | None = kwargs.pop("titlebar_config", None)
+        fade_in: bool | None = kwargs.pop("fade_in", None)
+        fade_duration_ms: int | None = kwargs.pop("fade_duration_ms", None)
+        sound_preset: MessageSoundPreset | None = kwargs.pop("sound_preset", None)
         flags: Qt.WindowType | None = kwargs.pop("flags", None)
         kw_parent: QWidget | None = kwargs.pop("parent", None)
         buttons: QMessageBox.StandardButton = kwargs.pop(
@@ -438,7 +532,9 @@ class CustomMessageBox(CustomDialog):
 
         if kwargs:
             unexpected = ", ".join(sorted(kwargs))
-            raise TypeError(f"CustomMessageBox() got unexpected keyword argument(s): {unexpected}")
+            raise TypeError(
+                f"CustomMessageBox() got unexpected keyword argument(s): {unexpected}"
+            )
 
         if len(args) > 6:
             raise TypeError(
@@ -489,6 +585,25 @@ class CustomMessageBox(CustomDialog):
         self._text_interaction_flags: Qt.TextInteractionFlag = (
             Qt.TextInteractionFlag.TextBrowserInteraction
         )
+
+        self._fade_in_enabled: bool = (
+            self.DEFAULT_FADE_IN_ENABLED if fade_in is None else fade_in
+        )
+        self._fade_duration_ms: int = max(
+            0,
+            self.DEFAULT_FADE_IN_DURATION_MS
+            if fade_duration_ms is None
+            else fade_duration_ms,
+        )
+        self._sound_preset: MessageSoundPreset = (
+            self.DEFAULT_SOUND_PRESET if sound_preset is None else sound_preset
+        )
+        self._fade_animation: QPropertyAnimation = QPropertyAnimation(
+            self,
+            b"windowOpacity",
+            self,
+        )
+        self._fade_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
 
         self._standard_buttons_mask: QMessageBox.StandardButton = (
             QMessageBox.StandardButton.NoButton
@@ -1031,6 +1146,67 @@ class CustomMessageBox(CustomDialog):
 
         return None
 
+    def _start_fade_in(self) -> None:
+        """Menjalankan animasi fade-in opasitas jendela dari transparan ke solid."""
+        self._fade_animation.stop()
+        if not self._fade_in_enabled or self._fade_duration_ms <= 0:
+            self.setWindowOpacity(1.0)
+            return
+
+        self.setWindowOpacity(0.0)
+        self._fade_animation.setDuration(self._fade_duration_ms)
+        self._fade_animation.setStartValue(0.0)
+        self._fade_animation.setEndValue(1.0)
+        self._fade_animation.start()
+
+    def setFadeInEnabled(self, enabled: bool) -> None:
+        """Mengaktifkan atau menonaktifkan animasi fade-in saat dialog muncul.
+
+        Args:
+            enabled: True untuk mengaktifkan fade-in, False untuk tampil instan.
+        """
+        self._fade_in_enabled = enabled
+
+    def isFadeInEnabled(self) -> bool:
+        """Mengembalikan status aktif animasi fade-in.
+
+        Returns:
+            True jika animasi fade-in aktif, False jika dinonaktifkan.
+        """
+        return self._fade_in_enabled
+
+    def setFadeInDuration(self, duration_ms: int) -> None:
+        """Menetapkan durasi animasi fade-in dalam milidetik.
+
+        Args:
+            duration_ms: Lama durasi animasi dalam milidetik (minimal 0).
+        """
+        self._fade_duration_ms = max(0, duration_ms)
+
+    def fadeInDuration(self) -> int:
+        """Mengembalikan durasi animasi fade-in saat ini dalam milidetik.
+
+        Returns:
+            Durasi animasi fade-in dalam milidetik.
+        """
+        return self._fade_duration_ms
+
+    def setSoundPreset(self, preset: MessageSoundPreset) -> None:
+        """Menetapkan preset suara yang diputar saat dialog ditampilkan.
+
+        Args:
+            preset: Enum MessageSoundPreset yang diinginkan.
+        """
+        self._sound_preset = preset
+
+    def soundPreset(self) -> MessageSoundPreset:
+        """Mengembalikan preset suara notifikasi yang sedang aktif.
+
+        Returns:
+            Enum MessageSoundPreset saat ini.
+        """
+        return self._sound_preset
+
     def setIcon(self, icon: QMessageBox.Icon) -> None:
         """Menetapkan ikon standar pesan dan menyelaraskan tema warna neon.
 
@@ -1475,6 +1651,17 @@ class CustomMessageBox(CustomDialog):
         """
         return self._clicked_button
 
+    def showEvent(self, event: QShowEvent) -> None:
+        """Memutar preset suara dan animasi fade-in ketika dialog pertama kali muncul.
+
+        Args:
+            event: Event kemunculan jendela dialog.
+        """
+        super().showEvent(event)
+        if not event.spontaneous():
+            _play_system_sound(self._sound_preset, self._icon)
+            self._start_fade_in()
+
     def reject(self) -> None:
         """Menutup dialog melalui perilaku escape button sesuai standar QMessageBox."""
         escape_btn = self._resolve_escape_button()
@@ -1545,6 +1732,9 @@ class CustomMessageBox(CustomDialog):
         text: str,
         buttons: QMessageBox.StandardButton,
         default_button: QMessageBox.StandardButton,
+        *,
+        fade_in: bool | None = None,
+        sound_preset: MessageSoundPreset | None = None,
     ) -> QMessageBox.StandardButton:
         """Menjalankan dialog pesan standar dan mengembalikan enum StandardButton.
 
@@ -1555,6 +1745,8 @@ class CustomMessageBox(CustomDialog):
             text: Isi pesan utama.
             buttons: Kombinasi tombol standar yang ditampilkan.
             default_button: Tombol default awal yang disorot.
+            fade_in: Override opsional untuk animasi fade-in.
+            sound_preset: Override opsional untuk preset suara.
 
         Returns:
             Enum QMessageBox.StandardButton sesuai tombol yang dipilih pengguna.
@@ -1564,7 +1756,15 @@ class CustomMessageBox(CustomDialog):
             if buttons != QMessageBox.StandardButton.NoButton
             else QMessageBox.StandardButton.Ok
         )
-        dialog = cls(icon, title, text, effective_buttons, parent)
+        dialog = cls(
+            icon,
+            title,
+            text,
+            effective_buttons,
+            parent,
+            fade_in=fade_in,
+            sound_preset=sound_preset,
+        )
         if default_button != QMessageBox.StandardButton.NoButton:
             dialog.setDefaultButton(default_button)
 
@@ -1587,6 +1787,9 @@ class CustomMessageBox(CustomDialog):
         text: str,
         buttons: QMessageBox.StandardButton = QMessageBox.StandardButton.Ok,
         defaultButton: QMessageBox.StandardButton = QMessageBox.StandardButton.NoButton,
+        *,
+        fade_in: bool | None = None,
+        sound_preset: MessageSoundPreset | None = None,
     ) -> QMessageBox.StandardButton:
         """Menampilkan dialog informasi bertema neon cyan-biru.
 
@@ -1596,6 +1799,8 @@ class CustomMessageBox(CustomDialog):
             text: Pesan informasi yang akan disampaikan.
             buttons: Kombinasi tombol standar yang ditampilkan.
             defaultButton: Tombol default yang disorot.
+            fade_in: Override opsional untuk animasi fade-in.
+            sound_preset: Override opsional untuk preset suara.
 
         Returns:
             Enum QMessageBox.StandardButton yang dipilih pengguna.
@@ -1607,6 +1812,8 @@ class CustomMessageBox(CustomDialog):
             text,
             buttons,
             defaultButton,
+            fade_in=fade_in,
+            sound_preset=sound_preset,
         )
 
     @classmethod
@@ -1617,6 +1824,9 @@ class CustomMessageBox(CustomDialog):
         text: str,
         buttons: QMessageBox.StandardButton = QMessageBox.StandardButton.Ok,
         defaultButton: QMessageBox.StandardButton = QMessageBox.StandardButton.NoButton,
+        *,
+        fade_in: bool | None = None,
+        sound_preset: MessageSoundPreset | None = None,
     ) -> QMessageBox.StandardButton:
         """Menampilkan dialog peringatan bertema neon amber-magenta.
 
@@ -1626,6 +1836,8 @@ class CustomMessageBox(CustomDialog):
             text: Pesan peringatan yang akan disampaikan.
             buttons: Kombinasi tombol standar yang ditampilkan.
             defaultButton: Tombol default yang disorot.
+            fade_in: Override opsional untuk animasi fade-in.
+            sound_preset: Override opsional untuk preset suara.
 
         Returns:
             Enum QMessageBox.StandardButton yang dipilih pengguna.
@@ -1637,6 +1849,8 @@ class CustomMessageBox(CustomDialog):
             text,
             buttons,
             defaultButton,
+            fade_in=fade_in,
+            sound_preset=sound_preset,
         )
 
     @classmethod
@@ -1647,6 +1861,9 @@ class CustomMessageBox(CustomDialog):
         text: str,
         buttons: QMessageBox.StandardButton = QMessageBox.StandardButton.Ok,
         defaultButton: QMessageBox.StandardButton = QMessageBox.StandardButton.NoButton,
+        *,
+        fade_in: bool | None = None,
+        sound_preset: MessageSoundPreset | None = None,
     ) -> QMessageBox.StandardButton:
         """Menampilkan dialog kesalahan kritis bertema neon rose-crimson.
 
@@ -1656,6 +1873,8 @@ class CustomMessageBox(CustomDialog):
             text: Pesan kesalahan kritis yang akan disampaikan.
             buttons: Kombinasi tombol standar yang ditampilkan.
             defaultButton: Tombol default yang disorot.
+            fade_in: Override opsional untuk animasi fade-in.
+            sound_preset: Override opsional untuk preset suara.
 
         Returns:
             Enum QMessageBox.StandardButton yang dipilih pengguna.
@@ -1667,6 +1886,8 @@ class CustomMessageBox(CustomDialog):
             text,
             buttons,
             defaultButton,
+            fade_in=fade_in,
+            sound_preset=sound_preset,
         )
 
     @classmethod
@@ -1679,6 +1900,9 @@ class CustomMessageBox(CustomDialog):
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         ),
         defaultButton: QMessageBox.StandardButton = QMessageBox.StandardButton.NoButton,
+        *,
+        fade_in: bool | None = None,
+        sound_preset: MessageSoundPreset | None = None,
     ) -> QMessageBox.StandardButton:
         """Menampilkan dialog konfirmasi pertanyaan bertema neon emerald-teal.
 
@@ -1688,6 +1912,8 @@ class CustomMessageBox(CustomDialog):
             text: Teks pertanyaan konfirmasi untuk pengguna.
             buttons: Kombinasi tombol standar (bawaan Yes dan No).
             defaultButton: Tombol default yang disorot.
+            fade_in: Override opsional untuk animasi fade-in.
+            sound_preset: Override opsional untuk preset suara.
 
         Returns:
             Enum QMessageBox.StandardButton yang dipilih pengguna.
@@ -1699,6 +1925,8 @@ class CustomMessageBox(CustomDialog):
             text,
             buttons,
             defaultButton,
+            fade_in=fade_in,
+            sound_preset=sound_preset,
         )
 
     @classmethod
@@ -1707,6 +1935,9 @@ class CustomMessageBox(CustomDialog):
         parent: QWidget | None,
         title: str,
         text: str,
+        *,
+        fade_in: bool | None = None,
+        sound_preset: MessageSoundPreset | None = None,
     ) -> None:
         """Menampilkan dialog ringkas tentang aplikasi bertema neon indigo.
 
@@ -1714,6 +1945,8 @@ class CustomMessageBox(CustomDialog):
             parent: Widget induk opsional.
             title: Judul jendela tentang aplikasi.
             text: Deskripsi atau informasi versi aplikasi.
+            fade_in: Override opsional untuk animasi fade-in.
+            sound_preset: Override opsional untuk preset suara.
         """
         dialog = cls(
             QMessageBox.Icon.NoIcon,
@@ -1721,6 +1954,8 @@ class CustomMessageBox(CustomDialog):
             text,
             QMessageBox.StandardButton.Ok,
             parent,
+            fade_in=fade_in,
+            sound_preset=sound_preset,
         )
         dialog.exec()
 
