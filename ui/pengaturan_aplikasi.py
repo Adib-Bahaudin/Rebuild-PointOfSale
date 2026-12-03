@@ -26,6 +26,7 @@ from core.system.printer.models import (
     PrinterInfo,
     PrinterMode,
 )
+from util.customtooltip import TooltipPosition, attach_tooltip, TooltipStyle
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
 SVG_APP_SETTINGS = (
@@ -99,9 +100,12 @@ class PengaturanAplikasiPage(QWidget):
             "Default cetak nota setiap transaksi (jika nonaktif: tanpa nota)",
             self,
         )
-        self._default_print_receipt_check.setToolTip(
+        self._default_print_receipt_tooltip = attach_tooltip(
+            self._default_print_receipt_check,
             "Centang agar opsi 'Cetak Nota Transaksi' di kasir aktif secara bawaan setiap transaksi. "
-            "Hilangkan centang untuk mode bawaan tanpa nota."
+            "Hilangkan centang untuk mode bawaan tanpa nota.",
+            position=TooltipPosition.TOP_LEFT,
+            style=TooltipStyle(max_width=1000)
         )
         self._auto_cut_check = QCheckBox(
             "Potong kertas otomatis (Auto-Cut ESC/POS)",
