@@ -4,9 +4,8 @@ Modul ini menyediakan antarmuka modal ringkas untuk mengelola informasi dasar
 layanan jasa serta daftar komposisi bahan baku (service_materials) yang akan
 memotong stok FIFO saat transaksi berlangsung.
 
-Tampilan dibangun ulang dengan ikon SVG inline, sakelar toggle kustom, kartu
-berwarna, dan tampilan kosong untuk tabel bahan. Logika validasi dan kontrak
-payload tidak berubah.
+Dialog memakai ikon SVG inline, sakelar toggle kustom, kartu berwarna, dan
+tampilan kosong untuk tabel bahan.
 """
 
 from __future__ import annotations
@@ -58,9 +57,6 @@ from util.helper.dialog_form_helper import show_inline_error
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
 
-# ---------------------------------------------------------------------------
-# Palet warna
-# ---------------------------------------------------------------------------
 class _C:
     """Konstanta palet warna dialog (turunan Catppuccin Mocha, lebih vivid)."""
 
@@ -78,7 +74,6 @@ class _C:
     PEACH = "#FAB387"
     PINK = "#F38BA8"
     TEAL = "#94E2D5"
-    SKY = "#89DCEB"
 
 
 def _rgba(hex_color: str, alpha: float) -> str:
@@ -118,9 +113,6 @@ def _mix(c1: QColor, c2: QColor, t: float) -> QColor:
 _ID_LOCALE = QLocale(QLocale.Language.Indonesian, QLocale.Country.Indonesia)
 
 
-# ---------------------------------------------------------------------------
-# Ikon SVG inline
-# ---------------------------------------------------------------------------
 _SVG_TEMPLATE = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
     'stroke="{color}" stroke-width="{stroke}" stroke-linecap="round" '
@@ -250,9 +242,6 @@ def _svg_file(name: str, color: str) -> str | None:
         return None
 
 
-# ---------------------------------------------------------------------------
-# Widget kustom
-# ---------------------------------------------------------------------------
 class _ToggleSwitch(QCheckBox):
     """Checkbox berbentuk sakelar toggle beranimasi (API tetap QCheckBox)."""
 
@@ -406,9 +395,6 @@ class _HoverIconButton(QPushButton):
         super().leaveEvent(event)
 
 
-# ---------------------------------------------------------------------------
-# Data
-# ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class MaterialItemOption:
     """Merepresentasikan satu pilihan barang bahan baku untuk layanan jasa.
@@ -505,9 +491,6 @@ class ServiceFormDialog(CustomDialog):
         self._connect_signals()
         self._refresh_materials_view()
 
-    # ------------------------------------------------------------------
-    # Penyusunan UI
-    # ------------------------------------------------------------------
     def _setup_ui(self) -> None:
         """Menyusun tata letak formulir yang padat, rapi, dan proporsional."""
         root_layout = QVBoxLayout()
@@ -1293,9 +1276,6 @@ class ServiceFormDialog(CustomDialog):
             qss = qss.replace(key, value)
         self.content_widget.setStyleSheet(qss)
 
-    # ------------------------------------------------------------------
-    # Data awal & sinyal
-    # ------------------------------------------------------------------
     def _load_initial_data(self) -> None:
         """Mengisi formulir dengan data edit layanan jasa apabila tersedia."""
         if self._edit_data is None:
@@ -1317,9 +1297,6 @@ class ServiceFormDialog(CustomDialog):
         self._cancel_btn.clicked.connect(self.reject)
         self._save_btn.clicked.connect(self._handle_save_clicked)
 
-    # ------------------------------------------------------------------
-    # Baris bahan baku
-    # ------------------------------------------------------------------
     def _pick_default_material_id(self) -> int | None:
         """Memilih ID barang pertama yang belum digunakan pada baris bahan baku.
 
@@ -1456,9 +1433,6 @@ class ServiceFormDialog(CustomDialog):
                 self._materials_table if count > 0 else self._materials_empty
             )
 
-    # ------------------------------------------------------------------
-    # Validasi & hasil
-    # ------------------------------------------------------------------
     def _show_error(self, message: str) -> None:
         """Menampilkan pesan kesalahan validasi secara inline di dalam dialog.
 

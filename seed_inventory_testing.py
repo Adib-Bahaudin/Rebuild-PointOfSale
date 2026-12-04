@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any, Optional
 
 from config import DEFAULT_DB_PATH
-from util.helper.database.init.inittransaksidatabase import TransaksiDatabaseInitializer
 from database.db_connection import create_sqlite_connection
 
 
@@ -1046,7 +1045,6 @@ class InventoryTestingSeeder:
         Returns:
             Dictionary berisi jumlah total baris yang tersimpan di tiap tabel utama.
         """
-        TransaksiDatabaseInitializer(db_path=self.db_path).initialize()
 
         with self._connect() as conn:
             category_map = self._seed_categories(conn)

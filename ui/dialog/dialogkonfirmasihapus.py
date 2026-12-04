@@ -87,7 +87,6 @@ class DialogKonfirmasiHapus(CustomDialog):
         super().__init__(parent)
         self._headline = headline
         self._description = description
-        self._confirm_text = confirm_button_text
 
         self.setWindowTitle(title)
         self.setFixedWidth(460)

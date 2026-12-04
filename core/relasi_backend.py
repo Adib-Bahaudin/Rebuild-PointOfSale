@@ -65,9 +65,7 @@ class _RelationTableSpec:
         relation_type: Jenis relasi ('customer' atau 'supplier').
         relation_table: Nama tabel master relasi.
         tx_table: Nama tabel transaksi utama (sales atau purchases).
-        payment_table: Nama tabel pembayaran transaksi.
         relation_fk_col: Nama kolom foreign key relasi pada tabel transaksi.
-        tx_fk_col: Nama kolom foreign key transaksi pada tabel pembayaran.
         tx_date_col: Nama kolom tanggal transaksi pada tabel transaksi.
         entity_label: Label entitas berbahasa Indonesia untuk pesan kesalahan.
     """
@@ -75,9 +73,7 @@ class _RelationTableSpec:
     relation_type: RelationType
     relation_table: str
     tx_table: str
-    payment_table: str
     relation_fk_col: str
-    tx_fk_col: str
     tx_date_col: str
     entity_label: str
 
@@ -375,9 +371,7 @@ TABLE_SPECS: Final[dict[RelationType, _RelationTableSpec]] = {
         relation_type="customer",
         relation_table="customers",
         tx_table="sales",
-        payment_table="sale_payments",
         relation_fk_col="customer_id",
-        tx_fk_col="sale_id",
         tx_date_col="sale_date",
         entity_label="Pelanggan",
     ),
@@ -385,9 +379,7 @@ TABLE_SPECS: Final[dict[RelationType, _RelationTableSpec]] = {
         relation_type="supplier",
         relation_table="suppliers",
         tx_table="purchases",
-        payment_table="purchase_payments",
         relation_fk_col="supplier_id",
-        tx_fk_col="purchase_id",
         tx_date_col="purchase_date",
         entity_label="Supplier",
     ),

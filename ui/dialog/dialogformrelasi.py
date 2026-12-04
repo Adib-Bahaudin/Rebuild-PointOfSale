@@ -287,7 +287,7 @@ def _primary_btn_style(start: str, end: str) -> str:
 class _ToggleSwitch(QCheckBox):
     """QCheckBox yang digambar sebagai sakelar geser (toggle switch).
 
-    Tetap merupakan QCheckBox sehingga isChecked/setChecked/toggled tidak berubah.
+    Mewarisi QCheckBox sehingga API isChecked/setChecked/toggled tetap tersedia.
     """
 
     _TRACK_W = 40
@@ -700,7 +700,6 @@ class RelationFormDialog(CustomDialog):
         """
         super().__init__(parent, titlebar_config=_TITLEBAR_CONFIG)
         self._relation_type = relation_type
-        self._profile = profile
         entity = "Pelanggan" if relation_type == "customer" else "Supplier"
         is_edit = profile is not None
 
@@ -1188,7 +1187,6 @@ class RelationArchiveConfirmDialog(CustomDialog):
             safe_row.addWidget(safe_text, 1)
             layout.addWidget(safe_card)
 
-        # ---------------- Tombol ----------------
         btn_row = QHBoxLayout()
         btn_row.setSpacing(10)
         btn_row.addStretch(1)

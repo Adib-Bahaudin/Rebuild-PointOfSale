@@ -10,8 +10,6 @@ from core.system.printer.models import PrinterConfig, ReceiptData
 
 ESC_INIT: bytes = b"\x1b\x40"
 ALIGN_LEFT: bytes = b"\x1b\x61\x00"
-ALIGN_CENTER: bytes = b"\x1b\x61\x01"
-ALIGN_RIGHT: bytes = b"\x1b\x61\x02"
 BOLD_ON: bytes = b"\x1b\x45\x01"
 BOLD_OFF: bytes = b"\x1b\x45\x00"
 DOUBLE_HEIGHT_ON: bytes = b"\x1d\x21\x01"

@@ -31,7 +31,6 @@ from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
 
 NEON_VIOLET = "#A78BFA"
-NEON_INDIGO = "#6366F1"
 NEON_CYAN = "#22D3EE"
 NEON_PINK = "#F472B6"
 NEON_GREEN = "#4ADE80"

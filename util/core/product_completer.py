@@ -55,7 +55,6 @@ class ProductSearchCompleter(QObject):
         self._max_items = max(1, int(max_items))
 
         self._all_products: list[CatalogProduct] = []
-        self._filtered_products: list[CatalogProduct] = []
         self._label_to_product: dict[str, CatalogProduct] = {}
         self._label_lower_to_product: dict[str, CatalogProduct] = {}
 
@@ -252,8 +251,6 @@ class ProductSearchCompleter(QObject):
             filtered.append(product)
             self._label_to_product[label] = product
             self._label_lower_to_product[label.lower()] = product
-
-        self._filtered_products = filtered
 
     def _update_suggestions(self, query: str, *, show_popup: bool = True) -> None:
         """Menyaring produk dari cache in-memory hingga max_items dan memperbarui popup."""

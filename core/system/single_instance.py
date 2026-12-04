@@ -45,7 +45,7 @@ def bring_window_to_front(window: QWidget) -> None:
             hwnd = int(window.winId())
             user32 = ctypes.windll.user32
             if user32.IsIconic(hwnd):
-                user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                user32.ShowWindow(hwnd, 9)
             user32.SetForegroundWindow(hwnd)
         except (AttributeError, OSError, ValueError):
             pass
@@ -123,7 +123,6 @@ class SingleInstanceGuard(QObject):
         """Mengirim sinyal aktivasi ke instans aplikasi yang sudah berjalan."""
         if sys.platform == "win32":
             try:
-                # Izinkan proses instans utama mengambil fokus foreground Windows.
                 ctypes.windll.user32.AllowSetForegroundWindow(-1)
             except (AttributeError, OSError):
                 pass

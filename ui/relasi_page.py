@@ -9,7 +9,6 @@ FramelessMainWindow dari customwindowtitlebar.
 from __future__ import annotations
 
 from dataclasses import dataclass
-import sys
 from typing import Literal
 
 from PySide6.QtCore import (

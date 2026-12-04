@@ -2,12 +2,12 @@
 
 Modul ini menyediakan antarmuka modal dua tab bergaya Catppuccin Mocha dengan
 ikon SVG inline, kartu formulir berwarna, badge status, dan tabel data yang
-rapi. Logika backend, sinyal, dan nilai kembalian tidak berubah.
+rapi. Operasi kategori dan satuan diteruskan ke ManajemenProdukBackend.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -27,7 +27,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
-    QSizePolicy,
     QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
@@ -44,9 +43,6 @@ from util.customdialog import CustomDialog
 from util.helper.svg_helper import render_svg_pixmap
 
 
-# ---------------------------------------------------------------------------
-# Palet warna (Catppuccin Mocha vivid)
-# ---------------------------------------------------------------------------
 class _C:
     """Konstanta palet warna dialog (Catppuccin Mocha, lebih vivid)."""
 
@@ -68,7 +64,6 @@ class _C:
     PINK = "#F38BA8"
     RED = "#F87171"
     TEAL = "#94E2D5"
-    SAPPHIRE = "#74C7EC"
 
 
 def _rgba(hex_color: str, alpha: float) -> str:
@@ -85,9 +80,6 @@ def _rgba(hex_color: str, alpha: float) -> str:
     return f"rgba({color.red()}, {color.green()}, {color.blue()}, {alpha:.2f})"
 
 
-# ---------------------------------------------------------------------------
-# Template & kamus SVG inline
-# ---------------------------------------------------------------------------
 _SVG_TEMPLATE = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
     'stroke="{color}" stroke-width="{stroke}" stroke-linecap="round" '
@@ -191,9 +183,6 @@ def _make_icon_badge(
     return badge
 
 
-# ---------------------------------------------------------------------------
-# Widget header banner bergradien
-# ---------------------------------------------------------------------------
 class _GradientBanner(QFrame):
     """Frame dengan latar gradien diagonal khas header dialog."""
 
@@ -229,16 +218,12 @@ class _GradientBanner(QFrame):
         painter.end()
 
 
-# ---------------------------------------------------------------------------
-# Dialog utama
-# ---------------------------------------------------------------------------
 class MasterCategoryUnitDialog(CustomDialog):
     """Dialog kustom dua tab bergaya Catppuccin Mocha untuk mengelola master kategori dan satuan.
 
     Menyediakan formulir tambah/edit inline yang terhubung ke tabel daftar
     kategori serta tabel daftar satuan agar pengelolaan master data cepat
-    dan padat informasi. Seluruh sinyal, properti, dan perilaku fungsional
-    tidak berubah dari versi sebelumnya.
+    dan padat informasi.
     """
 
     def __init__(
@@ -657,17 +642,12 @@ class MasterCategoryUnitDialog(CustomDialog):
 
     def _apply_styles(self) -> None:
         """Menerapkan lembar gaya QSS Catppuccin Mocha pada seluruh widget dialog."""
-        mauve_bg = _rgba(_C.MAUVE, 0.14)
-        mauve_border = _rgba(_C.MAUVE, 0.35)
         teal_bg = _rgba(_C.TEAL, 0.14)
-        teal_border = _rgba(_C.TEAL, 0.35)
         blue_sel = _rgba(_C.BLUE_DARK, 0.22)
         red_bg = _rgba(_C.RED, 0.14)
         red_border = _rgba(_C.RED, 0.35)
         edit_bg = _rgba(_C.BLUE_DARK, 0.14)
         edit_border = _rgba(_C.BLUE_DARK, 0.35)
-        green_bg = _rgba(_C.GREEN, 0.14)
-        green_border = _rgba(_C.GREEN, 0.30)
 
         self.content_widget.setStyleSheet(
             f"""

@@ -40,7 +40,6 @@ from ui.tambahstok import (
 from database.db_connection import create_sqlite_connection
 from util.helper.file_dialog_helper import get_default_downloads_dir
 from util.helper.formatrupiah import (
-    format_qty as format_quantity,
     format_rupiah,
 )
 

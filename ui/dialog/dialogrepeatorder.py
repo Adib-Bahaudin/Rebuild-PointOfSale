@@ -480,7 +480,6 @@ class RepeatOrderDialog(CustomDialog):
             parent: Widget induk opsional.
         """
         super().__init__(parent, titlebar_config=_TITLEBAR_CONFIG)
-        self._rows = history_rows
         self._selected_purchase_id: int | None = None
 
         self.setWindowTitle("Muat Ulang Nota Lama / Draft")

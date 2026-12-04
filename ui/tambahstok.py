@@ -1223,9 +1223,6 @@ class TambahStokPage(QWidget):
                 """
             )
 
-    def _update_tab_icons(self, active_index: int) -> None:
-        """Tidak diperlukan lagi — ikon pada QStackedWidget tidak ada. Dipertahankan untuk kompatibilitas sinyal."""
-
     @staticmethod
     def _apply_glow_effect(
         widget: QWidget,

@@ -16,10 +16,8 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
-    QLinearGradient,
     QPainter,
     QPaintEvent,
-    QPen,
     QRadialGradient,
 )
 from PySide6.QtWidgets import (
@@ -2261,79 +2259,3 @@ class PengaturanUserPage(QWidget):
     def _on_reauth_requested(self) -> None:
         """Memancarkan sinyal permintaan verifikasi ulang Super User."""
         self.superuser_reauth_requested.emit()
-
-
-def _load_preview_sample_data(page: PengaturanUserPage) -> None:
-    """Mengisi data contoh semata-mata untuk pratinjau visual mandiri.
-
-    Args:
-        page: Instance PengaturanUserPage yang akan ditampilkan.
-    """
-    now_epoch = int(datetime.now().timestamp())
-    page.set_users_data(
-        [
-            UserRecord(
-                user_id=1,
-                name="Owner Barokah",
-                role="SUPERUSER",
-                is_active=True,
-                created_at="2026-11-29 08:00:00",
-                updated_at="2026-11-29 08:00:00",
-            ),
-            UserRecord(
-                user_id=2,
-                name="Kasir Shift Pagi",
-                role="KASIR",
-                is_active=True,
-                created_at="2026-11-29 09:15:00",
-                updated_at="2026-11-29 09:15:00",
-            ),
-            UserRecord(
-                user_id=3,
-                name="Admin Stok",
-                role="ADMIN",
-                is_active=False,
-                created_at="2026-11-28 14:30:00",
-                updated_at="2026-11-29 10:05:00",
-            ),
-        ]
-    )
-    page.set_security_settings(
-        SecuritySettingsRecord(
-            max_failed_attempts=3,
-            base_lockout_seconds=60,
-        )
-    )
-    page.set_lockout_status(
-        LockoutStatusRecord(
-            failed_attempts=0,
-            lock_count=0,
-            locked_until=0,
-            last_failed_at=now_epoch - 3600,
-        )
-    )
-    page.set_login_logs(
-        [
-            LoginLogRecord(
-                log_id=12,
-                user_id=1,
-                user_name="Owner Barokah",
-                status="SUCCESS",
-                created_at=now_epoch - 180,
-            ),
-            LoginLogRecord(
-                log_id=11,
-                user_id=None,
-                user_name="Kunci Tidak Dikenal",
-                status="FAILED",
-                created_at=now_epoch - 950,
-            ),
-            LoginLogRecord(
-                log_id=10,
-                user_id=2,
-                user_name="Kasir Shift Pagi",
-                status="SUCCESS",
-                created_at=now_epoch - 7200,
-            ),
-        ]
-    )

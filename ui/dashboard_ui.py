@@ -499,7 +499,6 @@ class TransactionHeader(QWidget):
         super().__init__(parent)
         self._allow_custom_date: bool = allow_custom_date
         self.sale_datetime_edit: QDateTimeEdit | None = None
-        self.reset_date_btn: QPushButton | None = None
         self._setup_ui(user_name, user_role)
 
     def _setup_ui(self, user_name: str, user_role: str) -> None:
@@ -766,7 +765,6 @@ class TransactionHeader(QWidget):
         reset_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         reset_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         reset_btn.clicked.connect(self.reset_sale_datetime_to_now)
-        self.reset_date_btn = reset_btn
 
         input_row.addWidget(datetime_edit)
         input_row.addWidget(reset_btn)

@@ -292,26 +292,6 @@ class DialogBonus(CustomDialog):
         """
         return self._result_value
 
-    def get_nominal_value(self) -> int:
-        """Mengembalikan nilai diskon jika jenis diskon adalah nominal.
-
-        Returns:
-            Nominal diskon rupiah atau 0 jika jenis diskon bukan nominal.
-        """
-        if self._discount_type == "nominal":
-            return int(self._result_value)
-        return 0
-
-    def get_percent_value(self) -> float:
-        """Mengembalikan nilai persentase diskon jika jenis diskon adalah persen.
-
-        Returns:
-            Persentase diskon atau 0.0 jika jenis diskon bukan persentase.
-        """
-        if self._discount_type == "percent":
-            return self._result_value
-        return 0.0
-
     @classmethod
     def get_bonus(
         cls,

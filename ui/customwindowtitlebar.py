@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import ctypes
-import ctypes.wintypes
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -20,7 +18,6 @@ from PySide6.QtCore import (
     QRect,
     QSize,
     Qt,
-    QAbstractAnimation,
 )
 from PySide6.QtGui import (
     QCloseEvent,
@@ -687,7 +684,6 @@ class FramelessMainWindow(QMainWindow):
         """
         super().__init__(parent)
         self.setWindowTitle(page_title)
-        self._transition_anim: Optional[QAbstractAnimation] = None
         self.setWindowFlags(
             Qt.WindowType.Window
             | Qt.WindowType.FramelessWindowHint
@@ -733,56 +729,15 @@ class FramelessMainWindow(QMainWindow):
         app = QApplication.instance()
         if app is not None:
             app.installEventFilter(self)
-        self._show_initial_window_state()
 
-    def _is_taskbar_visible(self) -> bool:
-        """Mendeteksi apakah taskbar Windows saat ini terlihat (tidak disembunyikan).
+    def show_initial_state(self) -> None:
+        """Menampilkan jendela dalam kondisi awal secara maximized.
 
-        Menggunakan Windows Shell API (SHAppBarMessage + ABM_GETTASKBARPOS)
-        untuk mendapatkan posisi dan ukuran taskbar. Jika lebar atau tinggi
-        taskbar adalah nol, dianggap taskbar sedang dalam kondisi auto-hide
-        atau tidak terdeteksi.
-
-        Returns:
-            True jika taskbar terdeteksi dan memiliki ukuran > 0, False jika tidak.
+        Mode maximized dipilih agar Windows tetap mengelola area kerja dan
+        taskbar. Mode fullscreen sengaja tidak digunakan karena dapat menutupi
+        taskbar sehingga ikon aplikasi di taskbar ikut hilang.
         """
-        try:
-            class APPBARDATA(ctypes.Structure):
-                """Struktur data Windows API untuk membaca posisi dan ukuran taskbar."""
-
-                _fields_ = [
-                    ("cbSize", ctypes.wintypes.DWORD),
-                    ("hWnd", ctypes.wintypes.HWND),
-                    ("uCallbackMessage", ctypes.wintypes.UINT),
-                    ("uEdge", ctypes.wintypes.UINT),
-                    ("rc", ctypes.wintypes.RECT),
-                    ("lParam", ctypes.wintypes.LPARAM),
-                ]
-
-            ABM_GETTASKBARPOS = 0x00000005
-            abd = APPBARDATA()
-            abd.cbSize = ctypes.sizeof(abd)
-            result = ctypes.windll.shell32.SHAppBarMessage(ABM_GETTASKBARPOS, ctypes.byref(abd))
-            if not result:
-                return False
-            width = abd.rc.right - abd.rc.left
-            height = abd.rc.bottom - abd.rc.top
-            return width > 0 and height > 0
-        except Exception:
-            return False
-
-    def _show_initial_window_state(self) -> None:
-        """Menampilkan jendela dalam kondisi awal.
-
-        Jika taskbar Windows terdeteksi dan terlihat, jendela ditampilkan
-        dalam mode maximized agar tidak menutupi taskbar. Jika taskbar tidak
-        terdeteksi (mis. dalam kondisi auto-hide atau tersembunyi), jendela
-        ditampilkan dalam mode fullscreen.
-        """
-        if self._is_taskbar_visible():
-            self.showMaximized()
-        else:
-            self.showFullScreen()
+        self.showMaximized()
 
     def set_content_widget(self, widget: QWidget) -> None:
         """Menetapkan widget konten aplikasi di bawah area Custom Title Bar.

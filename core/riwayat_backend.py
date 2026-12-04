@@ -41,12 +41,6 @@ SEARCH_DEBOUNCE_MS: int = 300
 ALL_METHODS_LABEL: str = "Semua Metode"
 ALL_STATUSES_LABEL: str = "Semua Status"
 
-PAYMENT_STATUS_FILTER_MAP: dict[str, str] = {
-    "Lunas": "PAID",
-    "Cicilan": "PARTIAL",
-    "Belum Lunas": "UNPAID",
-}
-
 
 @dataclass(frozen=True)
 class DateRange:

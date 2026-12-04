@@ -1,8 +1,8 @@
 """Modul dialog antarmuka pengguna untuk pembayaran hutang atau cicilan transaksi.
 
-Tampilan dibangun ulang dengan ikon SVG inline, kartu ringkasan berwarna,
-progress pelunasan, pemilih metode bayar bergaya segmen, dan tabel riwayat
-read-only. Logika validasi, properti hasil, dan pencatatan log tidak berubah.
+Dialog memakai ikon SVG inline, kartu ringkasan berwarna, progress pelunasan,
+pemilih metode bayar bergaya segmen, dan tabel riwayat read-only. Validasi
+input serta pencatatan pembayaran dilakukan melalui backend relasi.
 """
 
 from __future__ import annotations
@@ -936,7 +936,6 @@ class DialogBayarHutang(CustomDialog):
         table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         table.setMinimumHeight(92)
 
-        # Read-only penuh: tanpa edit, tanpa seleksi, tanpa fokus/drag.
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         table.setFocusPolicy(Qt.FocusPolicy.NoFocus)

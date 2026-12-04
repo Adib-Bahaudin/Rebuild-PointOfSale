@@ -4,9 +4,8 @@ Modul ini menyediakan kelas TransactionDetailDialog sebagai dialog modal untuk
 menampilkan metadata faktur, daftar barang dan jasa, rincian nominal, status
 pelunasan, serta tombol cetak struk.
 
-Tampilan dibangun ulang dengan ikon SVG inline, kartu berwarna, dan tabel
-read-only bergaya kustom. Logika sinyal, callback pembayaran, dan pembaruan
-detail tidak berubah.
+Dialog memakai ikon SVG inline, kartu berwarna, dan tabel read-only bergaya
+kustom untuk menyajikan detail transaksi.
 """
 
 from __future__ import annotations
@@ -14,8 +13,8 @@ from __future__ import annotations
 import logging
 from typing import Callable
 
-from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QEnterEvent, QFont, QIcon, QImageWriter, QPainter, QPixmap
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QEnterEvent, QFont, QIcon, QImageWriter, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,

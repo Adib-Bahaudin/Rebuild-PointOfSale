@@ -43,7 +43,6 @@ from ui.customwindowtitlebar import ButtonIconPaths, TitleBarButton
 _DEFAULT_BORDER_COLOR = "#313244"
 _CARD_RADIUS = 14
 
-# Pasangan warna gradasi per jenis input: (awal, akhir).
 _ACCENTS: dict[str, tuple[str, str]] = {
     "text": ("#22D3EE", "#6C8CFF"),
     "multiline": ("#8B93FF", "#D47CFF"),
@@ -53,7 +52,6 @@ _ACCENTS: dict[str, tuple[str, str]] = {
     "password": ("#FF6B8B", "#FFB03A"),
 }
 
-# Isi ikon badge (kanvas 24x24, digambar dengan garis).
 _BADGE_GLYPHS: dict[str, str] = {
     "text": '<path d="M5 7V5h10v2M10 5v14M8 19h4M18 9v10M16.5 9h3M16.5 19h3"/>',
     "multiline": '<path d="M4 6h16M4 10.5h16M4 15h16M4 19.5h9"/>',
@@ -161,7 +159,6 @@ class _NeonCard(QFrame):
         painter.setBrush(QColor("#181825"))
         painter.drawRoundedRect(rect, _CARD_RADIUS, _CARD_RADIUS)
 
-        # Pendar lembut di pojok kiri atas dan kanan bawah.
         for center, color, alpha in (
             (rect.topLeft(), start, 70),
             (rect.bottomRight(), end, 45),
@@ -175,7 +172,6 @@ class _NeonCard(QFrame):
             painter.setBrush(QBrush(glow))
             painter.drawRoundedRect(rect, _CARD_RADIUS, _CARD_RADIUS)
 
-        # Garis pemisah header yang memudar ke kanan.
         y = self.header_height + 1.0
         line = QLinearGradient(QPointF(0, y), QPointF(rect.width(), y))
         faded = QColor(end)
@@ -398,7 +394,6 @@ class CustomInputDialog(QDialog):
         self.setObjectName("CustomInputDialog")
         self.setStyleSheet("QDialog#CustomInputDialog { background: transparent; }")
 
-        # Warna tepi buatan sendiri tetap dihormati; jika bawaan, pakai gradasi.
         custom_border_color = border_color
         if custom_border_color is None and self.BORDER_COLOR != _DEFAULT_BORDER_COLOR:
             custom_border_color = self.BORDER_COLOR
@@ -446,7 +441,6 @@ class CustomInputDialog(QDialog):
         container_layout.setSpacing(0)
         container_layout.addWidget(self._title_bar)
         container_layout.addLayout(body_layout)
-        # Lebar minimum lewat strut agar label panjang tetap bisa melebarkan dialog.
         container_layout.addStrut(436)
 
         outer_layout = QVBoxLayout(self)
@@ -720,7 +714,7 @@ class CustomInputDialog(QDialog):
 
     def _prepare_appearance(self) -> None:
         """Menyiapkan tampilan sebelum ukuran jendela dihitung oleh Qt."""
-        self._input_dialog.sizeHint()  # memastikan widget internal sudah dibuat
+        self._input_dialog.sizeHint()
         inner_layout = self._input_dialog.layout()
         if inner_layout is not None:
             inner_layout.setContentsMargins(0, 0, 0, 0)

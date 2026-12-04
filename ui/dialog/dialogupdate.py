@@ -273,7 +273,6 @@ class DialogUpdateWajib(CustomDialog):
         self._status_badge.setObjectName("badgeText")
         self._status_badge.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         badge_layout.addWidget(self._status_badge)
-        self._badge_container = badge_container
 
         badge_row = QHBoxLayout()
         badge_row.setContentsMargins(0, 0, 0, 0)

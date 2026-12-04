@@ -15,9 +15,9 @@ import traceback
 from types import TracebackType
 
 from PySide6.QtCore import (
+    QAbstractAnimation,
     QCoreApplication,
     QEasingCurve,
-    QParallelAnimationGroup,
     QPropertyAnimation,
 )
 from PySide6.QtGui import QIcon
@@ -197,20 +197,29 @@ def main() -> int:
     active_user_id: int | None = None
 
     def animate_window_transition(show_win: QWidget, hide_win: QWidget) -> None:
-        """Menjalankan animasi transisi fade-in dan fade-out antar jendela.
+        """Menjalankan animasi transisi antar jendela tanpa frame kosong.
+
+        Jendela tujuan ditampilkan terlebih dahulu dalam keadaan maximized dan
+        opasitas penuh, lalu jendela lama yang berada di atasnya dipudarkan.
+        Pendekatan ini mencegah layar menjadi hitam ketika kedua jendela
+        sempat berada pada opasitas mendekati nol secara bersamaan.
 
         Jendela sumber hanya disembunyikan (hide) agar cache halaman tetap terjaga.
         """
-        show_win.setWindowOpacity(0.0)
-        show_win.show()
+        previous_anim = getattr(show_win, "transition_anim", None)
+        if (
+            previous_anim is not None
+            and previous_anim.state() == QAbstractAnimation.State.Running
+        ):
+            previous_anim.stop()
+
+        hide_win.setWindowOpacity(1.0)
+        show_win.setWindowOpacity(1.0)
+        show_win.showMaximized()
         show_win.raise_()
         show_win.activateWindow()
 
-        fade_in = QPropertyAnimation(show_win, b"windowOpacity", show_win)
-        fade_in.setDuration(250)
-        fade_in.setStartValue(0.0)
-        fade_in.setEndValue(1.0)
-        fade_in.setEasingCurve(QEasingCurve.Type.OutCubic)
+        hide_win.raise_()
 
         fade_out = QPropertyAnimation(hide_win, b"windowOpacity", show_win)
         fade_out.setDuration(200)
@@ -218,13 +227,16 @@ def main() -> int:
         fade_out.setEndValue(0.0)
         fade_out.setEasingCurve(QEasingCurve.Type.InCubic)
 
-        anim_group = QParallelAnimationGroup(show_win)
-        anim_group.addAnimation(fade_in)
-        anim_group.addAnimation(fade_out)
-        anim_group.finished.connect(hide_win.hide)
+        def finish_transition() -> None:
+            hide_win.hide()
+            hide_win.setWindowOpacity(1.0)
+            show_win.raise_()
+            show_win.activateWindow()
 
-        setattr(show_win, "transition_anim", anim_group)
-        anim_group.start()
+        fade_out.finished.connect(finish_transition)
+
+        setattr(show_win, "transition_anim", fade_out)
+        fade_out.start()
 
     def on_logout_requested() -> None:
         """Menangani tombol keluar di sidebar dengan kembali ke halaman login."""
@@ -364,7 +376,7 @@ def main() -> int:
     single_instance.activation_requested.connect(activate_active_window)
 
     window.set_content_widget(login_page)
-    window.show()
+    window.show_initial_state()
 
     if auto_restore_result is not None and auto_restore_result.is_success:
         show_toast(

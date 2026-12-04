@@ -4,9 +4,8 @@ Modul ini menyediakan antarmuka modal ringkas untuk mengelola data dasar
 barang, variasi multi-satuan jual (item_units), serta input stok awal opsional
 untuk layer FIFO tanpa menyertakan logika query basis data secara langsung.
 
-Tampilan dibangun ulang dengan ikon SVG inline, kontrol toggle/radio yang
-digambar kustom, serta palet warna yang lebih hidup. Logika validasi dan
-kontrak payload tidak berubah.
+Dialog memakai ikon SVG inline, kontrol toggle/radio yang digambar kustom,
+serta palet warna yang lebih hidup.
 """
 
 from __future__ import annotations
@@ -84,7 +83,6 @@ class _C:
     SUBTEXT = "#A6ADC8"
     MUTED = "#7F849C"
     BLUE = "#89B4FA"
-    BLUE_STRONG = "#3B82F6"
     MAUVE = "#CBA6F7"
     GREEN = "#A6E3A1"
     PEACH = "#FAB387"
