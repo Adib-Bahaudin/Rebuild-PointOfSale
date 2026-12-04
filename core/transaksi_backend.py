@@ -200,6 +200,27 @@ class TransactionResult:
     note: str = ""
 
 
+@dataclass(frozen=True)
+class _FifoLayer:
+    """Representasi internal satu layer persediaan untuk simulasi ulang FIFO."""
+
+    id: int
+    received_qty: float
+    remaining_qty: float
+    unit_cost: float
+    received_dt: datetime
+
+
+@dataclass(frozen=True)
+class _FifoMovement:
+    """Representasi internal satu mutasi keluar stok untuk simulasi ulang FIFO."""
+
+    id: int
+    quantity_out: float
+    movement_date: str
+    movement_dt: datetime
+
+
 class TransactionRepository:
     """Mengelola operasi pembacaan katalog dan penyimpanan transaksi FIFO ke SQLite.
 
@@ -683,7 +704,62 @@ class TransactionRepository:
         cleaned_note = user_note.strip()
         return cleaned_note if cleaned_note else None
 
-    def _allocate_fifo_stock(
+    @staticmethod
+    def _parse_movement_datetime(raw_value: str) -> datetime:
+        """Mengurai string timestamp database menjadi objek datetime naive untuk pembandingan."""
+        cleaned = raw_value.strip()
+        try:
+            parsed = datetime.fromisoformat(cleaned)
+            return parsed.replace(tzinfo=None) if parsed.tzinfo is not None else parsed
+        except ValueError:
+            for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+                try:
+                    return datetime.strptime(cleaned, fmt)
+                except ValueError:
+                    continue
+        return datetime.min
+
+    @staticmethod
+    def _get_item_label(conn: sqlite3.Connection, item_id: int) -> str:
+        """Mengambil label nama dan SKU barang untuk pesan error stok."""
+        item_row = conn.execute(
+            "SELECT sku, name FROM items WHERE id = ?;",
+            (item_id,),
+        ).fetchone()
+        if item_row is not None:
+            return f"{item_row['name']} ({item_row['sku']})"
+        return f"Item ID {item_id}"
+
+    def _has_subsequent_fifo_events(
+        self,
+        conn: sqlite3.Connection,
+        item_id: int,
+        target_dt: datetime,
+    ) -> bool:
+        """Memeriksa apakah ada layer masuk atau mutasi keluar setelah target_dt."""
+        layer_rows = conn.execute(
+            "SELECT received_at FROM inventory_layers WHERE item_id = ?;",
+            (item_id,),
+        ).fetchall()
+        for row in layer_rows:
+            if self._parse_movement_datetime(str(row["received_at"])) > target_dt:
+                return True
+
+        movement_rows = conn.execute(
+            """
+            SELECT movement_date
+            FROM stock_movements
+            WHERE item_id = ? AND quantity_out > 0;
+            """,
+            (item_id,),
+        ).fetchall()
+        for row in movement_rows:
+            if self._parse_movement_datetime(str(row["movement_date"])) > target_dt:
+                return True
+
+        return False
+
+    def _insert_stock_out_movement(
         self,
         conn: sqlite3.Connection,
         item_id: int,
@@ -693,48 +769,8 @@ class TransactionRepository:
         notes: str,
         sale_detail_id: Optional[int] = None,
         sale_detail_material_id: Optional[int] = None,
-    ) -> None:
-        """Memotong stok berdasarkan prinsip FIFO dan mencatat pergerakan serta alokasi biaya.
-
-        Args:
-            conn: Koneksi aktif database SQLite dalam transaksi berjalan.
-            item_id: ID barang yang stoknya akan dikurangi.
-            required_qty: Jumlah pengurangan stok dalam satuan dasar.
-            movement_type: Jenis pergerakan stok, misalnya 'SALE' atau 'SERVICE_MATERIAL'.
-            movement_date: Tanggal dan waktu pergerakan stok.
-            notes: Catatan referensi pergerakan stok.
-            sale_detail_id: ID referensi sale_details jika pengurangan berasal dari penjualan barang.
-            sale_detail_material_id: ID referensi sale_detail_materials jika berasal dari bahan jasa.
-
-        Raises:
-            InsufficientStockError: Jika total sisa stok di seluruh layer FIFO tidak mencukupi.
-        """
-        layers = conn.execute(
-            """
-            SELECT id, remaining_qty, unit_cost
-            FROM inventory_layers
-            WHERE item_id = ? AND remaining_qty > 0
-            ORDER BY received_at ASC, id ASC;
-            """,
-            (item_id,),
-        ).fetchall()
-
-        total_available = sum(float(layer["remaining_qty"]) for layer in layers)
-        if total_available + 1e-9 < required_qty:
-            item_row = conn.execute(
-                "SELECT sku, name FROM items WHERE id = ?;",
-                (item_id,),
-            ).fetchone()
-            item_label = (
-                f"{item_row['name']} ({item_row['sku']})"
-                if item_row is not None
-                else f"Item ID {item_id}"
-            )
-            raise InsufficientStockError(
-                f"Stok '{item_label}' tidak mencukupi. "
-                f"Dibutuhkan: {required_qty:g}, tersedia: {total_available:g}."
-            )
-
+    ) -> int:
+        """Menyisipkan baris mutasi stok keluar dan mengembalikan ID barunya."""
         movement_cursor = conn.execute(
             """
             INSERT INTO stock_movements (
@@ -760,7 +796,245 @@ class TransactionRepository:
                 notes,
             ),
         )
-        stock_movement_id = self._require_lastrowid(movement_cursor, "stock_movements")
+        return self._require_lastrowid(movement_cursor, "stock_movements")
+
+    def _replay_item_fifo_allocations(
+        self,
+        conn: sqlite3.Connection,
+        item_id: int,
+        new_movement_id: int,
+        new_movement_date: str,
+    ) -> None:
+        """Menghitung ulang seluruh alokasi FIFO item berdasarkan urutan kronologis."""
+        raw_layers = conn.execute(
+            """
+            SELECT id, received_qty, remaining_qty, unit_cost, received_at
+            FROM inventory_layers
+            WHERE item_id = ?
+            ORDER BY received_at ASC, id ASC;
+            """,
+            (item_id,),
+        ).fetchall()
+
+        sorted_layers = sorted(
+            [
+                _FifoLayer(
+                    id=int(layer["id"]),
+                    received_qty=float(layer["received_qty"]),
+                    remaining_qty=float(layer["remaining_qty"]),
+                    unit_cost=float(layer["unit_cost"]),
+                    received_dt=self._parse_movement_datetime(str(layer["received_at"])),
+                )
+                for layer in raw_layers
+            ],
+            key=lambda layer: (layer.received_dt, layer.id),
+        )
+
+        allocated_rows = conn.execute(
+            """
+            SELECT sia.inventory_layer_id, COALESCE(SUM(sia.quantity), 0) AS allocated_qty
+            FROM stock_issue_allocations sia
+            JOIN stock_movements sm ON sm.id = sia.stock_movement_id
+            WHERE sm.item_id = ? AND sm.quantity_out > 0
+            GROUP BY sia.inventory_layer_id;
+            """,
+            (item_id,),
+        ).fetchall()
+        allocated_map: dict[int, float] = {
+            int(row["inventory_layer_id"]): float(row["allocated_qty"])
+            for row in allocated_rows
+        }
+
+        layer_available: dict[int, float] = {}
+        for layer in sorted_layers:
+            layer_id = layer.id
+            received_qty = layer.received_qty
+            tracked_allocated = allocated_map.get(layer_id, 0.0)
+            untracked_used = max(
+                0.0,
+                received_qty - layer.remaining_qty - tracked_allocated,
+            )
+            if untracked_used <= 1e-9:
+                untracked_used = 0.0
+            layer_available[layer_id] = max(0.0, received_qty - untracked_used)
+
+        raw_movements = conn.execute(
+            """
+            SELECT id, quantity_out, movement_date
+            FROM stock_movements
+            WHERE item_id = ? AND quantity_out > 0
+            ORDER BY movement_date ASC, id ASC;
+            """,
+            (item_id,),
+        ).fetchall()
+        sorted_movements = sorted(
+            [
+                _FifoMovement(
+                    id=int(mov["id"]),
+                    quantity_out=float(mov["quantity_out"]),
+                    movement_date=str(mov["movement_date"]),
+                    movement_dt=self._parse_movement_datetime(str(mov["movement_date"])),
+                )
+                for mov in raw_movements
+            ],
+            key=lambda mov: (mov.movement_dt, mov.id),
+        )
+
+        new_allocations: list[tuple[int, int, float, float, float]] = []
+        for mov in sorted_movements:
+            mov_id = mov.id
+            needed = mov.quantity_out
+            mov_dt = mov.movement_dt
+
+            eligible_layers = [
+                layer
+                for layer in sorted_layers
+                if layer.received_dt <= mov_dt and layer_available[layer.id] > 1e-9
+            ]
+            total_available = sum(layer_available[layer.id] for layer in eligible_layers)
+            if total_available + 1e-9 < needed:
+                item_label = self._get_item_label(conn, item_id)
+                if mov_id == new_movement_id:
+                    raise InsufficientStockError(
+                        f"Stok '{item_label}' pada {new_movement_date} tidak mencukupi. "
+                        f"Dibutuhkan: {needed:g}, tersedia hingga tanggal tersebut: {total_available:g}."
+                    )
+                raise InsufficientStockError(
+                    f"Transaksi historis menyebabkan stok '{item_label}' tidak mencukupi "
+                    f"untuk mutasi keluar pada {mov.movement_date} "
+                    f"(dibutuhkan: {needed:g}, tersedia: {total_available:g})."
+                )
+
+            remaining_to_issue = needed
+            for layer in eligible_layers:
+                if remaining_to_issue <= 1e-9:
+                    break
+                layer_id = layer.id
+                avail = layer_available[layer_id]
+                take_qty = min(avail, remaining_to_issue)
+                new_rem = max(0.0, avail - take_qty)
+                if new_rem <= 1e-9:
+                    new_rem = 0.0
+                layer_available[layer_id] = new_rem
+
+                unit_cost = layer.unit_cost
+                new_allocations.append(
+                    (mov_id, layer_id, take_qty, unit_cost, take_qty * unit_cost)
+                )
+                remaining_to_issue -= take_qty
+
+        conn.execute(
+            """
+            DELETE FROM stock_issue_allocations
+            WHERE stock_movement_id IN (
+                SELECT id
+                FROM stock_movements
+                WHERE item_id = ? AND quantity_out > 0
+            );
+            """,
+            (item_id,),
+        )
+        conn.executemany(
+            """
+            INSERT INTO stock_issue_allocations (
+                stock_movement_id,
+                inventory_layer_id,
+                quantity,
+                unit_cost,
+                subtotal_cost
+            )
+            VALUES (?, ?, ?, ?, ?);
+            """,
+            new_allocations,
+        )
+        conn.executemany(
+            """
+            UPDATE inventory_layers
+            SET remaining_qty = ?
+            WHERE id = ?;
+            """,
+            [(layer_available[layer.id], layer.id) for layer in sorted_layers],
+        )
+
+    def _allocate_fifo_stock(
+        self,
+        conn: sqlite3.Connection,
+        item_id: int,
+        required_qty: float,
+        movement_type: str,
+        movement_date: str,
+        notes: str,
+        sale_detail_id: Optional[int] = None,
+        sale_detail_material_id: Optional[int] = None,
+    ) -> None:
+        """Memotong stok berdasarkan prinsip FIFO dan mencatat pergerakan serta alokasi biaya.
+
+        Jika transaksi dimasukkan dengan tanggal historis sebelum layer stok atau mutasi
+        keluar lain yang sudah tercatat, seluruh alokasi FIFO untuk item tersebut akan
+        dihitung ulang secara kronologis agar HPP historis tetap akurat.
+
+        Args:
+            conn: Koneksi aktif database SQLite dalam transaksi berjalan.
+            item_id: ID barang yang stoknya akan dikurangi.
+            required_qty: Jumlah pengurangan stok dalam satuan dasar.
+            movement_type: Jenis pergerakan stok, misalnya 'SALE' atau 'SERVICE_MATERIAL'.
+            movement_date: Tanggal dan waktu pergerakan stok.
+            notes: Catatan referensi pergerakan stok.
+            sale_detail_id: ID referensi sale_details jika pengurangan berasal dari penjualan barang.
+            sale_detail_material_id: ID referensi sale_detail_materials jika berasal dari bahan jasa.
+
+        Raises:
+            InsufficientStockError: Jika total sisa stok di seluruh layer FIFO yang tersedia
+                secara kronologis tidak mencukupi.
+        """
+        target_dt = self._parse_movement_datetime(movement_date)
+        if self._has_subsequent_fifo_events(conn, item_id, target_dt):
+            stock_movement_id = self._insert_stock_out_movement(
+                conn=conn,
+                item_id=item_id,
+                required_qty=required_qty,
+                movement_type=movement_type,
+                movement_date=movement_date,
+                notes=notes,
+                sale_detail_id=sale_detail_id,
+                sale_detail_material_id=sale_detail_material_id,
+            )
+            self._replay_item_fifo_allocations(
+                conn=conn,
+                item_id=item_id,
+                new_movement_id=stock_movement_id,
+                new_movement_date=movement_date,
+            )
+            return
+
+        layers = conn.execute(
+            """
+            SELECT id, remaining_qty, unit_cost
+            FROM inventory_layers
+            WHERE item_id = ? AND remaining_qty > 0
+            ORDER BY received_at ASC, id ASC;
+            """,
+            (item_id,),
+        ).fetchall()
+
+        total_available = sum(float(layer["remaining_qty"]) for layer in layers)
+        if total_available + 1e-9 < required_qty:
+            item_label = self._get_item_label(conn, item_id)
+            raise InsufficientStockError(
+                f"Stok '{item_label}' tidak mencukupi. "
+                f"Dibutuhkan: {required_qty:g}, tersedia: {total_available:g}."
+            )
+
+        stock_movement_id = self._insert_stock_out_movement(
+            conn=conn,
+            item_id=item_id,
+            required_qty=required_qty,
+            movement_type=movement_type,
+            movement_date=movement_date,
+            notes=notes,
+            sale_detail_id=sale_detail_id,
+            sale_detail_material_id=sale_detail_material_id,
+        )
 
         remaining_to_issue = required_qty
         for layer in layers:
