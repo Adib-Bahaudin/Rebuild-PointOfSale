@@ -34,6 +34,7 @@ from config import (
     ensure_app_directories,
     get_asset_path,
 )
+from core.system.backup_backend import AutoUpdateBackupManager
 from core.system.logging_config import setup_logging
 from core.system.login_auth import LoginAuthService
 from core.system.single_instance import SingleInstanceGuard, bring_window_to_front
@@ -53,7 +54,8 @@ from util.core.user_helper import create_connected_pengaturan_user_page
 from util.core.pengaturan_aplikasi_helper import (
     create_connected_pengaturan_aplikasi_page,
 )
-from util.helper.database.initdatabase import InitDatabase
+from database.initdatabase import InitDatabase
+from util.custommessagebox import CustomMessageBox
 from util.helper.toast_helper import show_toast
 from util.ui.MainShell import MainShell
 from util.ui.scrollbar_manager import GlobalScrollBarManager
@@ -162,6 +164,23 @@ def main() -> int:
 
     GlobalScrollBarManager(app)
 
+    auto_restore_manager = AutoUpdateBackupManager(db_path=DEFAULT_DB_PATH)
+    auto_restore_result = auto_restore_manager.process_post_update_restore(
+        APP_VERSION
+    )
+    if auto_restore_result is not None and not auto_restore_result.is_success:
+        CustomMessageBox.critical(
+            None,
+            "Auto Restore Database Gagal",
+            (
+                f"{auto_restore_result.message}\n\n"
+                "File backup tanpa enkripsi tetap dipertahankan agar data Anda tidak hilang."
+            ),
+        )
+        if not DEFAULT_DB_PATH.exists():
+            single_instance.release()
+            return 1
+
     db_init = InitDatabase(DEFAULT_DB_PATH)
     db_init.run()
 
@@ -268,6 +287,7 @@ def main() -> int:
                 lambda: create_connected_riwayat_page(
                     db_path=DEFAULT_DB_PATH,
                     cashier_name=user_name,
+                    user_role=user_role,
                 ),
                 title="Riwayat Transaksi",
             )
@@ -345,6 +365,16 @@ def main() -> int:
 
     window.set_content_widget(login_page)
     window.show()
+
+    if auto_restore_result is not None and auto_restore_result.is_success:
+        show_toast(
+            parent=window,
+            title="Auto Restore Database Selesai",
+            message="Database berhasil dipulihkan dan dikunci kembali pasca-update.",
+            is_success=True,
+            duration_ms=4500,
+            border_radius=5,
+        )
 
     logger.info("Jendela utama ditampilkan, event loop dimulai")
     try:

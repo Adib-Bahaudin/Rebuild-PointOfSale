@@ -6,8 +6,9 @@ Modul ini bertindak sebagai jembatan (bridge/binder) antara UI RiwayatTransaksiP
 Fasilitas yang disediakan meliputi:
     - Pengikatan (binding) controller RiwayatBackend ke RiwayatTransaksiPage.
     - Dialog detail transaksi interaktif (TransactionDetailDialog) saat tombol 'Detail' diklik.
+    - Penanganan tombol Sisipkan Transaksi beserta verifikasi peran dan otorisasi kunci akses.
     - Penanganan pencetakan struk dan notifikasi Toast terintegrasi.
-    - Penanganan notifikasi ekspor Excel & PDF berhasil atau gagal.
+    - Penanganan notifikasi ekspor Excel berhasil atau gagal.
     - Fungsi pabrik (factory functions) untuk inisialisasi instan dan pendaftaran di MainShell.
 """
 
@@ -15,10 +16,10 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable
 
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QLineEdit, QWidget
 
 from config import DEFAULT_DB_PATH
 from core.riwayat_backend import (
@@ -34,16 +35,35 @@ from core.system.printer import (
     PrintJobResult,
     ReceiptData,
 )
-from util.helper.formatrupiah import format_rupiah
+from core.user_backend import UserBackendService
 from ui.dialog.dialogdetailtransaksi import TransactionDetailDialog
+from ui.dialog.dialogsisipkantransaksi import DialogSisipkanTransaksi
 from ui.riwayat_transaksi import (
     FilterCriteria,
     RiwayatTransaksiPage,
     RiwayatTransaksiWindow,
 )
+from util.custominputdialog import CustomInputDialog
+from util.custommessagebox import CustomMessageBox
+from util.helper.formatrupiah import format_rupiah
 from util.helper.toast_helper import show_toast as display_toast
 
 logger = logging.getLogger(__name__)
+
+PRIVILEGED_ROLES: frozenset[str] = frozenset({"SUPERUSER", "ADMIN"})
+
+
+def is_privileged_role(user_role: str) -> bool:
+    """Memeriksa apakah peran pengguna termasuk Super User atau Admin.
+
+    Args:
+        user_role: String peran pengguna yang sedang login.
+
+    Returns:
+        True jika peran bernilai SUPERUSER atau ADMIN, False jika lainnya.
+    """
+    normalized = user_role.strip().upper().replace(" ", "").replace("_", "")
+    return normalized in PRIVILEGED_ROLES
 
 
 class RiwayatTransaksiHelper(QObject):
@@ -55,7 +75,8 @@ class RiwayatTransaksiHelper(QObject):
         print_data_ready: Dipancarkan saat data faktur siap dicetak (TransactionFullDetail).
         receipt_printed: Dipancarkan membawa PrintJobResult saat nota berhasil dicetak atau disimulasikan.
         receipt_print_failed: Dipancarkan membawa PrintJobResult saat pencetakan nota gagal.
-        export_succeeded: Dipancarkan saat ekspor Excel/PDF berhasil membawa format dan path (str, str).
+        export_succeeded: Dipancarkan saat ekspor Excel berhasil membawa format dan path (str, str).
+        transaction_inserted: Dipancarkan saat transaksi sisipan berhasil disimpan membawa TransactionResult.
         error_occurred: Dipancarkan saat terjadi kesalahan pada backend membawa judul dan pesan (str, str).
     """
 
@@ -65,18 +86,20 @@ class RiwayatTransaksiHelper(QObject):
     receipt_printed = Signal(object)
     receipt_print_failed = Signal(object)
     export_succeeded = Signal(str, str)
+    transaction_inserted = Signal(object)
     error_occurred = Signal(str, str)
 
     def __init__(
         self,
         page: RiwayatTransaksiPage,
-        db_path: Optional[str | Path] = None,
+        db_path: str | Path | None = None,
         page_size: int = DEFAULT_PAGE_SIZE,
         enable_notifications: bool = True,
         auto_show_detail_dialog: bool = True,
-        cashier_name: Optional[str] = None,
-        parent: Optional[QObject] = None,
-        async_printer: Optional[AsyncReceiptPrinter] = None,
+        cashier_name: str | None = None,
+        user_role: str = "KASIR",
+        parent: QObject | None = None,
+        async_printer: AsyncReceiptPrinter | None = None,
     ) -> None:
         """Menginisialisasi helper dan menghubungkan halaman riwayat ke backend.
 
@@ -87,6 +110,7 @@ class RiwayatTransaksiHelper(QObject):
             enable_notifications: Aktifkan popup notifikasi toast otomatis.
             auto_show_detail_dialog: Tampilkan TransactionDetailDialog otomatis saat tombol Detail diklik.
             cashier_name: Nama kasir yang sedang login saat ini.
+            user_role: Peran pengguna aktif (SUPERUSER, ADMIN, atau KASIR).
             parent: Objek QObject induk opsional.
             async_printer: Orkestrator cetak nota asinkron opsional untuk injeksi pengujian.
         """
@@ -96,6 +120,7 @@ class RiwayatTransaksiHelper(QObject):
         self.enable_notifications: bool = enable_notifications
         self.auto_show_detail_dialog: bool = auto_show_detail_dialog
         self.cashier_name: str = (cashier_name or "").strip() or "KASIR"
+        self.user_role: str = user_role.strip().upper() or "KASIR"
 
         self.backend: RiwayatBackend = RiwayatBackend(
             page=self.page,
@@ -106,6 +131,7 @@ class RiwayatTransaksiHelper(QObject):
 
         self.repository: RiwayatRepository = self.backend._repository
         self.exporter: RiwayatExporter = self.backend._exporter
+        self.user_service: UserBackendService = UserBackendService(db_path=self.db_path)
         self.async_printer: AsyncReceiptPrinter = (
             async_printer
             if async_printer is not None
@@ -121,8 +147,9 @@ class RiwayatTransaksiHelper(QObject):
         self._setup_connections()
 
         logger.info(
-            "RiwayatTransaksiHelper berhasil diinisialisasi (DB: %s)",
+            "RiwayatTransaksiHelper berhasil diinisialisasi (DB: %s | Role: %s)",
             self.db_path,
+            self.user_role,
         )
 
     def _attach_references(self) -> None:
@@ -131,14 +158,94 @@ class RiwayatTransaksiHelper(QObject):
         setattr(self.page, "_riwayat_backend", self.backend)
 
     def _setup_connections(self) -> None:
-        """Menghubungkan sinyal-sinyal RiwayatBackend dan printer asinkron ke handler."""
+        """Menghubungkan sinyal-sinyal RiwayatBackend, halaman, dan printer asinkron ke handler."""
         self.backend.data_loaded.connect(self._handle_data_loaded)
         self.backend.detail_loaded.connect(self._handle_detail_loaded)
         self.backend.print_data_ready.connect(self._handle_print_data_ready)
         self.backend.export_succeeded.connect(self._handle_export_succeeded)
         self.backend.error_occurred.connect(self._handle_error_occurred)
+        self.page.insert_transaction_requested.connect(
+            self._handle_insert_transaction_requested
+        )
         self.async_printer.print_succeeded.connect(self._handle_receipt_printed)
         self.async_printer.print_failed.connect(self._handle_receipt_print_failed)
+
+    def _get_dialog_parent(self) -> QWidget:
+        """Mengembalikan widget induk yang aman untuk menampilkan dialog modal.
+
+        Returns:
+            Widget jendela utama atau instance RiwayatTransaksiPage.
+        """
+        return self.page.window() or self.page
+
+    def _authorize_insert_transaction(self) -> bool:
+        """Memverifikasi hak akses pengguna sebelum membuka dialog Sisipkan Transaksi.
+
+        Pengguna dengan peran SUPERUSER atau ADMIN langsung diberi izin.
+        Pengguna dengan peran KASIR wajib memasukkan kunci akses milik akun
+        SUPERUSER atau ADMIN yang aktif melalui CustomInputDialog.
+
+        Returns:
+            True jika pengguna berwenang atau kunci akses valid, False jika ditolak/batal.
+        """
+        if is_privileged_role(self.user_role):
+            return True
+
+        access_key, accepted = CustomInputDialog.getText(
+            self._get_dialog_parent(),
+            "Verifikasi Otorisasi",
+            "Masukkan kunci akses Super User atau Admin untuk menyisipkan transaksi:",
+            echo=QLineEdit.EchoMode.Password,
+        )
+        if not accepted:
+            return False
+
+        if not self.user_service.verify_admin_or_superuser_key(access_key):
+            warning_title = "Otorisasi Ditolak"
+            warning_message = (
+                "Kunci akses tidak valid. Hanya Super User atau Admin "
+                "yang dapat membuka fitur Sisipkan Transaksi."
+            )
+            if self.enable_notifications:
+                self.show_toast(
+                    title=warning_title,
+                    message=warning_message,
+                    is_success=False,
+                )
+            else:
+                CustomMessageBox.warning(
+                    self._get_dialog_parent(),
+                    warning_title,
+                    warning_message,
+                )
+            return False
+
+        return True
+
+    def _handle_insert_transaction_requested(self) -> None:
+        """Menangani klik tombol Sisipkan Transaksi beserta alur verifikasi dan dialog."""
+        if not self._authorize_insert_transaction():
+            return
+
+        dialog = DialogSisipkanTransaksi(
+            cashier_name=self.cashier_name,
+            user_role=self.user_role,
+            db_path=self.db_path,
+            enable_notifications=self.enable_notifications,
+            async_printer=self.async_printer,
+            parent=self._get_dialog_parent(),
+        )
+        dialog.transaction_inserted.connect(self._handle_transaction_inserted)
+        dialog.exec()
+
+    def _handle_transaction_inserted(self, result: object) -> None:
+        """Memuat ulang data riwayat dan meneruskan sinyal setelah transaksi disisipkan.
+
+        Args:
+            result: Objek TransactionResult yang baru disimpan melalui dialog sisipan.
+        """
+        self.refresh()
+        self.transaction_inserted.emit(result)
 
     def _handle_data_loaded(self, result: PaginatedTransactionsResult) -> None:
         """Menangani event pemuatan data berhasil dari backend.
@@ -184,7 +291,7 @@ class RiwayatTransaksiHelper(QObject):
         amount: int,
         payment_method: str,
         notes: str = "",
-    ) -> Optional[TransactionFullDetail]:
+    ) -> TransactionFullDetail | None:
         """Memproses pembayaran hutang dari dialog detail transaksi.
 
         Args:
@@ -306,7 +413,7 @@ class RiwayatTransaksiHelper(QObject):
         """Menangani notifikasi ekspor laporan berhasil.
 
         Args:
-            export_format: Format file hasil ekspor ('excel' atau 'pdf').
+            export_format: Format file hasil ekspor ('excel').
             file_path: Lokasi file laporan tersimpan.
         """
         self.export_succeeded.emit(export_format, file_path)
@@ -365,9 +472,9 @@ class RiwayatTransaksiHelper(QObject):
 
     def load_transactions(
         self,
-        criteria: Optional[FilterCriteria] = None,
+        criteria: FilterCriteria | None = None,
         page: int = 1,
-    ) -> Optional[PaginatedTransactionsResult]:
+    ) -> PaginatedTransactionsResult | None:
         """Mengambil data transaksi dari backend secara manual.
 
         Args:
@@ -379,7 +486,7 @@ class RiwayatTransaksiHelper(QObject):
         """
         return self.backend.load_transactions(criteria=criteria, page=page)
 
-    def get_transaction_detail(self, invoice_number: str) -> Optional[TransactionFullDetail]:
+    def get_transaction_detail(self, invoice_number: str) -> TransactionFullDetail | None:
         """Mengambil detail transaksi lengkap berdasarkan nomor faktur.
 
         Args:
@@ -390,19 +497,26 @@ class RiwayatTransaksiHelper(QObject):
         """
         return self.backend.get_transaction_detail(invoice_number)
 
-    def export_excel(self, output_path: Optional[Path] = None) -> Optional[Path]:
-        """Mengekspor data transaksi saat ini ke format Excel."""
-        return self.backend.export_excel(output_path=output_path)
+    def export_excel(self, output_path: Path | None = None) -> Path | None:
+        """Mengekspor data transaksi saat ini ke format Excel.
 
-    def export_pdf(self, output_path: Optional[Path] = None) -> Optional[Path]:
-        """Mengekspor data transaksi saat ini ke format PDF."""
-        return self.backend.export_pdf(output_path=output_path)
+        Args:
+            output_path: Path file tujuan opsional.
+
+        Returns:
+            Path file Excel hasil ekspor, atau None jika dibatalkan atau gagal.
+        """
+        return self.backend.export_excel(output_path=output_path)
 
     def add_on_data_loaded_callback(
         self,
         callback: Callable[[PaginatedTransactionsResult], None],
     ) -> None:
-        """Mendaftarkan callback saat data transaksi berhasil dimuat."""
+        """Mendaftarkan callback saat data transaksi berhasil dimuat.
+
+        Args:
+            callback: Fungsi yang menerima objek PaginatedTransactionsResult.
+        """
         if callback not in self._on_data_loaded_callbacks:
             self._on_data_loaded_callbacks.append(callback)
 
@@ -410,7 +524,11 @@ class RiwayatTransaksiHelper(QObject):
         self,
         callback: Callable[[TransactionFullDetail], None],
     ) -> None:
-        """Mendaftarkan callback saat detail transaksi berhasil diambil."""
+        """Mendaftarkan callback saat detail transaksi berhasil diambil.
+
+        Args:
+            callback: Fungsi yang menerima objek TransactionFullDetail.
+        """
         if callback not in self._on_detail_callbacks:
             self._on_detail_callbacks.append(callback)
 
@@ -418,7 +536,11 @@ class RiwayatTransaksiHelper(QObject):
         self,
         callback: Callable[[TransactionFullDetail], None],
     ) -> None:
-        """Mendaftarkan callback saat transaksi siap dicetak."""
+        """Mendaftarkan callback saat transaksi siap dicetak.
+
+        Args:
+            callback: Fungsi yang menerima objek TransactionFullDetail.
+        """
         if callback not in self._on_print_callbacks:
             self._on_print_callbacks.append(callback)
 
@@ -426,19 +548,24 @@ class RiwayatTransaksiHelper(QObject):
         self,
         callback: Callable[[str, str], None],
     ) -> None:
-        """Mendaftarkan callback saat ekspor laporan selesai."""
+        """Mendaftarkan callback saat ekspor laporan selesai.
+
+        Args:
+            callback: Fungsi yang menerima format ekspor dan path file.
+        """
         if callback not in self._on_export_callbacks:
             self._on_export_callbacks.append(callback)
 
 
 def bind_riwayat_to_backend(
     page: RiwayatTransaksiPage,
-    db_path: Optional[str | Path] = None,
+    db_path: str | Path | None = None,
     page_size: int = DEFAULT_PAGE_SIZE,
     enable_notifications: bool = True,
     auto_show_detail_dialog: bool = True,
-    cashier_name: Optional[str] = None,
-    async_printer: Optional[AsyncReceiptPrinter] = None,
+    cashier_name: str | None = None,
+    user_role: str = "KASIR",
+    async_printer: AsyncReceiptPrinter | None = None,
 ) -> RiwayatTransaksiHelper:
     """Menghubungkan instance RiwayatTransaksiPage yang ada ke backend transaksi.
 
@@ -449,6 +576,7 @@ def bind_riwayat_to_backend(
         enable_notifications: Status aktifkan popup notifikasi toast.
         auto_show_detail_dialog: Status tampilkan dialog modal detail otomatis saat tombol Detail diklik.
         cashier_name: Nama kasir yang sedang login saat ini.
+        user_role: Peran pengguna aktif (SUPERUSER, ADMIN, atau KASIR).
         async_printer: Orkestrator cetak nota asinkron opsional.
 
     Returns:
@@ -461,18 +589,20 @@ def bind_riwayat_to_backend(
         enable_notifications=enable_notifications,
         auto_show_detail_dialog=auto_show_detail_dialog,
         cashier_name=cashier_name,
+        user_role=user_role,
         async_printer=async_printer,
     )
 
 
 def create_connected_riwayat_page(
-    db_path: Optional[str | Path] = None,
+    db_path: str | Path | None = None,
     page_size: int = DEFAULT_PAGE_SIZE,
-    parent: Optional[QWidget] = None,
+    parent: QWidget | None = None,
     enable_notifications: bool = True,
     auto_show_detail_dialog: bool = True,
-    cashier_name: Optional[str] = None,
-    async_printer: Optional[AsyncReceiptPrinter] = None,
+    cashier_name: str | None = None,
+    user_role: str = "KASIR",
+    async_printer: AsyncReceiptPrinter | None = None,
 ) -> RiwayatTransaksiPage:
     """Membuat instance RiwayatTransaksiPage baru sekaligus mengikatnya dengan backend transaksi.
 
@@ -483,6 +613,7 @@ def create_connected_riwayat_page(
         enable_notifications: Status aktifkan popup notifikasi toast.
         auto_show_detail_dialog: Status tampilkan dialog modal detail otomatis saat tombol Detail diklik.
         cashier_name: Nama kasir yang sedang login saat ini.
+        user_role: Peran pengguna aktif (SUPERUSER, ADMIN, atau KASIR).
         async_printer: Orkestrator cetak nota asinkron opsional.
 
     Returns:
@@ -496,19 +627,21 @@ def create_connected_riwayat_page(
         enable_notifications=enable_notifications,
         auto_show_detail_dialog=auto_show_detail_dialog,
         cashier_name=cashier_name,
+        user_role=user_role,
         async_printer=async_printer,
     )
     return page
 
 
 def create_connected_riwayat_window(
-    db_path: Optional[str | Path] = None,
+    db_path: str | Path | None = None,
     page_size: int = DEFAULT_PAGE_SIZE,
-    parent: Optional[QWidget] = None,
+    parent: QWidget | None = None,
     enable_notifications: bool = True,
     auto_show_detail_dialog: bool = True,
-    cashier_name: Optional[str] = None,
-    async_printer: Optional[AsyncReceiptPrinter] = None,
+    cashier_name: str | None = None,
+    user_role: str = "KASIR",
+    async_printer: AsyncReceiptPrinter | None = None,
 ) -> RiwayatTransaksiWindow:
     """Membuat jendela standalone RiwayatTransaksiWindow yang telah terhubung ke backend.
 
@@ -519,6 +652,7 @@ def create_connected_riwayat_window(
         enable_notifications: Status aktifkan popup notifikasi toast.
         auto_show_detail_dialog: Status tampilkan dialog modal detail otomatis saat tombol Detail diklik.
         cashier_name: Nama kasir yang sedang login saat ini.
+        user_role: Peran pengguna aktif (SUPERUSER, ADMIN, atau KASIR).
         async_printer: Orkestrator cetak nota asinkron opsional.
 
     Returns:
@@ -532,6 +666,7 @@ def create_connected_riwayat_window(
         enable_notifications=enable_notifications,
         auto_show_detail_dialog=auto_show_detail_dialog,
         cashier_name=cashier_name,
+        user_role=user_role,
         async_printer=async_printer,
     )
     window.page.on_page_entered()

@@ -1,12 +1,12 @@
-"""Skrip kompilasi Cython untuk membangun modul biner util.helper.database.db_vault."""
+"""Skrip kompilasi Cython untuk membangun modul biner database.db_vault."""
 
 from Cython.Build import cythonize
 from setuptools import Extension, setup
 
 extensions = [
     Extension(
-        name="util.helper.database.db_vault",
-        sources=["util/helper/database/db_vault.pyx"],
+        name="database.db_vault",
+        sources=["database/db_vault.pyx"],
     )
 ]
 

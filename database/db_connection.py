@@ -11,7 +11,7 @@ from pathlib import Path
 
 from sqlcipher3 import dbapi2 as sqlcipher
 
-from util.helper.database.db_vault import open_encrypted_connection
+from database.db_vault import open_encrypted_connection
 
 
 def create_sqlite_connection(

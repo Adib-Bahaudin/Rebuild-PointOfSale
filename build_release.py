@@ -106,7 +106,7 @@ def _build_cython_vault() -> None:
     if build_dir.exists():
         shutil.rmtree(build_dir, ignore_errors=True)
 
-    vault_c_file = ROOT_DIR / "util" / "helper" / "database" / "db_vault.c"
+    vault_c_file = ROOT_DIR / "database" / "db_vault.c"
     vault_c_file.unlink(missing_ok=True)
 
 
@@ -135,7 +135,7 @@ def _build_nuitka_standalone() -> Path:
         "--include-package=sqlcipher3",
         "--include-package=pyqttoast",
         "--include-package-data=pyqttoast",
-        "--include-module=util.helper.database.db_vault",
+        "--include-module=database.db_vault",
         f"--include-data-dir={ICONS_SOURCE_DIR}=assets/icons",
         f"--windows-icon-from-ico={ICON_FILE}",
         f"--company-name={ORGANIZATION_NAME}",

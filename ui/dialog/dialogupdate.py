@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.system.backup_backend import AutoUpdateBackupManager
 from core.system.updater_backend import (
     DownloadProgress,
     UpdateCheckResult,
@@ -784,6 +785,28 @@ class DialogUpdateWajib(CustomDialog):
             self._on_download_failed("Objek pembaruan hilang setelah unduhan.")
             return
 
+        auto_backup_manager = AutoUpdateBackupManager()
+        if auto_backup_manager.is_enabled():
+            self._progress_label.setText(
+                "Membuat backup database tanpa enkripsi sebelum pembaruan..."
+            )
+            QApplication.processEvents()
+            backup_result = auto_backup_manager.prepare_backup_before_update(
+                current_version=self._result.current_version,
+                target_version=self._result.target_version,
+            )
+            if not backup_result.is_success:
+                self._allow_close = False
+                self._on_download_failed(
+                    f"Backup pra-pembaruan gagal: {backup_result.message}"
+                )
+                return
+
+        self._progress_label.setText(
+            "Menerapkan pembaruan dan memulai ulang aplikasi..."
+        )
+        QApplication.processEvents()
+
         try:
             self._allow_close = True
             apply_update_and_restart(self._result.update_info)
@@ -793,6 +816,7 @@ class DialogUpdateWajib(CustomDialog):
                 app.quit()
         except Exception as exc:
             self._allow_close = False
+            auto_backup_manager.cancel_pending_backup()
             logger.exception("Gagal menerapkan pembaruan Velopack.")
             self._on_download_failed(f"Gagal memasang pembaruan: {exc}")
 

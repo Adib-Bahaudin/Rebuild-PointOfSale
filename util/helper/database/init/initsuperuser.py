@@ -28,7 +28,7 @@ if len(_CURRENT_FILE.parents) > 4:
         sys.path.insert(0, str(_PROJECT_ROOT))
 
 from config import DEFAULT_DB_PATH, IS_PRODUCTION
-from util.helper.database.db_connection import create_sqlite_connection
+from database.db_connection import create_sqlite_connection
 
 logger = logging.getLogger(__name__)
 

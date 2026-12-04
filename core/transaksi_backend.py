@@ -15,17 +15,18 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
 from PySide6.QtCore import QObject, Signal, QTimer
-from PySide6.QtWidgets import QMessageBox, QWidget
+from PySide6.QtWidgets import QWidget
 from ui.dialog.dialogbonus import DialogBonus
 from ui.dialog.dialogtip import DialogTip
 from util.custominputdialog import CustomInputDialog
+from util.custommessagebox import CustomMessageBox
 
 if TYPE_CHECKING:
     from ui.dashboard_ui import DashboardPOS
 
 
 from config import DEFAULT_DB_PATH
-from util.helper.database.db_connection import create_sqlite_connection
+from database.db_connection import create_sqlite_connection
 from util.helper.formatrupiah import format_rupiah
 
 logger = logging.getLogger(__name__)
@@ -197,6 +198,27 @@ class TransactionResult:
     remaining_amount: int = 0
     due_date: Optional[str] = None
     note: str = ""
+
+
+@dataclass(frozen=True)
+class _FifoLayer:
+    """Representasi internal satu layer persediaan untuk simulasi ulang FIFO."""
+
+    id: int
+    received_qty: float
+    remaining_qty: float
+    unit_cost: float
+    received_dt: datetime
+
+
+@dataclass(frozen=True)
+class _FifoMovement:
+    """Representasi internal satu mutasi keluar stok untuk simulasi ulang FIFO."""
+
+    id: int
+    quantity_out: float
+    movement_date: str
+    movement_dt: datetime
 
 
 class TransactionRepository:
@@ -643,25 +665,25 @@ class TransactionRepository:
         """
         date_prefix = sale_dt.strftime("%Y%m%d")
         prefix = f"INV-{date_prefix}-"
-        row = conn.execute(
+        rows = conn.execute(
             """
             SELECT invoice_number
             FROM sales
-            WHERE invoice_number LIKE ?
-            ORDER BY id DESC
-            LIMIT 1;
+            WHERE invoice_number LIKE ?;
             """,
             (f"{prefix}%",),
-        ).fetchone()
+        ).fetchall()
 
-        next_sequence = 1
-        if row is not None:
-            last_invoice = str(row["invoice_number"])
-            suffix = last_invoice.replace(prefix, "", 1)
-            if suffix.isdigit():
-                next_sequence = int(suffix) + 1
+        max_sequence = 0
+        for row in rows:
+            invoice_number = str(row["invoice_number"])
+            if not invoice_number.startswith(prefix):
+                continue
+            suffix = invoice_number[len(prefix) :]
+            if suffix.isascii() and suffix.isdigit():
+                max_sequence = max(max_sequence, int(suffix))
 
-        return f"{prefix}{next_sequence:04d}"
+        return f"{prefix}{max_sequence + 1:04d}"
 
     def _build_sale_notes(
         self,
@@ -682,7 +704,62 @@ class TransactionRepository:
         cleaned_note = user_note.strip()
         return cleaned_note if cleaned_note else None
 
-    def _allocate_fifo_stock(
+    @staticmethod
+    def _parse_movement_datetime(raw_value: str) -> datetime:
+        """Mengurai string timestamp database menjadi objek datetime naive untuk pembandingan."""
+        cleaned = raw_value.strip()
+        try:
+            parsed = datetime.fromisoformat(cleaned)
+            return parsed.replace(tzinfo=None) if parsed.tzinfo is not None else parsed
+        except ValueError:
+            for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+                try:
+                    return datetime.strptime(cleaned, fmt)
+                except ValueError:
+                    continue
+        return datetime.min
+
+    @staticmethod
+    def _get_item_label(conn: sqlite3.Connection, item_id: int) -> str:
+        """Mengambil label nama dan SKU barang untuk pesan error stok."""
+        item_row = conn.execute(
+            "SELECT sku, name FROM items WHERE id = ?;",
+            (item_id,),
+        ).fetchone()
+        if item_row is not None:
+            return f"{item_row['name']} ({item_row['sku']})"
+        return f"Item ID {item_id}"
+
+    def _has_subsequent_fifo_events(
+        self,
+        conn: sqlite3.Connection,
+        item_id: int,
+        target_dt: datetime,
+    ) -> bool:
+        """Memeriksa apakah ada layer masuk atau mutasi keluar setelah target_dt."""
+        layer_rows = conn.execute(
+            "SELECT received_at FROM inventory_layers WHERE item_id = ?;",
+            (item_id,),
+        ).fetchall()
+        for row in layer_rows:
+            if self._parse_movement_datetime(str(row["received_at"])) > target_dt:
+                return True
+
+        movement_rows = conn.execute(
+            """
+            SELECT movement_date
+            FROM stock_movements
+            WHERE item_id = ? AND quantity_out > 0;
+            """,
+            (item_id,),
+        ).fetchall()
+        for row in movement_rows:
+            if self._parse_movement_datetime(str(row["movement_date"])) > target_dt:
+                return True
+
+        return False
+
+    def _insert_stock_out_movement(
         self,
         conn: sqlite3.Connection,
         item_id: int,
@@ -692,48 +769,8 @@ class TransactionRepository:
         notes: str,
         sale_detail_id: Optional[int] = None,
         sale_detail_material_id: Optional[int] = None,
-    ) -> None:
-        """Memotong stok berdasarkan prinsip FIFO dan mencatat pergerakan serta alokasi biaya.
-
-        Args:
-            conn: Koneksi aktif database SQLite dalam transaksi berjalan.
-            item_id: ID barang yang stoknya akan dikurangi.
-            required_qty: Jumlah pengurangan stok dalam satuan dasar.
-            movement_type: Jenis pergerakan stok, misalnya 'SALE' atau 'SERVICE_MATERIAL'.
-            movement_date: Tanggal dan waktu pergerakan stok.
-            notes: Catatan referensi pergerakan stok.
-            sale_detail_id: ID referensi sale_details jika pengurangan berasal dari penjualan barang.
-            sale_detail_material_id: ID referensi sale_detail_materials jika berasal dari bahan jasa.
-
-        Raises:
-            InsufficientStockError: Jika total sisa stok di seluruh layer FIFO tidak mencukupi.
-        """
-        layers = conn.execute(
-            """
-            SELECT id, remaining_qty, unit_cost
-            FROM inventory_layers
-            WHERE item_id = ? AND remaining_qty > 0
-            ORDER BY received_at ASC, id ASC;
-            """,
-            (item_id,),
-        ).fetchall()
-
-        total_available = sum(float(layer["remaining_qty"]) for layer in layers)
-        if total_available + 1e-9 < required_qty:
-            item_row = conn.execute(
-                "SELECT sku, name FROM items WHERE id = ?;",
-                (item_id,),
-            ).fetchone()
-            item_label = (
-                f"{item_row['name']} ({item_row['sku']})"
-                if item_row is not None
-                else f"Item ID {item_id}"
-            )
-            raise InsufficientStockError(
-                f"Stok '{item_label}' tidak mencukupi. "
-                f"Dibutuhkan: {required_qty:g}, tersedia: {total_available:g}."
-            )
-
+    ) -> int:
+        """Menyisipkan baris mutasi stok keluar dan mengembalikan ID barunya."""
         movement_cursor = conn.execute(
             """
             INSERT INTO stock_movements (
@@ -759,7 +796,245 @@ class TransactionRepository:
                 notes,
             ),
         )
-        stock_movement_id = self._require_lastrowid(movement_cursor, "stock_movements")
+        return self._require_lastrowid(movement_cursor, "stock_movements")
+
+    def _replay_item_fifo_allocations(
+        self,
+        conn: sqlite3.Connection,
+        item_id: int,
+        new_movement_id: int,
+        new_movement_date: str,
+    ) -> None:
+        """Menghitung ulang seluruh alokasi FIFO item berdasarkan urutan kronologis."""
+        raw_layers = conn.execute(
+            """
+            SELECT id, received_qty, remaining_qty, unit_cost, received_at
+            FROM inventory_layers
+            WHERE item_id = ?
+            ORDER BY received_at ASC, id ASC;
+            """,
+            (item_id,),
+        ).fetchall()
+
+        sorted_layers = sorted(
+            [
+                _FifoLayer(
+                    id=int(layer["id"]),
+                    received_qty=float(layer["received_qty"]),
+                    remaining_qty=float(layer["remaining_qty"]),
+                    unit_cost=float(layer["unit_cost"]),
+                    received_dt=self._parse_movement_datetime(str(layer["received_at"])),
+                )
+                for layer in raw_layers
+            ],
+            key=lambda layer: (layer.received_dt, layer.id),
+        )
+
+        allocated_rows = conn.execute(
+            """
+            SELECT sia.inventory_layer_id, COALESCE(SUM(sia.quantity), 0) AS allocated_qty
+            FROM stock_issue_allocations sia
+            JOIN stock_movements sm ON sm.id = sia.stock_movement_id
+            WHERE sm.item_id = ? AND sm.quantity_out > 0
+            GROUP BY sia.inventory_layer_id;
+            """,
+            (item_id,),
+        ).fetchall()
+        allocated_map: dict[int, float] = {
+            int(row["inventory_layer_id"]): float(row["allocated_qty"])
+            for row in allocated_rows
+        }
+
+        layer_available: dict[int, float] = {}
+        for layer in sorted_layers:
+            layer_id = layer.id
+            received_qty = layer.received_qty
+            tracked_allocated = allocated_map.get(layer_id, 0.0)
+            untracked_used = max(
+                0.0,
+                received_qty - layer.remaining_qty - tracked_allocated,
+            )
+            if untracked_used <= 1e-9:
+                untracked_used = 0.0
+            layer_available[layer_id] = max(0.0, received_qty - untracked_used)
+
+        raw_movements = conn.execute(
+            """
+            SELECT id, quantity_out, movement_date
+            FROM stock_movements
+            WHERE item_id = ? AND quantity_out > 0
+            ORDER BY movement_date ASC, id ASC;
+            """,
+            (item_id,),
+        ).fetchall()
+        sorted_movements = sorted(
+            [
+                _FifoMovement(
+                    id=int(mov["id"]),
+                    quantity_out=float(mov["quantity_out"]),
+                    movement_date=str(mov["movement_date"]),
+                    movement_dt=self._parse_movement_datetime(str(mov["movement_date"])),
+                )
+                for mov in raw_movements
+            ],
+            key=lambda mov: (mov.movement_dt, mov.id),
+        )
+
+        new_allocations: list[tuple[int, int, float, float, float]] = []
+        for mov in sorted_movements:
+            mov_id = mov.id
+            needed = mov.quantity_out
+            mov_dt = mov.movement_dt
+
+            eligible_layers = [
+                layer
+                for layer in sorted_layers
+                if layer.received_dt <= mov_dt and layer_available[layer.id] > 1e-9
+            ]
+            total_available = sum(layer_available[layer.id] for layer in eligible_layers)
+            if total_available + 1e-9 < needed:
+                item_label = self._get_item_label(conn, item_id)
+                if mov_id == new_movement_id:
+                    raise InsufficientStockError(
+                        f"Stok '{item_label}' pada {new_movement_date} tidak mencukupi. "
+                        f"Dibutuhkan: {needed:g}, tersedia hingga tanggal tersebut: {total_available:g}."
+                    )
+                raise InsufficientStockError(
+                    f"Transaksi historis menyebabkan stok '{item_label}' tidak mencukupi "
+                    f"untuk mutasi keluar pada {mov.movement_date} "
+                    f"(dibutuhkan: {needed:g}, tersedia: {total_available:g})."
+                )
+
+            remaining_to_issue = needed
+            for layer in eligible_layers:
+                if remaining_to_issue <= 1e-9:
+                    break
+                layer_id = layer.id
+                avail = layer_available[layer_id]
+                take_qty = min(avail, remaining_to_issue)
+                new_rem = max(0.0, avail - take_qty)
+                if new_rem <= 1e-9:
+                    new_rem = 0.0
+                layer_available[layer_id] = new_rem
+
+                unit_cost = layer.unit_cost
+                new_allocations.append(
+                    (mov_id, layer_id, take_qty, unit_cost, take_qty * unit_cost)
+                )
+                remaining_to_issue -= take_qty
+
+        conn.execute(
+            """
+            DELETE FROM stock_issue_allocations
+            WHERE stock_movement_id IN (
+                SELECT id
+                FROM stock_movements
+                WHERE item_id = ? AND quantity_out > 0
+            );
+            """,
+            (item_id,),
+        )
+        conn.executemany(
+            """
+            INSERT INTO stock_issue_allocations (
+                stock_movement_id,
+                inventory_layer_id,
+                quantity,
+                unit_cost,
+                subtotal_cost
+            )
+            VALUES (?, ?, ?, ?, ?);
+            """,
+            new_allocations,
+        )
+        conn.executemany(
+            """
+            UPDATE inventory_layers
+            SET remaining_qty = ?
+            WHERE id = ?;
+            """,
+            [(layer_available[layer.id], layer.id) for layer in sorted_layers],
+        )
+
+    def _allocate_fifo_stock(
+        self,
+        conn: sqlite3.Connection,
+        item_id: int,
+        required_qty: float,
+        movement_type: str,
+        movement_date: str,
+        notes: str,
+        sale_detail_id: Optional[int] = None,
+        sale_detail_material_id: Optional[int] = None,
+    ) -> None:
+        """Memotong stok berdasarkan prinsip FIFO dan mencatat pergerakan serta alokasi biaya.
+
+        Jika transaksi dimasukkan dengan tanggal historis sebelum layer stok atau mutasi
+        keluar lain yang sudah tercatat, seluruh alokasi FIFO untuk item tersebut akan
+        dihitung ulang secara kronologis agar HPP historis tetap akurat.
+
+        Args:
+            conn: Koneksi aktif database SQLite dalam transaksi berjalan.
+            item_id: ID barang yang stoknya akan dikurangi.
+            required_qty: Jumlah pengurangan stok dalam satuan dasar.
+            movement_type: Jenis pergerakan stok, misalnya 'SALE' atau 'SERVICE_MATERIAL'.
+            movement_date: Tanggal dan waktu pergerakan stok.
+            notes: Catatan referensi pergerakan stok.
+            sale_detail_id: ID referensi sale_details jika pengurangan berasal dari penjualan barang.
+            sale_detail_material_id: ID referensi sale_detail_materials jika berasal dari bahan jasa.
+
+        Raises:
+            InsufficientStockError: Jika total sisa stok di seluruh layer FIFO yang tersedia
+                secara kronologis tidak mencukupi.
+        """
+        target_dt = self._parse_movement_datetime(movement_date)
+        if self._has_subsequent_fifo_events(conn, item_id, target_dt):
+            stock_movement_id = self._insert_stock_out_movement(
+                conn=conn,
+                item_id=item_id,
+                required_qty=required_qty,
+                movement_type=movement_type,
+                movement_date=movement_date,
+                notes=notes,
+                sale_detail_id=sale_detail_id,
+                sale_detail_material_id=sale_detail_material_id,
+            )
+            self._replay_item_fifo_allocations(
+                conn=conn,
+                item_id=item_id,
+                new_movement_id=stock_movement_id,
+                new_movement_date=movement_date,
+            )
+            return
+
+        layers = conn.execute(
+            """
+            SELECT id, remaining_qty, unit_cost
+            FROM inventory_layers
+            WHERE item_id = ? AND remaining_qty > 0
+            ORDER BY received_at ASC, id ASC;
+            """,
+            (item_id,),
+        ).fetchall()
+
+        total_available = sum(float(layer["remaining_qty"]) for layer in layers)
+        if total_available + 1e-9 < required_qty:
+            item_label = self._get_item_label(conn, item_id)
+            raise InsufficientStockError(
+                f"Stok '{item_label}' tidak mencukupi. "
+                f"Dibutuhkan: {required_qty:g}, tersedia: {total_available:g}."
+            )
+
+        stock_movement_id = self._insert_stock_out_movement(
+            conn=conn,
+            item_id=item_id,
+            required_qty=required_qty,
+            movement_type=movement_type,
+            movement_date=movement_date,
+            notes=notes,
+            sale_detail_id=sale_detail_id,
+            sale_detail_material_id=sale_detail_material_id,
+        )
 
         remaining_to_issue = required_qty
         for layer in layers:
@@ -820,6 +1095,7 @@ class TransactionRepository:
         due_date: str | None = None,
         payment_status: str | None = None,
         dp_payment_method: str | None = None,
+        sale_datetime: datetime | None = None,
     ) -> TransactionResult:
         """Memvalidasi dan menyimpan satu transaksi penjualan lengkap secara atomik.
 
@@ -844,6 +1120,8 @@ class TransactionRepository:
             payment_status: Status pembayaran eksplisit ('PAID', 'PARTIAL', 'UNPAID') jika ada.
             dp_payment_method: Metode pembayaran uang muka (DP) untuk kolom payment_method
                 pada tabel sale_payments saat status bernilai PARTIAL.
+            sale_datetime: Tanggal dan waktu transaksi kustom opsional. Jika None,
+                menggunakan waktu saat transaksi diproses.
 
         Returns:
             Objek TransactionResult berisi detail faktur yang tersimpan.
@@ -877,7 +1155,7 @@ class TransactionRepository:
         else:
             effective_payment_status = "PAID"
 
-        sale_dt = datetime.now()
+        sale_dt = sale_datetime if sale_datetime is not None else datetime.now()
         sale_date_str = sale_dt.strftime("%Y-%m-%d %H:%M:%S")
 
         if effective_payment_status != "PAID":
@@ -1631,7 +1909,7 @@ class TransactionController(QObject):
         """Membuka dialog input nominal atau persentase diskon transaksi."""
         subtotal = self._calculate_subtotal()
         if subtotal <= 0:
-            QMessageBox.information(
+            CustomMessageBox.information(
                 self._get_dialog_parent(),
                 "Diskon",
                 "Tambahkan produk ke keranjang terlebih dahulu.",
@@ -1682,7 +1960,7 @@ class TransactionController(QObject):
         """
         subtotal = self._calculate_subtotal()
         if subtotal <= 0:
-            QMessageBox.information(
+            CustomMessageBox.information(
                 self._get_dialog_parent(),
                 "Pembulatan",
                 "Tambahkan produk ke keranjang terlebih dahulu.",
@@ -1705,9 +1983,9 @@ class TransactionController(QObject):
         """Membuka dialog input nominal tip atau bonus kasir dengan opsi nilai cepat dan kembalian."""
         subtotal = self._calculate_subtotal()
         if subtotal <= 0:
-            QMessageBox.information(
+            CustomMessageBox.information(
                 self._get_dialog_parent(),
-                "Pembulatan",
+                "Tip / Bonus",
                 "Tambahkan produk ke keranjang terlebih dahulu.",
             )
             return
@@ -1781,7 +2059,7 @@ class TransactionController(QObject):
         if hasattr(self.dashboard, "validate_payment"):
             is_valid, val_err = self.dashboard.validate_payment()
             if not is_valid:
-                QMessageBox.warning(
+                CustomMessageBox.warning(
                     self._get_dialog_parent(),
                     "Validasi Pembayaran",
                     val_err,
@@ -1793,7 +2071,7 @@ class TransactionController(QObject):
         ):
             is_valid, val_err = self.dashboard.payment_panel.validate_payment()
             if not is_valid:
-                QMessageBox.warning(
+                CustomMessageBox.warning(
                     self._get_dialog_parent(),
                     "Validasi Pembayaran",
                     val_err,
@@ -1802,6 +2080,11 @@ class TransactionController(QObject):
                 return
 
         payment_data = self.dashboard.get_payment_data()
+        custom_sale_datetime = (
+            self.dashboard.get_custom_sale_datetime()
+            if hasattr(self.dashboard, "get_custom_sale_datetime")
+            else None
+        )
 
         try:
             result = self.repository.process_sale(
@@ -1818,16 +2101,17 @@ class TransactionController(QObject):
                 due_date=payment_data.get("due_date"),
                 payment_status=payment_data.get("payment_status"),
                 dp_payment_method=dp_payment_method,
+                sale_datetime=custom_sale_datetime,
             )
         except TransactionError as exc:
             logger.warning("Validasi transaksi ditolak: %s", exc)
-            QMessageBox.warning(self._get_dialog_parent(), "Transaksi Gagal", str(exc))
+            CustomMessageBox.warning(self._get_dialog_parent(), "Transaksi Gagal", str(exc))
             self.transaction_failed.emit(str(exc))
             return
         except Exception as exc:
             logger.exception("Terjadi kesalahan saat menyimpan transaksi")
             error_msg = f"Terjadi kesalahan sistem saat menyimpan transaksi:\n{exc}"
-            QMessageBox.critical(
+            CustomMessageBox.critical(
                 self._get_dialog_parent(),
                 "Kesalahan Database",
                 error_msg,

@@ -11,10 +11,12 @@ kontrak payload tidak berubah.
 
 from __future__ import annotations
 
+import re
 import tempfile
 from dataclasses import dataclass
 from html import escape
 from pathlib import Path
+from typing import Callable
 
 from PySide6.QtCore import (
     QEasingCurve,
@@ -89,6 +91,17 @@ class _C:
     PINK = "#F38BA8"
     TEAL = "#94E2D5"
     RED = "#EF4444"
+
+
+_WORD_TOKEN_RE = re.compile(r"[^\s(/\-+\[\{]+")
+
+
+def _capitalize_each_word(text: str) -> str:
+    """Mengubah huruf awal setiap kata menjadi kapital (Capitalize Each Word)."""
+    return _WORD_TOKEN_RE.sub(
+        lambda match: match.group(0)[0].upper() + match.group(0)[1:].lower(),
+        text,
+    )
 
 
 def _rgba(hex_color: str, alpha: float) -> str:
@@ -1452,11 +1465,40 @@ class ItemFormDialog(CustomDialog):
 
     def _connect_signals(self) -> None:
         """Menghubungkan aksi tombol tambah satuan, batal, simpan, dan estimasi stok."""
+        self._sku_input.textEdited.connect(self._on_sku_text_edited)
+        self._name_input.textEdited.connect(self._on_name_text_edited)
         self._add_unit_btn.clicked.connect(self._handle_add_empty_unit_row)
         self._cancel_btn.clicked.connect(self.reject)
         self._save_btn.clicked.connect(self._handle_save_clicked)
         self._opening_qty_spin.valueChanged.connect(self._update_opening_estimate)
         self._opening_cost_spin.valueChanged.connect(self._update_opening_estimate)
+
+    @staticmethod
+    def _apply_line_edit_case(
+        line_edit: QLineEdit,
+        transform: Callable[[str], str],
+    ) -> None:
+        """Menerapkan transformasi huruf pada QLineEdit tanpa menggeser posisi kursor."""
+        current_text = line_edit.text()
+        transformed = transform(current_text)
+        if transformed == current_text:
+            return
+
+        cursor_pos = line_edit.cursorPosition()
+        was_blocked = line_edit.blockSignals(True)
+        try:
+            line_edit.setText(transformed)
+            line_edit.setCursorPosition(min(cursor_pos, len(transformed)))
+        finally:
+            line_edit.blockSignals(was_blocked)
+
+    def _on_sku_text_edited(self, _text: str) -> None:
+        """Mengubah input kode SKU menjadi huruf kapital (UPPERCASE)."""
+        self._apply_line_edit_case(self._sku_input, str.upper)
+
+    def _on_name_text_edited(self, _text: str) -> None:
+        """Mengubah input nama barang menjadi Capitalize Each Word."""
+        self._apply_line_edit_case(self._name_input, _capitalize_each_word)
 
     def _handle_add_empty_unit_row(self) -> None:
         """Menambahkan satu baris variasi satuan baru ke tabel multi-satuan."""
@@ -1622,8 +1664,8 @@ class ItemFormDialog(CustomDialog):
         Returns:
             Objek ItemFormPayload valid, atau None jika terdapat kesalahan input.
         """
-        sku = self._sku_input.text().strip()
-        name = self._name_input.text().strip()
+        sku = self._sku_input.text().strip().upper()
+        name = _capitalize_each_word(self._name_input.text().strip())
         if not sku:
             self._show_error("Kode SKU barang wajib diisi.")
             self._sku_input.setFocus()

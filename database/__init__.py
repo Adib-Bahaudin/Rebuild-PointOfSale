@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from util.helper.database.db_connection import create_sqlite_connection
-from util.helper.database.initdatabase import InitDatabase
+from database.db_connection import create_sqlite_connection
+from database.initdatabase import InitDatabase
 
 __all__ = [
     "InitDatabase",

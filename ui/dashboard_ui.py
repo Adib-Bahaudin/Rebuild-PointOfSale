@@ -8,11 +8,14 @@ dan widget terkustomisasi tanpa mengubah logika bisnis aplikasi.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import datetime
 from functools import partial
 from typing import Any
 
 from PySide6.QtCore import (
     QByteArray,
+    QDate,
+    QDateTime,
     QEvent,
     QObject,
     QPoint,
@@ -20,6 +23,7 @@ from PySide6.QtCore import (
     QRectF,
     QSize,
     Qt,
+    QTime,
     QTimer,
     Signal,
 )
@@ -46,6 +50,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QCompleter,
+    QDateTimeEdit,
     QFrame,
     QGraphicsDropShadowEffect,
     QGridLayout,
@@ -255,6 +260,15 @@ SVG_PAY = """
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#042F2E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
   <circle cx="12" cy="12" r="9"/>
   <polyline points="8.5 12.2 11 14.8 16 9.5"/>
+</svg>
+"""
+
+SVG_CALENDAR = """
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FDA4AF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="3" y="4" width="18" height="18" rx="2"/>
+  <line x1="16" y1="2" x2="16" y2="6"/>
+  <line x1="8" y1="2" x2="8" y2="6"/>
+  <line x1="3" y1="10" x2="21" y2="10"/>
 </svg>
 """
 
@@ -471,6 +485,7 @@ class TransactionHeader(QWidget):
         user_name: str = "KASIR",
         user_role: str = "USER",
         parent: QWidget | None = None,
+        allow_custom_date: bool = False,
     ) -> None:
         """Menginisialisasi elemen header transaksi.
 
@@ -478,8 +493,13 @@ class TransactionHeader(QWidget):
             user_name: Nama kasir yang sedang login.
             user_role: Role atau level akses pengguna yang sedang login.
             parent: Widget induk opsional.
+            allow_custom_date: Jika True, menampilkan kontrol pemilihan tanggal
+                dan waktu transaksi manual pada sisi kanan header.
         """
         super().__init__(parent)
+        self._allow_custom_date: bool = allow_custom_date
+        self.sale_datetime_edit: QDateTimeEdit | None = None
+        self.reset_date_btn: QPushButton | None = None
         self._setup_ui(user_name, user_role)
 
     def _setup_ui(self, user_name: str, user_role: str) -> None:
@@ -501,7 +521,12 @@ class TransactionHeader(QWidget):
         pos_icon.setGraphicsEffect(glow)
         layout.addWidget(pos_icon)
 
-        self.title_label = QLabel("TRANSAKSI PENJUALAN")
+        header_title = (
+            "SISIPKAN TRANSAKSI"
+            if self._allow_custom_date
+            else "TRANSAKSI PENJUALAN"
+        )
+        self.title_label = QLabel(header_title)
         self.title_label.setStyleSheet(
             """
             QLabel {
@@ -582,12 +607,212 @@ class TransactionHeader(QWidget):
         badge_layout.setSpacing(8)
         badge_layout.addWidget(cashier_pill)
         badge_layout.addWidget(role_pill)
+
+        if self._allow_custom_date:
+            mode_pill = QFrame()
+            mode_pill.setStyleSheet(
+                """
+                QFrame {
+                    background-color: rgba(220, 38, 38, 0.16);
+                    border: 1px solid #EF4444;
+                    border-radius: 12px;
+                }
+                """
+            )
+            mode_pill_layout = QHBoxLayout(mode_pill)
+            mode_pill_layout.setContentsMargins(10, 3, 12, 3)
+            mode_pill_layout.setSpacing(6)
+            mode_label = QLabel("TANGGAL MANUAL")
+            mode_label.setStyleSheet(
+                """
+                QLabel {
+                    color: #FCA5A5;
+                    border: none;
+                    background-color: transparent;
+                    font-size: 11px;
+                    font-weight: 700;
+                }
+                """
+            )
+            mode_pill_layout.addWidget(mode_label)
+            badge_layout.addWidget(mode_pill)
+
         badge_layout.addStretch()
 
         title_layout.addLayout(badge_layout)
 
         layout.addLayout(title_layout)
         layout.addStretch()
+
+        if self._allow_custom_date:
+            layout.addWidget(self._build_custom_date_card())
+
+    def _build_custom_date_card(self) -> QFrame:
+        """Membangun kartu input tanggal dan waktu transaksi manual di sisi kanan header.
+
+        Returns:
+            Widget QFrame berisi pemilih tanggal transaksi dan tombol reset ke waktu saat ini.
+        """
+        date_card = QFrame(self)
+        date_card.setObjectName("customSaleDateCard")
+        date_card.setStyleSheet(
+            """
+            QFrame#customSaleDateCard {
+                background-color: rgba(23, 32, 54, 0.92);
+                border: 1px solid #DC2626;
+                border-radius: 10px;
+            }
+            QLabel#customSaleDateTitle {
+                color: #FCA5A5;
+                font-size: 10px;
+                font-weight: 700;
+                letter-spacing: 0.5px;
+                background: transparent;
+                border: none;
+            }
+            QDateTimeEdit#customSaleDateInput {
+                background-color: #0B1120;
+                color: #F8FAFC;
+                border: 1px solid #334155;
+                border-radius: 7px;
+                padding: 4px 10px;
+                font-size: 12px;
+                font-weight: 700;
+                min-height: 24px;
+                min-width: 170px;
+            }
+            QDateTimeEdit#customSaleDateInput:hover {
+                border-color: #EF4444;
+            }
+            QDateTimeEdit#customSaleDateInput:focus {
+                border-color: #22D3EE;
+                background-color: #0F172A;
+            }
+            QDateTimeEdit#customSaleDateInput::drop-down {
+                subcontrol-origin: padding;
+                subcontrol-position: top right;
+                width: 24px;
+                border: none;
+                background: transparent;
+            }
+            QPushButton#resetSaleDateButton {
+                background-color: #1E293B;
+                color: #E2E8F0;
+                border: 1px solid #475569;
+                border-radius: 7px;
+                padding: 4px 10px;
+                font-size: 11px;
+                font-weight: 600;
+                min-height: 24px;
+            }
+            QPushButton#resetSaleDateButton:hover {
+                background-color: #334155;
+                border-color: #94A3B8;
+                color: #FFFFFF;
+            }
+            QCalendarWidget QWidget {
+                alternate-background-color: #1E293B;
+            }
+            QCalendarWidget QWidget#qt_calendar_navigationbar {
+                background-color: #1E293B;
+                border-bottom: 1px solid #334155;
+            }
+            QCalendarWidget QToolButton {
+                color: #F8FAFC;
+                background-color: transparent;
+                font-weight: 600;
+                padding: 4px 8px;
+                border-radius: 5px;
+            }
+            QCalendarWidget QToolButton:hover {
+                background-color: #334155;
+            }
+            QCalendarWidget QAbstractItemView:enabled {
+                background-color: #0F172A;
+                color: #E2E8F0;
+                selection-background-color: #DC2626;
+                selection-color: #FFFFFF;
+            }
+            """
+        )
+
+        card_layout = QVBoxLayout(date_card)
+        card_layout.setContentsMargins(12, 6, 12, 8)
+        card_layout.setSpacing(4)
+
+        label_row = QHBoxLayout()
+        label_row.setContentsMargins(0, 0, 0, 0)
+        label_row.setSpacing(6)
+        label_row.addWidget(create_svg_widget(SVG_CALENDAR, QSize(13, 13)))
+
+        title_lbl = QLabel("TANGGAL & WAKTU TRANSAKSI", date_card)
+        title_lbl.setObjectName("customSaleDateTitle")
+        label_row.addWidget(title_lbl)
+        label_row.addStretch()
+
+        input_row = QHBoxLayout()
+        input_row.setContentsMargins(0, 0, 0, 0)
+        input_row.setSpacing(6)
+
+        datetime_edit = QDateTimeEdit(QDateTime.currentDateTime(), date_card)
+        datetime_edit.setObjectName("customSaleDateInput")
+        datetime_edit.setCalendarPopup(True)
+        datetime_edit.setDisplayFormat("dd/MM/yyyy HH:mm:ss")
+        datetime_edit.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.sale_datetime_edit = datetime_edit
+
+        reset_btn = QPushButton("Sekarang", date_card)
+        reset_btn.setObjectName("resetSaleDateButton")
+        reset_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        reset_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        reset_btn.clicked.connect(self.reset_sale_datetime_to_now)
+        self.reset_date_btn = reset_btn
+
+        input_row.addWidget(datetime_edit)
+        input_row.addWidget(reset_btn)
+
+        card_layout.addLayout(label_row)
+        card_layout.addLayout(input_row)
+        return date_card
+
+    def reset_sale_datetime_to_now(self) -> None:
+        """Mengatur ulang input tanggal dan waktu transaksi ke waktu saat ini."""
+        if self.sale_datetime_edit is not None:
+            self.sale_datetime_edit.setDateTime(QDateTime.currentDateTime())
+
+    def get_sale_datetime(self) -> datetime | None:
+        """Mengambil tanggal dan waktu transaksi manual yang dipilih pengguna.
+
+        Returns:
+            Objek datetime Python jika mode tanggal manual aktif, atau None
+            untuk transaksi dashboard normal agar backend memakai waktu otomatis.
+        """
+        if not self._allow_custom_date or self.sale_datetime_edit is None:
+            return None
+        qt_dt = self.sale_datetime_edit.dateTime()
+        qt_date = qt_dt.date()
+        qt_time = qt_dt.time()
+        return datetime(
+            qt_date.year(),
+            qt_date.month(),
+            qt_date.day(),
+            qt_time.hour(),
+            qt_time.minute(),
+            qt_time.second(),
+        )
+
+    def set_sale_datetime(self, value: datetime) -> None:
+        """Menetapkan tanggal dan waktu transaksi pada input manual.
+
+        Args:
+            value: Objek datetime Python yang akan ditampilkan pada kontrol tanggal.
+        """
+        if self.sale_datetime_edit is not None:
+            qt_dt = QDateTime(
+                QDate(value.year, value.month, value.day),
+                QTime(value.hour, value.minute, value.second),
+            )
+            self.sale_datetime_edit.setDateTime(qt_dt)
 
     def set_user_info(self, user_name: str, user_role: str) -> None:
         """Memperbarui informasi identitas kasir dan role pada badge header.
@@ -2199,6 +2424,8 @@ class DashboardPOS(QWidget):
         user_name: str = "KASIR",
         user_role: str = "USER",
         parent: QWidget | None = None,
+        allow_custom_date: bool = False,
+        show_sidebar: bool = True,
     ) -> None:
         """Menginisialisasi dan merakit seluruh sub-komponen dashboard.
 
@@ -2206,8 +2433,12 @@ class DashboardPOS(QWidget):
             user_name: Nama kasir yang sedang login, diteruskan ke TransactionHeader.
             user_role: Role pengguna yang sedang login, diteruskan ke TransactionHeader.
             parent: Widget induk opsional.
+            allow_custom_date: Jika True, mengaktifkan input tanggal transaksi manual.
+            show_sidebar: Jika False, menyembunyikan sidebar navigasi internal.
         """
         super().__init__(parent)
+        self._allow_custom_date: bool = allow_custom_date
+        self._show_sidebar: bool = show_sidebar
         self.setObjectName("dashboardRoot")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(
@@ -2251,6 +2482,8 @@ class DashboardPOS(QWidget):
         main_layout.setSpacing(0)
 
         self.sidebar = Sidebar()
+        if not self._show_sidebar:
+            self.sidebar.hide()
 
         center_widget = QWidget()
         center_widget.setObjectName("transparentPane")
@@ -2258,7 +2491,11 @@ class DashboardPOS(QWidget):
         center_layout.setContentsMargins(20, 12, 10, 20)
         center_layout.setSpacing(14)
 
-        self.header = TransactionHeader(user_name=user_name, user_role=user_role)
+        self.header = TransactionHeader(
+            user_name=user_name,
+            user_role=user_role,
+            allow_custom_date=self._allow_custom_date,
+        )
         self.search_panel = ProductSearchPanel()
         self.cart_panel = CartPanel()
 
@@ -2309,6 +2546,22 @@ class DashboardPOS(QWidget):
             user_role: Peran akses pengguna.
         """
         self.header.set_user_info(user_name, user_role)
+
+    def get_custom_sale_datetime(self) -> datetime | None:
+        """Mengembalikan tanggal dan waktu transaksi manual jika mode aktif.
+
+        Returns:
+            Objek datetime pilihan pengguna atau None untuk mode tanggal otomatis.
+        """
+        return self.header.get_sale_datetime()
+
+    def set_custom_sale_datetime(self, value: datetime) -> None:
+        """Menetapkan tanggal dan waktu transaksi pada input mode tanggal manual.
+
+        Args:
+            value: Objek datetime Python untuk diisikan ke pemilih tanggal.
+        """
+        self.header.set_sale_datetime(value)
 
     def _update_cart_tab_order(self) -> None:
         """Mengatur urutan fokus Tab dari pencarian ke Qty lalu ke nominal bayar."""

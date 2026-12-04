@@ -532,6 +532,8 @@ def create_connected_dashboard(
     parent: QWidget | None = None,
     enable_notifications: bool = True,
     async_printer: AsyncReceiptPrinter | None = None,
+    allow_custom_date: bool = False,
+    show_sidebar: bool = True,
 ) -> DashboardPOS:
     """Membuat instance DashboardPOS baru sekaligus mengikatnya dengan backend transaksi dan printer.
 
@@ -542,11 +544,19 @@ def create_connected_dashboard(
         parent: Widget induk opsional.
         enable_notifications: Status aktifkan popup notifikasi toast.
         async_printer: Orkestrator cetak nota asinkron opsional.
+        allow_custom_date: Jika True, menampilkan input tanggal dan waktu transaksi manual.
+        show_sidebar: Jika False, menyembunyikan sidebar internal dashboard.
 
     Returns:
         DashboardPOS: Instance dashboard yang telah terhubung.
     """
-    dashboard = DashboardPOS(user_name=user_name, user_role=user_role, parent=parent)
+    dashboard = DashboardPOS(
+        user_name=user_name,
+        user_role=user_role,
+        parent=parent,
+        allow_custom_date=allow_custom_date,
+        show_sidebar=show_sidebar,
+    )
     bind_dashboard_to_backend(
         dashboard=dashboard,
         db_path=db_path,

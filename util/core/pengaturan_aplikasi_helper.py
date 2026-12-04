@@ -15,6 +15,7 @@ from core.system.printer import (
     PrintJobResult,
     ReceiptPrinterService,
 )
+from core.system.system_config import SystemConfig, SystemConfigStore
 from ui.pengaturan_aplikasi import PengaturanAplikasiPage
 from util.helper.toast_helper import show_toast as display_toast
 
@@ -30,6 +31,7 @@ class PengaturanAplikasiHelper(QObject):
     """
 
     config_saved = Signal(object)
+    system_config_saved = Signal(object)
     test_print_finished = Signal(object)
 
     def __init__(
@@ -40,6 +42,7 @@ class PengaturanAplikasiHelper(QObject):
         async_printer: AsyncReceiptPrinter | None = None,
         enable_notifications: bool = True,
         parent: QObject | None = None,
+        system_config_store: SystemConfigStore | None = None,
     ) -> None:
         """Menginisialisasi helper pengaturan aplikasi dan memuat konfigurasi awal.
 
@@ -50,11 +53,17 @@ class PengaturanAplikasiHelper(QObject):
             async_printer: Orkestrator cetak asinkron opsional.
             enable_notifications: Aktifkan notifikasi toast saat simpan dan test cetak.
             parent: Objek QObject induk opsional.
+            system_config_store: Penyimpan konfigurasi sistem JSON opsional.
         """
         super().__init__(parent or page)
         self.page: PengaturanAplikasiPage = page
         self.config_store: PrinterConfigStore = (
             config_store if config_store is not None else PrinterConfigStore()
+        )
+        self.system_config_store: SystemConfigStore = (
+            system_config_store
+            if system_config_store is not None
+            else SystemConfigStore()
         )
         self.enable_notifications: bool = enable_notifications
 
@@ -83,6 +92,7 @@ class PengaturanAplikasiHelper(QObject):
         """Menghubungkan sinyal halaman UI dan sinyal hasil cetak asinkron."""
         self.page.refresh_printers_requested.connect(self.refresh_printers)
         self.page.save_config_requested.connect(self._handle_save_config)
+        self.page.save_system_config_requested.connect(self._handle_save_system_config)
         self.page.test_print_requested.connect(self._handle_test_print)
         self.page.page_entered.connect(self.reload_state)
 
@@ -92,9 +102,11 @@ class PengaturanAplikasiHelper(QObject):
     def reload_state(self) -> None:
         """Memuat ulang konfigurasi tersimpan dan daftar printer terdeteksi ke antarmuka."""
         config = self.config_store.load()
+        system_config = self.system_config_store.load()
         printers = self.detector.get_all_printers(include_virtual=False)
         self.page.set_printers(printers, selected_name=config.printer_name)
         self.page.set_config(config)
+        self.page.set_system_config(system_config)
 
     def refresh_printers(self) -> None:
         """Memindai ulang printer fisik yang terpasang di sistem dan memperbarui dropdown."""
@@ -134,6 +146,36 @@ class PengaturanAplikasiHelper(QObject):
             self._notify(
                 title="Gagal Menyimpan",
                 message=f"Konfigurasi printer gagal disimpan: {exc}",
+                is_success=False,
+            )
+
+    def _handle_save_system_config(self, config_obj: object) -> None:
+        """Menyimpan konfigurasi sistem baru ke file JSON.
+
+        Args:
+            config_obj: Objek SystemConfig yang dikirim oleh sinyal halaman.
+        """
+        if not isinstance(config_obj, SystemConfig):
+            return
+
+        try:
+            self.system_config_store.save(config_obj)
+            self.system_config_saved.emit(config_obj)
+            status_text = (
+                "diaktifkan"
+                if config_obj.auto_backup_restore_on_update
+                else "dinonaktifkan"
+            )
+            self._notify(
+                title="Pengaturan Sistem Disimpan",
+                message=f"Auto Backup & Restore saat update telah {status_text}.",
+                is_success=True,
+            )
+        except Exception as exc:
+            logger.exception("Gagal menyimpan konfigurasi sistem")
+            self._notify(
+                title="Gagal Menyimpan",
+                message=f"Konfigurasi sistem gagal disimpan: {exc}",
                 is_success=False,
             )
 
@@ -217,6 +259,7 @@ def create_connected_pengaturan_aplikasi_page(
     async_printer: AsyncReceiptPrinter | None = None,
     parent: QWidget | None = None,
     enable_notifications: bool = True,
+    system_config_store: SystemConfigStore | None = None,
 ) -> PengaturanAplikasiPage:
     """Membuat instance PengaturanAplikasiPage yang langsung terhubung dengan helpernya.
 
@@ -226,6 +269,7 @@ def create_connected_pengaturan_aplikasi_page(
         async_printer: Worker cetak asinkron opsional.
         parent: Widget induk opsional.
         enable_notifications: Aktifkan notifikasi toast.
+        system_config_store: Penyimpan konfigurasi sistem opsional.
 
     Returns:
         Instance PengaturanAplikasiPage siap pakai di dalam MainShell.
@@ -237,5 +281,6 @@ def create_connected_pengaturan_aplikasi_page(
         detector=detector,
         async_printer=async_printer,
         enable_notifications=enable_notifications,
+        system_config_store=system_config_store,
     )
     return page

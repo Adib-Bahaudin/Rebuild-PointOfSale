@@ -32,7 +32,7 @@ from ui.laporan_penjualan import (
     format_quantity,
     format_rupiah,
 )
-from util.helper.database.db_connection import create_sqlite_connection
+from database.db_connection import create_sqlite_connection
 
 logger = logging.getLogger(__name__)
 

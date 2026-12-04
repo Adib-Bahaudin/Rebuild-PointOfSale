@@ -19,7 +19,7 @@ from typing import Final
 from sqlcipher3 import dbapi2 as sqlcipher
 
 from config import DEFAULT_DB_PATH
-from util.helper.database.db_connection import create_sqlite_connection
+from database.db_connection import create_sqlite_connection
 
 logger = logging.getLogger(__name__)
 
@@ -687,6 +687,41 @@ class UserBackendService:
                 return False
         except (FileNotFoundError, RuntimeError, sqlcipher.Error):
             logger.exception("Gagal memverifikasi kunci akses SUPERUSER.")
+            return False
+
+    def verify_admin_or_superuser_key(self, access_key: str) -> bool:
+        """Memverifikasi apakah kunci akses cocok dengan SUPERUSER atau ADMIN aktif.
+
+        Args:
+            access_key: Kunci akses plaintext untuk verifikasi otorisasi.
+
+        Returns:
+            True jika valid milik akun SUPERUSER atau ADMIN aktif, False jika tidak.
+        """
+        clean_key = access_key.strip()
+        if not clean_key:
+            return False
+
+        try:
+            with closing(self._open_connection()) as conn:
+                cursor = conn.execute(
+                    """
+                    SELECT key_hash, key_salt
+                    FROM users
+                    WHERE UPPER(REPLACE(TRIM(role), ' ', '')) IN ('SUPERUSER', 'ADMIN')
+                      AND is_active = 1
+                    """
+                )
+                for row in cursor.fetchall():
+                    if _verify_key_hash(
+                        clean_key,
+                        bytes(row["key_hash"]),
+                        bytes(row["key_salt"]),
+                    ):
+                        return True
+                return False
+        except (FileNotFoundError, RuntimeError, sqlcipher.Error):
+            logger.exception("Gagal memverifikasi kunci akses SUPERUSER atau ADMIN.")
             return False
 
     def get_security_settings(self) -> SecuritySettingsData:
