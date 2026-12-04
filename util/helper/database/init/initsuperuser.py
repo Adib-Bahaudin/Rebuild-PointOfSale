@@ -27,7 +27,7 @@ if len(_CURRENT_FILE.parents) > 4:
     if str(_PROJECT_ROOT) not in sys.path:
         sys.path.insert(0, str(_PROJECT_ROOT))
 
-from config import DEFAULT_DB_PATH, IS_PRODUCTION
+from config import APP_NAME, DEFAULT_DB_PATH, IS_PRODUCTION, PROJECT_ROOT
 from database.db_connection import create_sqlite_connection
 
 logger = logging.getLogger(__name__)
@@ -306,6 +306,70 @@ def _verify_superuser_created(resolved_db_path: Path) -> str:
     return str(row[0])
 
 
+def _resolve_compiled_executable() -> Path:
+    """Menentukan path absolut executable aplikasi terkompilasi yang sedang berjalan.
+
+    Pada distribusi Nuitka standalone, ``sys.executable`` dapat menunjuk ke jalur
+    ``python.exe`` virtual yang tidak tersedia di direktori distribusi. Fungsi ini
+    memprioritaskan ``GetModuleFileNameW`` milik Win32 agar selalu memperoleh path
+    binary ``.exe`` yang benar-benar dijalankan sistem operasi.
+
+    Returns:
+        Path absolut file executable yang tervalidasi ada di disk.
+
+    Raises:
+        FileNotFoundError: Jika tidak ada kandidat executable yang ditemukan di disk.
+    """
+    candidates: list[Path] = []
+    fallback_python: Path | None = None
+
+    windll = getattr(ctypes, "windll", None)
+    if windll is not None:
+        buffer = ctypes.create_unicode_buffer(32768)
+        length = windll.kernel32.GetModuleFileNameW(None, buffer, len(buffer))
+        if 0 < length < len(buffer) and buffer.value:
+            module_path = Path(buffer.value).resolve()
+            if module_path.stem.lower() in {"python", "pythonw"}:
+                fallback_python = module_path
+            else:
+                candidates.append(module_path)
+
+    compiled_meta = globals().get("__compiled__")
+    containing_dir = getattr(compiled_meta, "containing_dir", None)
+    if containing_dir:
+        base_dir = Path(str(containing_dir)).resolve()
+        if sys.argv and sys.argv[0]:
+            candidates.append(base_dir / Path(sys.argv[0]).name)
+        candidates.append(base_dir / f"{APP_NAME}.exe")
+
+    if sys.argv and sys.argv[0]:
+        argv0_path = Path(sys.argv[0]).resolve()
+        if argv0_path.suffix.lower() == ".exe":
+            candidates.append(argv0_path)
+
+    if sys.executable:
+        sys_exe_path = Path(sys.executable).resolve()
+        candidates.append(sys_exe_path.parent / f"{APP_NAME}.exe")
+        candidates.append(sys_exe_path)
+
+    candidates.append(PROJECT_ROOT / f"{APP_NAME}.exe")
+
+    if fallback_python is not None:
+        candidates.append(fallback_python)
+
+    seen: set[Path] = set()
+    for candidate in candidates:
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        if candidate.is_file():
+            return candidate
+
+    raise FileNotFoundError(
+        f"Executable aplikasi terkompilasi tidak ditemukan (sys.executable={sys.executable!r})."
+    )
+
+
 def run_superuser_in_cmd(db_path: str | Path | None = None) -> None:
     """Membuka jendela CMD terpisah untuk inisialisasi Super User.
 
@@ -324,7 +388,7 @@ def run_superuser_in_cmd(db_path: str | Path | None = None) -> None:
 
         is_compiled = bool(getattr(sys, "frozen", False) or "__compiled__" in globals())
         if IS_PRODUCTION and is_compiled:
-            exe_path = Path(sys.executable).resolve()
+            exe_path = _resolve_compiled_executable()
             result = subprocess.run(
                 [str(exe_path), "--init-superuser", str(resolved_db_path)],
                 cwd=str(exe_path.parent),
