@@ -72,3 +72,4 @@ ehthumbs.db
 config/*
 logs/*
 *.lock
+tests
