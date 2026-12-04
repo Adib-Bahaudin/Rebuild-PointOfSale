@@ -2,8 +2,8 @@
 
 Modul ini menyediakan halaman Riwayat Transaksi berbasis PySide6 dengan kartu
 ringkasan bergaya gradien, filter periode tanggal dengan kalender rentang kustom,
-tabel berpola zebra hitam-putih kontras tinggi, navigasi halaman, serta tombol
-ekspor Excel dan PDF tanpa logika backend maupun data dummy.
+tabel berpola zebra hitam-putih kontras tinggi, navigasi halaman, tombol ekspor
+Excel, serta tombol Sisipkan Transaksi tanpa logika backend maupun data dummy.
 """
 
 from __future__ import annotations
@@ -150,13 +150,13 @@ SVG_ICONS: dict[str, str] = {
         '<polyline points="14 2 14 8 20 8"/>'
         '<path d="m9 13 6 6"/><path d="m15 13-6 6"/></svg>'
     ),
-    "pdf": (
+    "insert_transaction": (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
         'fill="none" stroke="{color}" stroke-width="2" '
         'stroke-linecap="round" stroke-linejoin="round">'
-        '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>'
-        '<polyline points="14 2 14 8 20 8"/>'
-        '<path d="M8 13h8"/><path d="M8 17h5"/></svg>'
+        '<rect x="3" y="4" width="18" height="18" rx="2"/>'
+        '<path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>'
+        '<path d="M12 14v4"/><path d="M10 16h4"/></svg>'
     ),
     "reset": (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
@@ -1904,25 +1904,25 @@ class PaginationWidget(QWidget):
 
 
 class FooterBarWidget(QFrame):
-    """Kontainer bagian bawah halaman berisi navigation_page dan tombol ekspor.
+    """Kontainer bagian bawah halaman berisi navigation_page, ekspor Excel, dan Sisipkan Transaksi.
 
     Attributes:
         navigation_page: Komponen paginasi di sisi kiri footer.
         export_excel: Tombol untuk memicu ekspor data ke format Excel.
-        export_pdf: Tombol untuk memicu ekspor data ke format PDF.
+        insert_transaction: Tombol merah untuk menyisipkan transaksi dengan tanggal manual.
 
     Signals:
         page_changed: Meneruskan sinyal perpindahan halaman dari navigation_page.
         export_excel_requested: Dipancarkan saat tombol export_excel diklik.
-        export_pdf_requested: Dipancarkan saat tombol export_pdf diklik.
+        insert_transaction_requested: Dipancarkan saat tombol insert_transaction diklik.
     """
 
     page_changed = Signal(int)
     export_excel_requested = Signal()
-    export_pdf_requested = Signal()
+    insert_transaction_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        """Menginisialisasi kontainer footer dengan navigasi dan tombol ekspor.
+        """Menginisialisasi kontainer footer dengan navigasi dan tombol aksi.
 
         Args:
             parent: Widget induk opsional.
@@ -1930,7 +1930,7 @@ class FooterBarWidget(QFrame):
         super().__init__(parent)
         self.navigation_page = PaginationWidget(self)
         self.export_excel = QPushButton("Export Excel", self)
-        self.export_pdf = QPushButton("Export PDF", self)
+        self.insert_transaction = QPushButton("Sisipkan Transaksi", self)
 
         self.setObjectName("FooterBarContainer")
         self._setup_ui()
@@ -1938,7 +1938,7 @@ class FooterBarWidget(QFrame):
         self._connect_signals()
 
     def _setup_ui(self) -> None:
-        """Menyusun navigation_page di kiri serta tombol ekspor di kanan."""
+        """Menyusun navigation_page di kiri serta tombol aksi di kanan."""
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(10)
@@ -1950,20 +1950,22 @@ class FooterBarWidget(QFrame):
         self.export_excel.setMinimumWidth(138)
         self.export_excel.setCursor(Qt.CursorShape.PointingHandCursor)
 
-        self.export_pdf.setObjectName("ExportPdfButton")
-        self.export_pdf.setIcon(render_svg_icon("pdf", 16, "#FFFFFF"))
-        self.export_pdf.setIconSize(QSize(16, 16))
-        self.export_pdf.setFixedHeight(30)
-        self.export_pdf.setMinimumWidth(132)
-        self.export_pdf.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.insert_transaction.setObjectName("InsertTransactionButton")
+        self.insert_transaction.setIcon(
+            render_svg_icon("insert_transaction", 16, "#FFFFFF")
+        )
+        self.insert_transaction.setIconSize(QSize(16, 16))
+        self.insert_transaction.setFixedHeight(30)
+        self.insert_transaction.setMinimumWidth(164)
+        self.insert_transaction.setCursor(Qt.CursorShape.PointingHandCursor)
 
         layout.addWidget(self.navigation_page)
         layout.addStretch()
         layout.addWidget(self.export_excel)
-        layout.addWidget(self.export_pdf)
+        layout.addWidget(self.insert_transaction)
 
     def _apply_styles(self) -> None:
-        """Menerapkan gaya visual untuk kontainer footer dan kedua tombol ekspor."""
+        """Menerapkan gaya visual untuk kontainer footer dan tombol aksi."""
         self.setStyleSheet(
             """
             QFrame#FooterBarContainer {
@@ -1993,7 +1995,7 @@ class FooterBarWidget(QFrame):
             QPushButton#ExportExcelButton:pressed {
                 background-color: #166534;
             }
-            QPushButton#ExportPdfButton {
+            QPushButton#InsertTransactionButton {
                 background: qlineargradient(
                     x1: 0, y1: 0, x2: 1, y2: 0,
                     stop: 0 #DC2626,
@@ -2006,14 +2008,14 @@ class FooterBarWidget(QFrame):
                 font-size: 13px;
                 font-weight: 700;
             }
-            QPushButton#ExportPdfButton:hover {
+            QPushButton#InsertTransactionButton:hover {
                 background: qlineargradient(
                     x1: 0, y1: 0, x2: 1, y2: 0,
                     stop: 0 #EF4444,
                     stop: 1 #DC2626
                 );
             }
-            QPushButton#ExportPdfButton:pressed {
+            QPushButton#InsertTransactionButton:pressed {
                 background-color: #991B1B;
             }
             """
@@ -2023,16 +2025,17 @@ class FooterBarWidget(QFrame):
         """Menghubungkan sinyal internal footer ke sinyal publik."""
         self.navigation_page.page_changed.connect(self.page_changed.emit)
         self.export_excel.clicked.connect(self.export_excel_requested.emit)
-        self.export_pdf.clicked.connect(self.export_pdf_requested.emit)
+        self.insert_transaction.clicked.connect(
+            self.insert_transaction_requested.emit
+        )
 
     def set_export_enabled(self, enabled: bool) -> None:
-        """Mengaktifkan atau menonaktifkan kedua tombol ekspor secara bersamaan.
+        """Mengaktifkan atau menonaktifkan tombol ekspor Excel.
 
         Args:
             enabled: True untuk mengaktifkan tombol, False untuk menonaktifkan.
         """
         self.export_excel.setEnabled(enabled)
-        self.export_pdf.setEnabled(enabled)
 
 
 class RiwayatTransaksiPage(QWidget):
@@ -2040,7 +2043,7 @@ class RiwayatTransaksiPage(QWidget):
 
     Halaman ini menyusun header, tiga kartu statistik gradien, filter bar dengan
     pemilih rentang kalender kustom, tabel zebra hitam-putih, serta bar navigasi
-    halaman dan tombol ekspor Excel/PDF.
+    halaman, tombol ekspor Excel, dan tombol Sisipkan Transaksi.
 
     Signals:
         page_entered: Dipancarkan setiap kali halaman aktif melalui MainShell.
@@ -2048,7 +2051,7 @@ class RiwayatTransaksiPage(QWidget):
         search_text_changed: Dipancarkan saat teks kolom pencarian berubah.
         page_changed: Dipancarkan saat nomor halaman pada navigation_page berubah.
         export_excel_requested: Dipancarkan saat tombol export_excel diklik.
-        export_pdf_requested: Dipancarkan saat tombol export_pdf diklik.
+        insert_transaction_requested: Dipancarkan saat tombol insert_transaction diklik.
         detail_requested: Dipancarkan saat tombol Detail pada baris tabel diklik.
         print_requested: Dipancarkan saat tombol Cetak pada baris tabel diklik.
     """
@@ -2058,7 +2061,7 @@ class RiwayatTransaksiPage(QWidget):
     search_text_changed = Signal(str)
     page_changed = Signal(int)
     export_excel_requested = Signal()
-    export_pdf_requested = Signal()
+    insert_transaction_requested = Signal()
     detail_requested = Signal(str)
     print_requested = Signal(str)
 
@@ -2173,7 +2176,9 @@ class RiwayatTransaksiPage(QWidget):
         self._footer_bar.export_excel_requested.connect(
             self.export_excel_requested.emit
         )
-        self._footer_bar.export_pdf_requested.connect(self.export_pdf_requested.emit)
+        self._footer_bar.insert_transaction_requested.connect(
+            self.insert_transaction_requested.emit
+        )
 
     @property
     def navigation_page(self) -> PaginationWidget:
@@ -2186,9 +2191,9 @@ class RiwayatTransaksiPage(QWidget):
         return self._footer_bar.export_excel
 
     @property
-    def export_pdf(self) -> QPushButton:
-        """Mengembalikan tombol ekspor PDF di sisi kanan footer."""
-        return self._footer_bar.export_pdf
+    def insert_transaction(self) -> QPushButton:
+        """Mengembalikan tombol Sisipkan Transaksi di sisi kanan footer."""
+        return self._footer_bar.insert_transaction
 
     @property
     def card_total_transaksi(self) -> SummaryCardWidget:
@@ -2269,6 +2274,7 @@ class RiwayatTransaksiPage(QWidget):
         enable_notifications: bool = True,
         auto_show_detail_dialog: bool = True,
         cashier_name: str | None = None,
+        user_role: str = "KASIR",
         async_printer: AsyncReceiptPrinter | None = None,
     ) -> object:
         """Mengikat halaman ini ke backend database SQLite melalui RiwayatTransaksiHelper.
@@ -2279,6 +2285,7 @@ class RiwayatTransaksiPage(QWidget):
             enable_notifications: Aktifkan popup notifikasi toast.
             auto_show_detail_dialog: Tampilkan dialog modal detail otomatis saat tombol Detail diklik.
             cashier_name: Nama kasir yang sedang login saat ini.
+            user_role: Peran pengguna aktif yang sedang login (SUPERUSER, ADMIN, atau KASIR).
             async_printer: Orkestrator cetak nota asinkron opsional dari core/system/printer.
 
         Returns:
@@ -2293,6 +2300,7 @@ class RiwayatTransaksiPage(QWidget):
             enable_notifications=enable_notifications,
             auto_show_detail_dialog=auto_show_detail_dialog,
             cashier_name=cashier_name,
+            user_role=user_role,
             async_printer=async_printer,
         )
 

@@ -3,13 +3,12 @@
 Modul ini menghubungkan antarmuka pengguna RiwayatTransaksiPage dengan database
 transaksi SQLite, menyediakan layanan query berpaginasi, perhitungan ringkasan
 statistik dan perbandingan periode, pengambilan detail faktur lengkap, serta
-ekspor laporan ke format Excel (.xlsx) dan PDF (.pdf).
+ekspor laporan ke format Excel (.xlsx).
 """
 
 from __future__ import annotations
 
 import calendar
-import html
 import importlib
 import logging
 import math
@@ -20,9 +19,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QMarginsF, QObject, QTimer, Signal
-from PySide6.QtGui import QPageLayout, QPageSize, QTextDocument
-from PySide6.QtPrintSupport import QPrinter
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QFileDialog
 
 from config import DEFAULT_DB_PATH
@@ -251,7 +248,7 @@ class PaginatedTransactionsResult:
 
 @dataclass(frozen=True)
 class ExportReportData:
-    """Paket data terfilter penuh untuk proses ekspor laporan Excel maupun PDF.
+    """Paket data terfilter penuh untuk proses ekspor laporan Excel.
 
     Attributes:
         criteria: Kriteria filter UI yang aktif saat ekspor dijalankan.
@@ -1071,7 +1068,7 @@ class RiwayatRepository:
 
 
 class RiwayatExporter:
-    """Layanan ekspor data riwayat transaksi ke dokumen Excel (.xlsx) dan PDF (.pdf)."""
+    """Layanan ekspor data riwayat transaksi ke dokumen Excel (.xlsx)."""
 
     EXCEL_HEADERS: tuple[str, ...] = (
         "No",
@@ -1252,185 +1249,6 @@ class RiwayatExporter:
         workbook.save(str(target_path))
         return target_path
 
-    @staticmethod
-    def _build_pdf_rows_html(rows: list[TransactionRowData]) -> str:
-        """Menyusun potongan markup baris HTML tabel untuk dokumen laporan PDF.
-
-        Args:
-            rows: Daftar baris transaksi terformat.
-
-        Returns:
-            String HTML berisi kumpulan elemen <tr> untuk isi tabel PDF.
-        """
-        html_rows: list[str] = []
-        for idx, row in enumerate(rows):
-            bg_color = "#F8FAFC" if idx % 2 == 1 else "#FFFFFF"
-            html_rows.append(
-                f"<tr style='background-color:{bg_color};'>"
-                f"<td style='text-align:center;'>{row.no}</td>"
-                f"<td>{html.escape(row.invoice)}</td>"
-                f"<td style='text-align:center;'>{html.escape(row.tanggal)}</td>"
-                f"<td style='text-align:center;'>{html.escape(row.metode_bayar)}</td>"
-                f"<td style='text-align:right;'>{html.escape(row.sub_total)}</td>"
-                f"<td style='text-align:right;'>{html.escape(row.diskon)}</td>"
-                f"<td style='text-align:right;'>{html.escape(row.pembulatan)}</td>"
-                f"<td style='text-align:right;font-weight:bold;'>"
-                f"{html.escape(row.total)}</td>"
-                "</tr>"
-            )
-        return "".join(html_rows)
-
-    def _build_pdf_html(self, report: ExportReportData) -> str:
-        """Membangun dokumen HTML lengkap bergaya laporan profesional untuk QTextDocument.
-
-        Args:
-            report: Paket data laporan terfilter penuh.
-
-        Returns:
-            String dokumen HTML siap cetak menjadi file PDF.
-        """
-        period_str = (
-            f"{report.date_range.start_date.strftime('%d/%m/%Y')} - "
-            f"{report.date_range.end_date.strftime('%d/%m/%Y')}"
-        )
-        printed_at = datetime.now().strftime("%d/%m/%Y %H:%M")
-        table_rows_html = self._build_pdf_rows_html(report.rows)
-        method_label = html.escape(report.criteria.payment_method)
-
-        return f"""
-        <html>
-        <head>
-            <style>
-                body {{
-                    font-family: 'Segoe UI', Arial, sans-serif;
-                    color: #0F172A;
-                    font-size: 9pt;
-                }}
-                h1 {{
-                    margin: 0 0 4px 0;
-                    font-size: 15pt;
-                    color: #0F172A;
-                }}
-                .meta {{
-                    color: #475569;
-                    font-size: 8.5pt;
-                    margin-bottom: 12px;
-                }}
-                .summary-table {{
-                    width: 100%;
-                    border-collapse: collapse;
-                    margin-bottom: 14px;
-                }}
-                .summary-table td {{
-                    border: 1px solid #CBD5E1;
-                    background-color: #F1F5F9;
-                    padding: 8px 10px;
-                }}
-                .summary-label {{
-                    font-size: 8pt;
-                    color: #475569;
-                }}
-                .summary-value {{
-                    font-size: 11pt;
-                    font-weight: bold;
-                    color: #0F172A;
-                }}
-                .data-table {{
-                    width: 100%;
-                    border-collapse: collapse;
-                }}
-                .data-table th {{
-                    background-color: #1E293B;
-                    color: #FFFFFF;
-                    padding: 7px 6px;
-                    font-size: 8.5pt;
-                    border: 1px solid #1E293B;
-                }}
-                .data-table td {{
-                    padding: 6px;
-                    border: 1px solid #CBD5E1;
-                    font-size: 8.5pt;
-                }}
-            </style>
-        </head>
-        <body>
-            <h1>Laporan Riwayat Transaksi</h1>
-            <div class="meta">
-                Periode: <b>{period_str}</b> &nbsp;|&nbsp;
-                Metode Bayar: <b>{method_label}</b> &nbsp;|&nbsp;
-                Dicetak: {printed_at}
-            </div>
-            <table class="summary-table">
-                <tr>
-                    <td>
-                        <div class="summary-label">Total Transaksi</div>
-                        <div class="summary-value">
-                            {format_integer(report.summary.total_transactions)}
-                        </div>
-                    </td>
-                    <td>
-                        <div class="summary-label">Total Revenue</div>
-                        <div class="summary-value">
-                            {format_rupiah(report.summary.total_revenue)}
-                        </div>
-                    </td>
-                    <td>
-                        <div class="summary-label">Rata-Rata Transaksi</div>
-                        <div class="summary-value">
-                            {format_rupiah(report.summary.average_transaction)}
-                        </div>
-                    </td>
-                </tr>
-            </table>
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th style="width:5%;">No</th>
-                        <th style="width:19%;">Invoice</th>
-                        <th style="width:15%;">Tanggal</th>
-                        <th style="width:13%;">Metode Bayar</th>
-                        <th style="width:12%;">Sub Total</th>
-                        <th style="width:11%;">Diskon</th>
-                        <th style="width:11%;">Pembulatan</th>
-                        <th style="width:14%;">Total</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {table_rows_html}
-                </tbody>
-            </table>
-        </body>
-        </html>
-        """
-
-    def export_pdf(self, output_path: Path, report: ExportReportData) -> Path:
-        """Menghasilkan file laporan transaksi berformat PDF menggunakan Qt PrintSupport.
-
-        Args:
-            output_path: Lokasi path file .pdf tujuan penyimpanan.
-            report: Paket data transaksi terfilter penuh yang akan diekspor.
-
-        Returns:
-            Path file PDF hasil ekspor yang telah tersimpan.
-        """
-        target_path = output_path.with_suffix(".pdf")
-        target_path.parent.mkdir(parents=True, exist_ok=True)
-
-        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
-        printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
-        printer.setOutputFileName(str(target_path))
-        printer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
-        printer.setPageOrientation(QPageLayout.Orientation.Landscape)
-        printer.setPageMargins(
-            QMarginsF(12.0, 12.0, 12.0, 12.0),
-            QPageLayout.Unit.Millimeter,
-        )
-
-        document = QTextDocument()
-        document.setHtml(self._build_pdf_html(report))
-        document.print_(printer)
-        return target_path
-
 
 class RiwayatBackend(QObject):
     """Pengendali backend penghubung antara RiwayatTransaksiPage dan database SQLite.
@@ -1447,7 +1265,7 @@ class RiwayatBackend(QObject):
             tombol Detail diklik, membawa objek TransactionFullDetail.
         print_data_ready: Dipancarkan saat data faktur siap dicetak setelah
             tombol Cetak diklik, membawa objek TransactionFullDetail.
-        export_succeeded: Dipancarkan saat ekspor Excel/PDF berhasil, membawa
+        export_succeeded: Dipancarkan saat ekspor Excel berhasil, membawa
             pasangan string (format_ekspor, path_file).
         error_occurred: Dipancarkan saat terjadi kesalahan backend, membawa
             pasangan string (judul_kesalahan, pesan_kesalahan).
@@ -1498,7 +1316,6 @@ class RiwayatBackend(QObject):
         self._page.detail_requested.connect(self._on_detail_requested)
         self._page.print_requested.connect(self._on_print_requested)
         self._page.export_excel_requested.connect(self.export_excel)
-        self._page.export_pdf_requested.connect(self.export_pdf)
         self._page.filter_bar.custom_date_changed.connect(
             self._on_custom_date_changed
         )
@@ -1582,7 +1399,6 @@ class RiwayatBackend(QObject):
         )
         has_data = result.total_items > 0
         self._page.export_excel.setEnabled(has_data)
-        self._page.export_pdf.setEnabled(has_data)
 
     def _reset_ui_on_error(self) -> None:
         """Mengembalikan tampilan data ke kondisi kosong aman saat query gagal."""
@@ -1590,7 +1406,6 @@ class RiwayatBackend(QObject):
         self._page.table.clear_rows()
         self._page.navigation_page.reset_pagination()
         self._page.export_excel.setEnabled(False)
-        self._page.export_pdf.setEnabled(False)
 
     def _on_filter_requested(self, criteria: object) -> None:
         """Menangani sinyal filter dari tombol Filter atau penekanan tombol Enter.
@@ -1736,34 +1551,6 @@ class RiwayatBackend(QObject):
         Returns:
             Path file Excel hasil ekspor, atau None jika dibatalkan atau gagal.
         """
-        return self._run_export(export_format="excel", output_path=output_path)
-
-    def export_pdf(self, output_path: Path | None = None) -> Path | None:
-        """Mengekspor seluruh transaksi terfilter saat ini ke file PDF (.pdf).
-
-        Args:
-            output_path: Path file tujuan opsional. Jika None, akan membuka dialog
-                penyimpanan file untuk dipilih pengguna.
-
-        Returns:
-            Path file PDF hasil ekspor, atau None jika dibatalkan atau gagal.
-        """
-        return self._run_export(export_format="pdf", output_path=output_path)
-
-    def _run_export(
-        self,
-        export_format: str,
-        output_path: Path | None,
-    ) -> Path | None:
-        """Menjalankan alur umum pengambilan data penuh dan ekspor dokumen laporan.
-
-        Args:
-            export_format: Jenis format ekspor ('excel' atau 'pdf').
-            output_path: Path tujuan opsional; dialog file dibuka jika bernilai None.
-
-        Returns:
-            Path file hasil ekspor apabila sukses, atau None jika batal/gagal.
-        """
         try:
             report = self._repository.fetch_all_filtered(
                 self._page.get_filter_criteria()
@@ -1783,58 +1570,43 @@ class RiwayatBackend(QObject):
             )
             return None
 
-        target_path = output_path or self._prompt_export_path(export_format)
+        target_path = output_path or self._prompt_export_excel_path()
         if target_path is None:
             return None
 
         try:
-            saved_path = (
-                self._exporter.export_excel(target_path, report)
-                if export_format == "excel"
-                else self._exporter.export_pdf(target_path, report)
-            )
+            saved_path = self._exporter.export_excel(target_path, report)
         except (OSError, RuntimeError, ValueError) as exc:
-            logger.exception("Gagal mengekspor laporan ke format %s", export_format)
+            logger.exception("Gagal mengekspor laporan ke format Excel")
             self._notify_error(
                 "Gagal Ekspor",
-                f"Proses ekspor {export_format.upper()} gagal: {exc}",
+                f"Proses ekspor EXCEL gagal: {exc}",
             )
             return None
 
-        self.export_succeeded.emit(export_format, str(saved_path))
+        self.export_succeeded.emit("excel", str(saved_path))
         if self._show_dialogs:
             CustomMessageBox.information(
                 self._page,
                 "Ekspor Berhasil",
-                f"Laporan {export_format.upper()} berhasil disimpan ke:\n{saved_path}",
+                f"Laporan EXCEL berhasil disimpan ke:\n{saved_path}",
             )
         return saved_path
 
-    def _prompt_export_path(self, export_format: str) -> Path | None:
-        """Membuka dialog penyimpanan file bagi pengguna untuk memilih lokasi ekspor.
-
-        Args:
-            export_format: Jenis format ekspor ('excel' atau 'pdf').
+    def _prompt_export_excel_path(self) -> Path | None:
+        """Membuka dialog penyimpanan file bagi pengguna untuk memilih lokasi ekspor Excel.
 
         Returns:
             Objek Path pilihan pengguna, atau None jika pengguna membatalkan dialog.
         """
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        if export_format == "excel":
-            default_name = f"riwayat_transaksi_{timestamp}.xlsx"
-            file_filter = "Excel Workbook (*.xlsx)"
-            caption = "Simpan Laporan Excel"
-        else:
-            default_name = f"riwayat_transaksi_{timestamp}.pdf"
-            file_filter = "Dokumen PDF (*.pdf)"
-            caption = "Simpan Laporan PDF"
-
+        default_name = f"riwayat_transaksi_{timestamp}.xlsx"
         default_dir = get_default_downloads_dir()
         selected_file, _ = QFileDialog.getSaveFileName(
             self._page,
-            caption,
+            "Simpan Laporan Excel",
             str(default_dir / default_name),
-            file_filter,
+            "Excel Workbook (*.xlsx)",
         )
         if not selected_file.strip():
             return None

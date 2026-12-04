@@ -287,6 +287,7 @@ def main() -> int:
                 lambda: create_connected_riwayat_page(
                     db_path=DEFAULT_DB_PATH,
                     cashier_name=user_name,
+                    user_role=user_role,
                 ),
                 title="Riwayat Transaksi",
             )

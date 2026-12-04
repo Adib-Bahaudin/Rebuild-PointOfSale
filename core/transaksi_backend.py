@@ -649,7 +649,7 @@ class TransactionRepository:
             SELECT invoice_number
             FROM sales
             WHERE invoice_number LIKE ?
-            ORDER BY id DESC
+            ORDER BY invoice_number DESC, id DESC
             LIMIT 1;
             """,
             (f"{prefix}%",),
@@ -821,6 +821,7 @@ class TransactionRepository:
         due_date: str | None = None,
         payment_status: str | None = None,
         dp_payment_method: str | None = None,
+        sale_datetime: datetime | None = None,
     ) -> TransactionResult:
         """Memvalidasi dan menyimpan satu transaksi penjualan lengkap secara atomik.
 
@@ -845,6 +846,8 @@ class TransactionRepository:
             payment_status: Status pembayaran eksplisit ('PAID', 'PARTIAL', 'UNPAID') jika ada.
             dp_payment_method: Metode pembayaran uang muka (DP) untuk kolom payment_method
                 pada tabel sale_payments saat status bernilai PARTIAL.
+            sale_datetime: Tanggal dan waktu transaksi kustom opsional. Jika None,
+                menggunakan waktu saat transaksi diproses.
 
         Returns:
             Objek TransactionResult berisi detail faktur yang tersimpan.
@@ -878,7 +881,7 @@ class TransactionRepository:
         else:
             effective_payment_status = "PAID"
 
-        sale_dt = datetime.now()
+        sale_dt = sale_datetime if sale_datetime is not None else datetime.now()
         sale_date_str = sale_dt.strftime("%Y-%m-%d %H:%M:%S")
 
         if effective_payment_status != "PAID":
@@ -1803,6 +1806,11 @@ class TransactionController(QObject):
                 return
 
         payment_data = self.dashboard.get_payment_data()
+        custom_sale_datetime = (
+            self.dashboard.get_custom_sale_datetime()
+            if hasattr(self.dashboard, "get_custom_sale_datetime")
+            else None
+        )
 
         try:
             result = self.repository.process_sale(
@@ -1819,6 +1827,7 @@ class TransactionController(QObject):
                 due_date=payment_data.get("due_date"),
                 payment_status=payment_data.get("payment_status"),
                 dp_payment_method=dp_payment_method,
+                sale_datetime=custom_sale_datetime,
             )
         except TransactionError as exc:
             logger.warning("Validasi transaksi ditolak: %s", exc)
