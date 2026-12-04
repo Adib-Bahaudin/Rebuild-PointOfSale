@@ -644,25 +644,25 @@ class TransactionRepository:
         """
         date_prefix = sale_dt.strftime("%Y%m%d")
         prefix = f"INV-{date_prefix}-"
-        row = conn.execute(
+        rows = conn.execute(
             """
             SELECT invoice_number
             FROM sales
-            WHERE invoice_number LIKE ?
-            ORDER BY invoice_number DESC, id DESC
-            LIMIT 1;
+            WHERE invoice_number LIKE ?;
             """,
             (f"{prefix}%",),
-        ).fetchone()
+        ).fetchall()
 
-        next_sequence = 1
-        if row is not None:
-            last_invoice = str(row["invoice_number"])
-            suffix = last_invoice.replace(prefix, "", 1)
-            if suffix.isdigit():
-                next_sequence = int(suffix) + 1
+        max_sequence = 0
+        for row in rows:
+            invoice_number = str(row["invoice_number"])
+            if not invoice_number.startswith(prefix):
+                continue
+            suffix = invoice_number[len(prefix) :]
+            if suffix.isascii() and suffix.isdigit():
+                max_sequence = max(max_sequence, int(suffix))
 
-        return f"{prefix}{next_sequence:04d}"
+        return f"{prefix}{max_sequence + 1:04d}"
 
     def _build_sale_notes(
         self,
