@@ -3,18 +3,21 @@
 Modul ini menyediakan antarmuka modal baca-saja berbasis CustomDialog untuk
 memantau catatan keluar-masuk stok dari tabel stock_movements lengkap dengan
 ringkasan total masuk/keluar, badge jenis mutasi berwarna, filter kustom,
-serta pencarian catatan.
+filter rentang tanggal, serta pencarian catatan.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 
-from PySide6.QtCore import QPoint, QRectF, QSize, Qt
+from PySide6.QtCore import QDate, QPoint, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QCalendarWidget,
     QComboBox,
+    QDateEdit,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -59,6 +62,8 @@ MOVEMENT_TYPE_COLORS: dict[str, str] = {
     "SALES_RETURN": "#60A5FA",
 }
 
+DEFAULT_PERIOD_DAYS: int = 30
+
 _MOVEMENT_BADGE_STYLES: dict[str, tuple[str, str, str]] = {
     "PURCHASE": (
         "#34D399",
@@ -96,6 +101,45 @@ _MOVEMENT_BADGE_STYLES: dict[str, tuple[str, str, str]] = {
         "rgba(96, 165, 250, 0.34)",
     ),
 }
+
+
+def _parse_display_date(raw_value: str) -> date | None:
+    """Mengonversi teks tanggal tampilan 'DD/MM/YYYY HH:MM' menjadi objek date.
+
+    Args:
+        raw_value: Teks tanggal dari StockMovementRecord.movement_date.
+
+    Returns:
+        Objek date hasil parsing, atau None jika format tidak dikenali.
+    """
+    try:
+        return datetime.strptime(raw_value.strip()[:10], "%d/%m/%Y").date()
+    except ValueError:
+        return None
+
+
+def _to_qdate(value: date) -> QDate:
+    """Mengonversi objek date Python menjadi QDate.
+
+    Args:
+        value: Tanggal yang akan dikonversi.
+
+    Returns:
+        Objek QDate dengan tahun, bulan, dan hari yang sama.
+    """
+    return QDate(value.year, value.month, value.day)
+
+
+def _to_date(value: QDate) -> date:
+    """Mengonversi QDate menjadi objek date Python.
+
+    Args:
+        value: Tanggal Qt yang akan dikonversi.
+
+    Returns:
+        Objek date dengan tahun, bulan, dan hari yang sama.
+    """
+    return date(value.year(), value.month(), value.day())
 
 
 def _svg_template(icon_key: str, color: str) -> str:
@@ -169,6 +213,16 @@ def _svg_template(icon_key: str, color: str) -> str:
             f'fill="none" stroke="{color}" stroke-width="2.4" '
             f'stroke-linecap="round" stroke-linejoin="round">'
             f'<polyline points="6 9 12 15 18 9"/>'
+            f"</svg>"
+        ),
+        "calendar": (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
+            f'fill="none" stroke="{color}" stroke-width="2" '
+            f'stroke-linecap="round" stroke-linejoin="round">'
+            f'<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>'
+            f'<path d="M16 2v4"/>'
+            f'<path d="M8 2v4"/>'
+            f'<path d="M3 10h18"/>'
             f"</svg>"
         ),
         "dot": (
@@ -324,6 +378,80 @@ class _StyledComboBox(QComboBox):
         painter.end()
 
 
+class _StyledDateEdit(QDateEdit):
+    """QDateEdit kustom dengan popup kalender dan ikon kalender SVG yang terlihat."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        """Menginisialisasi _StyledDateEdit dengan popup kalender aktif.
+
+        Args:
+            parent: Widget induk opsional.
+        """
+        super().__init__(parent)
+        self.setCalendarPopup(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._configure_calendar_popup()
+
+    def _configure_calendar_popup(self) -> None:
+        """Menerapkan gaya gelap pada popup QCalendarWidget yang berdiri sendiri."""
+        calendar = self.calendarWidget()
+        if calendar is None:
+            return
+        calendar.setVerticalHeaderFormat(
+            QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader
+        )
+        calendar.setGridVisible(False)
+        calendar.setStyleSheet(
+            """
+            QCalendarWidget QWidget {
+                background-color: #1A1B2B;
+                color: #E2E8F0;
+            }
+            QCalendarWidget QWidget#qt_calendar_navigationbar {
+                background-color: #232538;
+            }
+            QCalendarWidget QToolButton {
+                color: #E2E8F0;
+                background-color: transparent;
+                font-size: 12px;
+                font-weight: 600;
+                border-radius: 6px;
+                padding: 4px 8px;
+            }
+            QCalendarWidget QToolButton:hover {
+                background-color: #353A52;
+            }
+            QCalendarWidget QToolButton::menu-indicator {
+                image: none;
+            }
+            QCalendarWidget QAbstractItemView:enabled {
+                background-color: #141522;
+                color: #E2E8F0;
+                selection-background-color: #2563EB;
+                selection-color: #FFFFFF;
+                outline: none;
+            }
+            QCalendarWidget QAbstractItemView:disabled {
+                color: #585B70;
+            }
+            """
+        )
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """Menggambar input tanggal beserta ikon kalender SVG di area tombol.
+
+        Args:
+            event: Event penggambaran widget Qt.
+        """
+        super().paintEvent(event)
+        icon_rect = QRectF(self.width() - 27, 1, 26, self.height() - 2)
+        color = "#9399B2" if self.isEnabled() else "#585B70"
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        _paint_centered_svg(painter, icon_rect, "calendar", color, 14.0)
+        painter.end()
+
+
 @dataclass(frozen=True)
 class StockCardItemInfo:
     """Informasi identitas ringkas barang yang ditampilkan pada header kartu stok.
@@ -365,6 +493,11 @@ class StockCardDialog(CustomDialog):
         """
         super().__init__(parent=parent)
         self._all_records: list[StockMovementRecord] = list(records)
+        self._record_dates: dict[int, date] = {
+            rec.movement_id: parsed
+            for rec in self._all_records
+            if (parsed := _parse_display_date(rec.movement_date)) is not None
+        }
         self._item_info: StockCardItemInfo | None = item_info
         self._unit_symbol: str = (
             item_info.base_unit_symbol.strip() if item_info is not None else ""
@@ -374,8 +507,8 @@ class StockCardDialog(CustomDialog):
             f" - {item_info.sku}" if item_info is not None and item_info.sku else ""
         )
         self.setWindowTitle(f"Kartu Stok{title_suffix}")
-        self.setMinimumSize(760, 500)
-        self.resize(820, 560)
+        self.setMinimumSize(920, 600)
+        self.resize(1000, 680)
 
         self._total_in_val = QLabel("0", self)
         self._total_out_val = QLabel("0", self)
@@ -383,6 +516,10 @@ class StockCardDialog(CustomDialog):
 
         self._search_input = QLineEdit(self)
         self._type_combo = _StyledComboBox(self)
+        self._date_from_edit = _StyledDateEdit(self)
+        self._date_to_edit = _StyledDateEdit(self)
+        self._date_min: QDate = QDate.currentDate()
+        self._date_max: QDate = QDate.currentDate()
         self._reset_btn = QPushButton("Reset", self)
 
         self._table_stack = QStackedWidget(self)
@@ -396,6 +533,7 @@ class StockCardDialog(CustomDialog):
         self._setup_ui()
         self._apply_styles()
         self._populate_type_filter()
+        self._setup_date_filter()
         self._connect_signals()
         self._apply_filters()
 
@@ -556,17 +694,21 @@ class StockCardDialog(CustomDialog):
         return metric_card
 
     def _build_filter_bar(self) -> QFrame:
-        """Membangun baris pencarian catatan dan filter jenis mutasi stok.
+        """Membangun baris pencarian, filter jenis mutasi, dan filter rentang tanggal.
 
         Returns:
-            Frame filter satu baris modern.
+            Frame filter berisi dua baris: pencarian/jenis dan periode tanggal.
         """
         bar = QFrame(self)
         bar.setObjectName("FilterBar")
 
-        layout = QHBoxLayout(bar)
+        layout = QVBoxLayout(bar)
         layout.setContentsMargins(10, 8, 10, 8)
         layout.setSpacing(8)
+
+        search_row = QHBoxLayout()
+        search_row.setContentsMargins(0, 0, 0, 0)
+        search_row.setSpacing(8)
 
         self._search_input.setObjectName("FilterInput")
         self._search_input.setPlaceholderText(
@@ -587,9 +729,32 @@ class StockCardDialog(CustomDialog):
         self._reset_btn.setIcon(_render_svg_icon("rotate_ccw", "#BAC2DE", 14))
         self._reset_btn.setIconSize(QSize(14, 14))
 
-        layout.addWidget(self._search_input, 2)
-        layout.addWidget(self._type_combo, 1)
-        layout.addWidget(self._reset_btn)
+        search_row.addWidget(self._search_input, 2)
+        search_row.addWidget(self._type_combo, 1)
+        search_row.addWidget(self._reset_btn)
+
+        period_row = QHBoxLayout()
+        period_row.setContentsMargins(0, 0, 0, 0)
+        period_row.setSpacing(8)
+
+        period_caption = QLabel("Periode", bar)
+        period_caption.setObjectName("PeriodCaption")
+        separator_label = QLabel("s/d", bar)
+        separator_label.setObjectName("PeriodCaption")
+
+        for date_edit in (self._date_from_edit, self._date_to_edit):
+            date_edit.setObjectName("FilterDateEdit")
+            date_edit.setDisplayFormat("dd/MM/yyyy")
+            date_edit.setMinimumWidth(130)
+
+        period_row.addWidget(period_caption)
+        period_row.addWidget(self._date_from_edit)
+        period_row.addWidget(separator_label)
+        period_row.addWidget(self._date_to_edit)
+        period_row.addStretch(1)
+
+        layout.addLayout(search_row)
+        layout.addLayout(period_row)
         return bar
 
     def _build_table_container(self) -> QFrame:
@@ -861,6 +1026,47 @@ class StockCardDialog(CustomDialog):
                 border: 1.5px solid #38BDF8;
                 background-color: #181826;
             }
+            QLabel#PeriodCaption {
+                color: #9399B2;
+                font-size: 11px;
+                font-weight: 600;
+                background: transparent;
+            }
+            QDateEdit#FilterDateEdit {
+                background-color: #14141F;
+                color: #F1F5F9;
+                border: 1px solid #313244;
+                border-radius: 7px;
+                padding: 6px 10px;
+                font-size: 12px;
+                min-height: 22px;
+            }
+            QDateEdit#FilterDateEdit:hover {
+                border-color: #45475A;
+            }
+            QDateEdit#FilterDateEdit:focus {
+                border: 1.5px solid #38BDF8;
+                background-color: #181826;
+            }
+            QDateEdit#FilterDateEdit::drop-down {
+                subcontrol-origin: padding;
+                subcontrol-position: top right;
+                width: 28px;
+                margin: 2px 2px 2px 0px;
+                border-left: 1px solid #2A2B3D;
+                border-top-right-radius: 5px;
+                border-bottom-right-radius: 5px;
+                background-color: #1B1B2A;
+            }
+            QDateEdit#FilterDateEdit::drop-down:hover {
+                background-color: #26273B;
+            }
+            QDateEdit#FilterDateEdit::down-arrow {
+                image: none;
+                width: 0px;
+                height: 0px;
+            }
+
             QComboBox#FilterCombo::drop-down {
                 subcontrol-origin: border;
                 subcontrol-position: top right;
@@ -1036,28 +1242,81 @@ class StockCardDialog(CustomDialog):
                 key,
             )
 
+    def _setup_date_filter(self) -> None:
+        """Mengatur batas kalender dan mengisi periode default 30 hari terakhir."""
+        today = date.today()
+        default_from = today - timedelta(days=DEFAULT_PERIOD_DAYS - 1)
+        bounds = [*self._record_dates.values(), default_from, today]
+
+        self._date_min = _to_qdate(min(bounds))
+        self._date_max = _to_qdate(max(bounds))
+        for date_edit in (self._date_from_edit, self._date_to_edit):
+            date_edit.setMinimumDate(self._date_min)
+            date_edit.setMaximumDate(self._date_max)
+        self._apply_default_period()
+
+    def _apply_default_period(self) -> None:
+        """Mengisi rentang tanggal dengan 30 hari terakhir hingga hari ini."""
+        today = date.today()
+        self._date_from_edit.setDate(
+            _to_qdate(today - timedelta(days=DEFAULT_PERIOD_DAYS - 1))
+        )
+        self._date_to_edit.setDate(_to_qdate(today))
+
     def _connect_signals(self) -> None:
-        """Menghubungkan sinyal pencarian, filter dropdown, reset, dan tutup."""
+        """Menghubungkan sinyal pencarian, filter, periode tanggal, reset, dan tutup."""
         self._search_input.textChanged.connect(self._apply_filters)
         self._type_combo.currentIndexChanged.connect(self._apply_filters)
+        self._date_from_edit.dateChanged.connect(self._on_date_from_changed)
+        self._date_to_edit.dateChanged.connect(self._on_date_to_changed)
         self._reset_btn.clicked.connect(self._reset_filters)
         self._close_btn.clicked.connect(self.accept)
 
+    def _on_date_from_changed(self, new_date: QDate) -> None:
+        """Menjaga tanggal akhir tidak lebih awal dari tanggal awal.
+
+        Args:
+            new_date: Nilai tanggal awal yang baru dipilih.
+        """
+        if self._date_to_edit.date() < new_date:
+            self._date_to_edit.blockSignals(True)
+            self._date_to_edit.setDate(new_date)
+            self._date_to_edit.blockSignals(False)
+        self._apply_filters()
+
+    def _on_date_to_changed(self, new_date: QDate) -> None:
+        """Menjaga tanggal awal tidak lebih lambat dari tanggal akhir.
+
+        Args:
+            new_date: Nilai tanggal akhir yang baru dipilih.
+        """
+        if self._date_from_edit.date() > new_date:
+            self._date_from_edit.blockSignals(True)
+            self._date_from_edit.setDate(new_date)
+            self._date_from_edit.blockSignals(False)
+        self._apply_filters()
+
     def _reset_filters(self) -> None:
-        """Mengembalikan kata kunci pencarian dan filter jenis mutasi ke default."""
+        """Mengembalikan pencarian, jenis mutasi, dan periode tanggal ke default."""
         self._search_input.clear()
         self._type_combo.setCurrentIndex(0)
+        self._apply_default_period()
 
     def _apply_filters(self) -> None:
         """Menyaring daftar mutasi secara lokal lalu memperbarui tabel dan ringkasan."""
         query = self._search_input.text().strip().lower()
         raw_type = self._type_combo.currentData()
         selected_type = str(raw_type) if raw_type is not None else "ALL"
+        date_from = _to_date(self._date_from_edit.date())
+        date_to = _to_date(self._date_to_edit.date())
 
         filtered: list[StockMovementRecord] = []
         for rec in self._all_records:
             rec_type = rec.movement_type.strip().upper()
             if selected_type != "ALL" and rec_type != selected_type:
+                continue
+            rec_date = self._record_dates.get(rec.movement_id)
+            if rec_date is not None and not (date_from <= rec_date <= date_to):
                 continue
             if query:
                 searchable = (
@@ -1095,7 +1354,8 @@ class StockCardDialog(CustomDialog):
             else:
                 self._empty_title_label.setText("Tidak ada mutasi yang cocok")
                 self._empty_desc_label.setText(
-                    "Coba ubah kata kunci pencarian atau tekan Reset untuk melihat semua riwayat."
+                    "Coba ubah kata kunci, jenis mutasi, atau periode tanggal, "
+                    "lalu tekan Reset untuk melihat semua riwayat."
                 )
             self._table_stack.setCurrentIndex(1)
             return
