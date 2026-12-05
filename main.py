@@ -57,7 +57,7 @@ from util.core.pengaturan_aplikasi_helper import (
 from database.initdatabase import InitDatabase
 from util.custommessagebox import CustomMessageBox
 from util.helper.toast_helper import show_toast
-from util.ui.MainShell import MainShell
+from util.ui.MainShell import MainShell, create_placeholder_page
 from util.ui.scrollbar_manager import GlobalScrollBarManager
 
 logger = logging.getLogger(__name__)
@@ -331,6 +331,14 @@ def main() -> int:
                     cashier_name=user_name,
                 ),
                 title="Pelanggan & Supplier",
+            )
+            dashboard_window.register_page(
+                "expenses",
+                lambda: create_placeholder_page(
+                    "Pengeluaran",
+                    "Halaman Pengeluaran sedang dikembangkan",
+                ),
+                title="Pengeluaran",
             )
             dashboard_window.register_page(
                 "settings",
