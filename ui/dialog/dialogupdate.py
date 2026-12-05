@@ -759,7 +759,15 @@ class DialogUpdateWajib(CustomDialog):
 
         self._progress_bar.setValue(progress.percent)
 
-        if progress.phase == "verifying":
+        if progress.phase == "patching":
+            self._progress_label.setText(
+                f"Menerapkan patch pembaruan... {progress.percent}%"
+            )
+        elif progress.phase == "preparing":
+            self._progress_label.setText(
+                "Paket pembaruan sudah tersedia di perangkat. Memverifikasi..."
+            )
+        elif progress.phase == "verifying":
             self._progress_label.setText(
                 "Memverifikasi & menyiapkan paket pembaruan..."
             )

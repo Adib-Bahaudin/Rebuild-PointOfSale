@@ -37,6 +37,7 @@ logger = logging.getLogger(__name__)
 
 _SEMVER_PATTERN = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)")
 _MONITOR_POLL_INTERVAL_SEC = 0.12
+_DOWNLOAD_PHASE_END_PERCENT = 70
 
 
 class UpdateStatus(Enum):
@@ -78,7 +79,8 @@ class DownloadProgress:
         percent: Persentase progres unduhan dari 0 hingga 100.
         downloaded_bytes: Jumlah byte yang telah berhasil diunduh.
         total_bytes: Total ukuran byte paket yang sedang diunduh.
-        phase: Fase proses saat ini ('connecting', 'downloading', 'verifying', 'finished').
+        phase: Fase proses saat ini ('connecting', 'downloading', 'patching',
+            'preparing', 'verifying', 'finished').
         speed_bytes_per_sec: Perkiraan kecepatan unduhan saat ini dalam byte per detik.
     """
 
@@ -136,6 +138,24 @@ def format_bytes(num_bytes: int | float) -> str:
     if value < 1024.0**3:
         return f"{value / (1024.0**2):.2f} MB"
     return f"{value / (1024.0**3):.2f} GB"
+
+
+def _local_partial_name(filename: str) -> str:
+    """Menentukan nama berkas sementara (.partial) yang ditulis Velopack.
+
+    Velopack mengganti ekstensi berkas paket menjadi '.partial', sehingga
+    'Aplikasi-2.0.0-full.nupkg' menjadi 'Aplikasi-2.0.0-full.partial'.
+
+    Args:
+        filename: Nama berkas paket aset rilis.
+
+    Returns:
+        Nama berkas sementara yang dipakai Velopack selama pengunduhan.
+    """
+    path = Path(filename)
+    if path.suffix:
+        return str(path.with_suffix(".partial"))
+    return f"{filename}.partial"
 
 
 def parse_semver(version_text: str) -> tuple[int, int, int]:
@@ -560,6 +580,7 @@ class UpdateDownloadWorker(QThread):
         self._active_total_bytes: int = self._plan.primary_total_bytes
         self._using_delta_plan: bool = self._plan.uses_delta
         self._observed_disk_progress: bool = False
+        self._download_phase_complete: bool = False
         self._last_raw_velopack_percent: int = 0
         self._last_emitted_percent: int = 0
         self._last_emitted_bytes: int = 0
@@ -583,7 +604,7 @@ class UpdateDownloadWorker(QThread):
 
         snapshot: dict[str, tuple[int, float]] = {}
         for name in filenames:
-            for candidate_name in (name, f"{name}.partial"):
+            for candidate_name in (name, _local_partial_name(name)):
                 path = packages_dir / candidate_name
                 if path.exists() and path.is_file():
                     try:
@@ -619,7 +640,7 @@ class UpdateDownloadWorker(QThread):
             except OSError:
                 return 0
 
-        partial_name = f"{asset.filename}.partial"
+        partial_name = _local_partial_name(asset.filename)
         partial_path = packages_dir / partial_name
         if partial_path.exists() and partial_path.is_file():
             try:
@@ -721,77 +742,191 @@ class UpdateDownloadWorker(QThread):
         """
         while not self._stop_monitor.wait(_MONITOR_POLL_INTERVAL_SEC):
             with self._state_lock:
-                downloaded = sum(
-                    self._read_asset_bytes(packages_dir, asset)
-                    for asset in self._active_assets
-                )
-
-                if (
-                    self._using_delta_plan
-                    and self._plan.full_asset is not None
-                    and self._active_total_bytes > 0
-                    and downloaded < self._active_total_bytes
-                ):
-                    full_bytes = self._read_asset_bytes(
-                        packages_dir, self._plan.full_asset
-                    )
-                    if full_bytes > 0:
-                        self._using_delta_plan = False
-                        self._active_assets = (self._plan.full_asset,)
-                        self._active_total_bytes = self._plan.full_asset.size_bytes
-                        self._last_emitted_percent = 0
-                        self._last_sample_time = 0.0
-                        self._last_sample_bytes = 0
-                        self._smoothed_speed = 0.0
-                        downloaded = full_bytes
-
-                if downloaded <= 0:
-                    continue
-
-                self._observed_disk_progress = True
-                now = time.monotonic()
-                speed = self._compute_speed_locked(downloaded, now)
-                total = self._active_total_bytes
-
-                if total > 0:
-                    if downloaded >= total:
-                        self._emit_snapshot_locked(
-                            percent=100,
-                            downloaded_bytes=total,
-                            total_bytes=total,
-                            phase="verifying",
-                            speed_bytes_per_sec=0.0,
-                        )
-                    else:
-                        real_percent = min(99, int((downloaded * 100) / total))
-                        monotonic_percent = max(self._last_emitted_percent, real_percent)
-                        self._emit_snapshot_locked(
-                            percent=monotonic_percent,
-                            downloaded_bytes=downloaded,
-                            total_bytes=total,
-                            phase="downloading",
-                            speed_bytes_per_sec=speed,
-                        )
+                if self._using_delta_plan:
+                    self._poll_delta_progress_locked(packages_dir)
                 else:
-                    fallback_percent = max(
-                        self._last_emitted_percent,
-                        min(99, self._last_raw_velopack_percent),
-                    )
-                    self._emit_snapshot_locked(
-                        percent=fallback_percent,
-                        downloaded_bytes=downloaded,
-                        total_bytes=0,
-                        phase="downloading",
-                        speed_bytes_per_sec=speed,
-                    )
+                    self._poll_full_progress_locked(packages_dir)
+
+    def _poll_delta_progress_locked(self, packages_dir: Path) -> None:
+        """Memantau fase unduh delta lalu fase patch menjadi paket penuh.
+
+        Args:
+            packages_dir: Direktori packages lokal Velopack.
+        """
+        asset_bytes = [
+            self._read_asset_bytes(packages_dir, asset)
+            for asset in self._active_assets
+        ]
+        downloaded = sum(asset_bytes)
+        total = self._active_total_bytes
+        has_sizes = any(asset.size_bytes > 0 for asset in self._active_assets)
+        assets_complete = has_sizes and all(
+            asset.size_bytes <= 0 or value >= asset.size_bytes
+            for asset, value in zip(self._active_assets, asset_bytes, strict=True)
+        )
+
+        full_asset = self._plan.full_asset
+        if (
+            not self._download_phase_complete
+            and not assets_complete
+            and full_asset is not None
+            and self._last_raw_velopack_percent < _DOWNLOAD_PHASE_END_PERCENT
+        ):
+            fallback_bytes = self._read_asset_bytes(packages_dir, full_asset)
+            if fallback_bytes > 0:
+                self._switch_to_full_plan_locked(full_asset)
+                self._poll_full_progress_locked(packages_dir)
+                return
+
+        if self._download_phase_complete or assets_complete:
+            self._download_phase_complete = True
+            self._emit_patch_progress_locked(packages_dir)
+            return
+
+        if downloaded <= 0 or total <= 0:
+            return
+
+        self._observed_disk_progress = True
+        speed = self._compute_speed_locked(downloaded, time.monotonic())
+
+        if downloaded >= total:
+            self._download_phase_complete = True
+            self._emit_patch_progress_locked(packages_dir)
+            return
+
+        real_percent = int((downloaded * _DOWNLOAD_PHASE_END_PERCENT) / total)
+        monotonic_percent = max(
+            self._last_emitted_percent,
+            min(_DOWNLOAD_PHASE_END_PERCENT - 1, real_percent),
+        )
+        self._emit_snapshot_locked(
+            percent=monotonic_percent,
+            downloaded_bytes=downloaded,
+            total_bytes=total,
+            phase="downloading",
+            speed_bytes_per_sec=speed,
+        )
+
+    def _emit_patch_progress_locked(self, packages_dir: Path) -> None:
+        """Memancarkan progres fase patch delta menjadi paket penuh.
+
+        Args:
+            packages_dir: Direktori packages lokal Velopack.
+        """
+        full_asset = self._plan.full_asset
+        if full_asset is None:
+            self._emit_snapshot_locked(
+                percent=max(
+                    self._last_emitted_percent, _DOWNLOAD_PHASE_END_PERCENT
+                ),
+                downloaded_bytes=self._last_emitted_bytes,
+                total_bytes=self._active_total_bytes,
+                phase="patching",
+                speed_bytes_per_sec=0.0,
+            )
+            return
+
+        total = full_asset.size_bytes
+        downloaded = self._read_asset_bytes(packages_dir, full_asset)
+
+        if total > 0:
+            fraction = min(1.0, downloaded / total)
+            percent = _DOWNLOAD_PHASE_END_PERCENT + int(
+                fraction * (100 - _DOWNLOAD_PHASE_END_PERCENT - 1)
+            )
+            percent = min(99, percent)
+            total_bytes = total
+        else:
+            percent = max(
+                self._last_emitted_percent, _DOWNLOAD_PHASE_END_PERCENT + 1
+            )
+            total_bytes = self._active_total_bytes
+
+        self._observed_disk_progress = True
+        self._emit_snapshot_locked(
+            percent=max(self._last_emitted_percent, percent),
+            downloaded_bytes=downloaded,
+            total_bytes=total_bytes,
+            phase="patching",
+            speed_bytes_per_sec=0.0,
+        )
+
+    def _poll_full_progress_locked(self, packages_dir: Path) -> None:
+        """Memantau progres unduhan paket penuh tanpa delta.
+
+        Args:
+            packages_dir: Direktori packages lokal Velopack.
+        """
+        full_asset = self._plan.full_asset
+        if full_asset is None:
+            if not self._active_assets:
+                return
+            full_asset = self._active_assets[0]
+
+        total = full_asset.size_bytes or self._active_total_bytes
+        downloaded = self._read_asset_bytes(packages_dir, full_asset)
+        if downloaded <= 0:
+            return
+
+        self._observed_disk_progress = True
+        if total > 0 and downloaded >= total:
+            self._download_phase_complete = True
+            self._emit_snapshot_locked(
+                percent=99,
+                downloaded_bytes=total,
+                total_bytes=total,
+                phase="verifying",
+                speed_bytes_per_sec=0.0,
+            )
+            return
+
+        speed = self._compute_speed_locked(downloaded, time.monotonic())
+        if total > 0:
+            real_percent = int((downloaded * 100) / total)
+            monotonic_percent = max(self._last_emitted_percent, min(99, real_percent))
+            total_bytes = total
+        else:
+            monotonic_percent = max(
+                self._last_emitted_percent,
+                min(99, self._last_raw_velopack_percent),
+            )
+            total_bytes = 0
+
+        self._emit_snapshot_locked(
+            percent=monotonic_percent,
+            downloaded_bytes=downloaded,
+            total_bytes=total_bytes,
+            phase="downloading",
+            speed_bytes_per_sec=speed,
+        )
+
+    def _switch_to_full_plan_locked(self, full_asset: _AssetSpec) -> None:
+        """Beralih ke paket penuh ketika Velopack gagal memakai delta.
+
+        Args:
+            full_asset: Aset paket penuh target yang mulai diunduh.
+        """
+        logger.info(
+            "Velopack beralih ke paket penuh; memantau %s.",
+            full_asset.filename,
+        )
+        self._using_delta_plan = False
+        self._download_phase_complete = False
+        self._active_assets = (full_asset,)
+        self._active_total_bytes = full_asset.size_bytes
+        self._last_emitted_percent = 0
+        self._last_emitted_bytes = 0
+        self._last_sample_time = 0.0
+        self._last_sample_bytes = 0
+        self._smoothed_speed = 0.0
 
     def _emit_progress(self, percent: int) -> None:
         """Memproses callback persentase 0 sampai 100 dari Velopack.
 
-        Saat pelacakan byte di disk aktif, progres fase unduhan sepenuhnya
-        mengikuti ukuran byte nyata pada disk. Apabila pemantauan disk tidak
-        tersedia, nilai callback Velopack dipetakan langsung pada rentang 0
-        hingga 100 dan baru masuk fase verifikasi saat mencapai 100%.
+        Saat pelacakan byte di disk aktif, callback hanya dipakai untuk
+        menandai selesainya seluruh proses. Apabila pemantauan disk tidak
+        tersedia, nilai callback dipetakan langsung: unduhan delta 0 sampai 70
+        persen dan fase patch 70 sampai 99 persen.
 
         Args:
             percent: Nilai persentase progres dari callback Velopack (0 sampai 100).
@@ -801,43 +936,46 @@ class UpdateDownloadWorker(QThread):
             self._last_raw_velopack_percent = raw_clamped
             total = self._active_total_bytes
 
-            if self._observed_disk_progress:
-                if raw_clamped >= 100 and (
-                    total == 0 or self._last_emitted_bytes >= total
-                ):
-                    self._emit_snapshot_locked(
-                        percent=100,
-                        downloaded_bytes=total if total > 0 else self._last_emitted_bytes,
-                        total_bytes=total,
-                        phase="verifying",
-                        speed_bytes_per_sec=0.0,
-                    )
-                return
-
             if raw_clamped >= 100:
+                full_asset = self._plan.full_asset
+                final_total = (
+                    full_asset.size_bytes if full_asset is not None else total
+                )
+                final_downloaded = (
+                    final_total if final_total > 0 else self._last_emitted_bytes
+                )
                 self._emit_snapshot_locked(
                     percent=100,
-                    downloaded_bytes=total,
-                    total_bytes=total,
+                    downloaded_bytes=final_downloaded,
+                    total_bytes=final_total,
                     phase="verifying",
                     speed_bytes_per_sec=0.0,
                 )
                 return
 
+            if self._observed_disk_progress:
+                return
+
+            phase = (
+                "patching"
+                if self._plan.uses_delta
+                and raw_clamped >= _DOWNLOAD_PHASE_END_PERCENT
+                else "downloading"
+            )
             monotonic_percent = max(self._last_emitted_percent, raw_clamped)
             estimated_bytes = (
                 int((total * monotonic_percent) / 100) if total > 0 else 0
             )
             speed = (
                 self._compute_speed_locked(estimated_bytes, time.monotonic())
-                if estimated_bytes > 0
+                if estimated_bytes > 0 and phase == "downloading"
                 else 0.0
             )
             self._emit_snapshot_locked(
                 percent=monotonic_percent,
                 downloaded_bytes=estimated_bytes,
                 total_bytes=total,
-                phase="downloading",
+                phase=phase,
                 speed_bytes_per_sec=speed,
             )
 
@@ -861,7 +999,26 @@ class UpdateDownloadWorker(QThread):
                 )
 
             packages_dir = _find_velopack_packages_dir(manager)
-            if packages_dir is not None and self._active_assets:
+            full_asset = self._plan.full_asset
+            already_downloaded = (
+                packages_dir is not None
+                and full_asset is not None
+                and bool(full_asset.filename)
+                and (packages_dir / full_asset.filename).is_file()
+            )
+
+            if already_downloaded and full_asset is not None:
+                with self._state_lock:
+                    full_size = full_asset.size_bytes
+                    self._emit_snapshot_locked(
+                        percent=100,
+                        downloaded_bytes=full_size,
+                        total_bytes=full_size,
+                        phase="preparing",
+                        speed_bytes_per_sec=0.0,
+                        force=True,
+                    )
+            elif packages_dir is not None and self._active_assets:
                 self._snapshot_existing_files(packages_dir)
                 self._stop_monitor.clear()
                 monitor_thread = threading.Thread(
@@ -883,7 +1040,11 @@ class UpdateDownloadWorker(QThread):
                 monitor_thread.join(timeout=1.0)
 
             with self._state_lock:
-                final_total = self._active_total_bytes
+                final_total = (
+                    full_asset.size_bytes
+                    if full_asset is not None
+                    else self._active_total_bytes
+                )
                 final_downloaded = (
                     final_total if final_total > 0 else self._last_emitted_bytes
                 )
