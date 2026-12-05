@@ -1007,7 +1007,7 @@ class PengaturanAplikasiPage(QWidget):
             config: Objek SystemConfig yang dimuat dari penyimpanan.
         """
         self._auto_backup_restore_check.setChecked(
-            bool(config.auto_backup_restore_on_update)
+            config.auto_backup_restore_on_update
         )
 
     def get_system_config(self) -> SystemConfig:
