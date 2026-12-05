@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QFont
+import platform
+from datetime import date
+
+from PySide6.QtCore import QSize, Qt, Signal, qVersion
+from PySide6.QtGui import QFont, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -20,7 +23,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from config import get_asset_path
+from config import (
+    APP_DATA_DIR,
+    APP_NAME,
+    APP_VERSION,
+    GITHUB_REPO_OWNER,
+    GITHUB_REPO_URL,
+    IS_PRODUCTION,
+    MANUAL_RELEASE_URL,
+    ORGANIZATION_NAME,
+    get_asset_path,
+)
 from core.system.printer.models import (
     PaperWidthMm,
     PrinterConfig,
@@ -104,6 +117,46 @@ SVG_DANGER_ALERT = (
     '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>'
     '<line x1="12" y1="9" x2="12" y2="13"/>'
     '<line x1="12" y1="17" x2="12.01" y2="17"/>'
+    "</svg>"
+)
+
+SVG_USER = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round">'
+    '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>'
+    '<circle cx="12" cy="7" r="4"/>'
+    "</svg>"
+)
+
+SVG_TAG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round">'
+    '<path d="M20.59 13.41 12 22l-9-9V4h9l8.59 8.59a2 2 0 0 1 0 2.82Z"/>'
+    '<line x1="7" y1="7" x2="7.01" y2="7"/>'
+    "</svg>"
+)
+
+SVG_GITHUB = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round">'
+    '<path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61'
+    'c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1'
+    'S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1'
+    'A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7'
+    'A3.37 3.37 0 0 0 9 18.13V22"/>'
+    "</svg>"
+)
+
+SVG_DOWNLOAD = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round">'
+    '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>'
+    '<polyline points="7 10 12 15 17 10"/>'
+    '<line x1="12" y1="15" x2="12" y2="3"/>'
     "</svg>"
 )
 
@@ -225,7 +278,7 @@ class PengaturanAplikasiPage(QWidget):
             "System",
         )
         self._tabs.addTab(
-            self._info_tab,
+            self._build_info_tab(),
             build_svg_icon(SVG_INFO, color="#10B981", size=16),
             "Informasi",
         )
@@ -553,6 +606,256 @@ class PengaturanAplikasiPage(QWidget):
         tab_layout.addWidget(card, 1)
         return self._system_tab
 
+    def _build_info_tab(self) -> QWidget:
+        """Membangun isi tab Informasi berisi profil aplikasi dan detail teknis.
+
+        Returns:
+            Widget QWidget tab Informasi yang siap dipasang pada QTabWidget.
+        """
+        tab_layout = QVBoxLayout(self._info_tab)
+        tab_layout.setContentsMargins(0, 0, 0, 0)
+        tab_layout.setSpacing(14)
+
+        tab_layout.addWidget(self._build_about_card())
+        tab_layout.addWidget(self._build_app_detail_card(), 1)
+        return self._info_tab
+
+    def _build_about_card(self) -> QFrame:
+        """Membangun kartu profil aplikasi berisi logo, nama, versi, dan author.
+
+        Returns:
+            Widget QFrame berisi identitas utama aplikasi.
+        """
+        card = QFrame(self._info_tab)
+        card.setObjectName("surfaceCard")
+        layout = QHBoxLayout(card)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(18)
+
+        logo_label = QLabel(card)
+        logo_label.setObjectName("brandLogo")
+        logo_label.setFixedSize(QSize(76, 76))
+        logo_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        logo_pixmap = QPixmap(str(get_asset_path("icons/B_Logo.svg")))
+        if not logo_pixmap.isNull():
+            logo_label.setPixmap(
+                logo_pixmap.scaled(
+                    58,
+                    58,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
+
+        info_col = QVBoxLayout()
+        info_col.setSpacing(6)
+
+        name_row = QHBoxLayout()
+        name_row.setSpacing(10)
+
+        app_name_label = QLabel(APP_NAME, card)
+        app_name_label.setObjectName("appNameLabel")
+
+        version_badge = QLabel(f"v{APP_VERSION}", card)
+        version_badge.setObjectName("versionBadge")
+
+        name_row.addWidget(app_name_label)
+        name_row.addWidget(version_badge)
+        name_row.addStretch(1)
+
+        tagline_label = QLabel(
+            "Aplikasi Point of Sale untuk kasir, stok, dan laporan penjualan.",
+            card,
+        )
+        tagline_label.setObjectName("mutedMetaLabel")
+
+        author_row = QHBoxLayout()
+        author_row.setSpacing(4)
+
+        author_prefix = QLabel("Dikembangkan oleh", card)
+        author_prefix.setObjectName("mutedMetaLabel")
+
+        author_link = self._create_info_link(
+            GITHUB_REPO_URL,
+            self._get_author_display_name(),
+            card,
+        )
+
+        author_row.addWidget(author_prefix)
+        author_row.addWidget(author_link)
+        author_row.addStretch(1)
+
+        info_col.addLayout(name_row)
+        info_col.addWidget(tagline_label)
+        info_col.addSpacing(4)
+        info_col.addLayout(author_row)
+
+        layout.addWidget(logo_label)
+        layout.addLayout(info_col, 1)
+        return card
+
+    def _build_app_detail_card(self) -> QFrame:
+        """Membangun kartu tabel detail versi, tautan, lingkungan, dan runtime.
+
+        Returns:
+            Widget QFrame berisi rincian teknis aplikasi beserta hak cipta.
+        """
+        card = QFrame(self._info_tab)
+        card.setObjectName("surfaceCard")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(20, 16, 20, 18)
+        layout.setSpacing(12)
+
+        section_title = QLabel("Detail Aplikasi", card)
+        section_title.setObjectName("sectionTitle")
+
+        author_name = self._get_author_display_name()
+        repo_display = GITHUB_REPO_URL.removeprefix("https://")
+        environment = "Production" if IS_PRODUCTION else "Development"
+        runtime = f"Python {platform.python_version()}  •  Qt {qVersion()}"
+
+        rows: list[tuple[str, str, str, QWidget]] = [
+            (
+                SVG_TAG,
+                "#38BDF8",
+                "Versi Aplikasi",
+                self._create_info_value(f"v{APP_VERSION}", card),
+            ),
+            (
+                SVG_USER,
+                "#A855F7",
+                "Author",
+                self._create_info_link(GITHUB_REPO_URL, author_name, card),
+            ),
+            (
+                SVG_GITHUB,
+                "#E2E8F0",
+                "Repositori GitHub",
+                self._create_info_link(GITHUB_REPO_URL, repo_display, card),
+            ),
+            (
+                SVG_DOWNLOAD,
+                "#10B981",
+                "Rilis Terbaru",
+                self._create_info_link(
+                    MANUAL_RELEASE_URL,
+                    "Unduh versi terbaru",
+                    card,
+                ),
+            ),
+            (
+                SVG_SYSTEM,
+                "#F59E0B",
+                "Lingkungan",
+                self._create_info_value(environment, card),
+            ),
+            (
+                SVG_APP_SETTINGS,
+                "#38BDF8",
+                "Runtime",
+                self._create_info_value(runtime, card),
+            ),
+            (
+                SVG_INFO,
+                "#94A3B8",
+                "Organisasi",
+                self._create_info_value(ORGANIZATION_NAME, card),
+            ),
+            (
+                SVG_INFO,
+                "#94A3B8",
+                "Lokasi Data",
+                self._create_info_value(str(APP_DATA_DIR), card),
+            ),
+        ]
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(12)
+        grid.setColumnStretch(2, 1)
+
+        for row_index, (svg_markup, color, title, value_widget) in enumerate(rows):
+            icon_label = QLabel(card)
+            icon_label.setFixedSize(QSize(18, 18))
+            icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            icon_label.setPixmap(
+                render_svg_pixmap(svg_markup.replace("{color}", color), size=17)
+            )
+            icon_label.setStyleSheet("background: transparent; border: none;")
+            grid.addWidget(icon_label, row_index, 0)
+            grid.addWidget(self._create_field_label(title, card), row_index, 1)
+            grid.addWidget(value_widget, row_index, 2)
+
+        separator = QFrame(card)
+        separator.setObjectName("infoSeparator")
+        separator.setFrameShape(QFrame.Shape.HLine)
+        separator.setFixedHeight(1)
+
+        copyright_label = QLabel(
+            f"© {date.today().year} {ORGANIZATION_NAME} ({APP_NAME}). "
+            "Seluruh hak cipta dilindungi.",
+            card,
+        )
+        copyright_label.setObjectName("copyrightLabel")
+
+        layout.addWidget(section_title)
+        layout.addLayout(grid)
+        layout.addStretch(1)
+        layout.addWidget(separator)
+        layout.addWidget(copyright_label)
+        return card
+
+    def _create_info_value(self, text: str, parent: QWidget) -> QLabel:
+        """Membuat label nilai informasi yang dapat diseleksi dan dibungkus.
+
+        Args:
+            text: Teks nilai yang ditampilkan.
+            parent: Widget induk label.
+
+        Returns:
+            Instance QLabel terformat untuk kolom nilai.
+        """
+        label = QLabel(text, parent)
+        label.setObjectName("infoValue")
+        label.setWordWrap(True)
+        label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        return label
+
+    def _create_info_link(self, url: str, text: str, parent: QWidget) -> QLabel:
+        """Membuat label tautan eksternal yang membuka browser saat diklik.
+
+        Args:
+            url: Alamat tujuan tautan.
+            text: Teks yang ditampilkan pada tautan.
+            parent: Widget induk label.
+
+        Returns:
+            Instance QLabel berisi tautan HTML yang dapat diklik.
+        """
+        label = QLabel(parent)
+        label.setObjectName("linkLabel")
+        label.setWordWrap(True)
+        label.setTextFormat(Qt.TextFormat.RichText)
+        label.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+        label.setOpenExternalLinks(True)
+        label.setCursor(Qt.CursorShape.PointingHandCursor)
+        label.setText(
+            f'<a href="{url}" style="color:#38BDF8; text-decoration:none;">'
+            f"{text}</a>"
+        )
+        return label
+
+    def _get_author_display_name(self) -> str:
+        """Menyusun nama author yang mudah dibaca dari identitas repositori.
+
+        Returns:
+            Nama author dengan tanda hubung diganti spasi.
+        """
+        parts = (part for part in GITHUB_REPO_OWNER.split("-") if part)
+        return " ".join(parts) or GITHUB_REPO_OWNER
+
     def _create_field_label(self, text: str, parent: QWidget) -> QLabel:
         """Membuat label nama field dengan gaya seragam.
 
@@ -656,10 +959,48 @@ class PengaturanAplikasiPage(QWidget):
                 font-weight: 700;
                 background: transparent;
             }}
+            QLabel#appNameLabel {{
+                color: #F8FAFC;
+                font-size: 21px;
+                font-weight: 800;
+                background: transparent;
+            }}
+            QLabel#versionBadge {{
+                color: #7DD3FC;
+                background-color: rgba(56, 189, 248, 0.12);
+                border: 1px solid rgba(56, 189, 248, 0.45);
+                border-radius: 9px;
+                padding: 3px 10px;
+                font-size: 11px;
+                font-weight: 800;
+            }}
+            QLabel#brandLogo {{
+                background-color: #0B1220;
+                border: 1px solid rgba(56, 189, 248, 0.22);
+                border-radius: 16px;
+            }}
             QLabel#fieldLabel {{
                 color: #CBD5E1;
                 font-weight: 600;
                 background: transparent;
+            }}
+            QLabel#infoValue {{
+                color: #E2E8F0;
+                font-weight: 600;
+                background: transparent;
+            }}
+            QLabel#linkLabel {{
+                color: #38BDF8;
+                background: transparent;
+            }}
+            QLabel#copyrightLabel {{
+                color: #64748B;
+                font-size: 11px;
+                background: transparent;
+            }}
+            QFrame#infoSeparator {{
+                background-color: rgba(148, 163, 184, 0.14);
+                border: none;
             }}
             QLineEdit#formInput,
             QComboBox#formCombo,
