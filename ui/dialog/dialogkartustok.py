@@ -64,6 +64,8 @@ MOVEMENT_TYPE_COLORS: dict[str, str] = {
 
 DEFAULT_PERIOD_DAYS: int = 30
 
+STOCK_CARD_PAGE_SIZE: int = 20
+
 _MOVEMENT_BADGE_STYLES: dict[str, tuple[str, str, str]] = {
     "PURCHASE": (
         "#34D399",
@@ -215,6 +217,20 @@ def _svg_template(icon_key: str, color: str) -> str:
             f'<polyline points="6 9 12 15 18 9"/>'
             f"</svg>"
         ),
+        "chevron_left": (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
+            f'fill="none" stroke="{color}" stroke-width="2.4" '
+            f'stroke-linecap="round" stroke-linejoin="round">'
+            f'<polyline points="15 18 9 12 15 6"/>'
+            f"</svg>"
+        ),
+        "chevron_right": (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
+            f'fill="none" stroke="{color}" stroke-width="2.4" '
+            f'stroke-linecap="round" stroke-linejoin="round">'
+            f'<polyline points="9 18 15 12 9 6"/>'
+            f"</svg>"
+        ),
         "calendar": (
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
             f'fill="none" stroke="{color}" stroke-width="2" '
@@ -273,18 +289,29 @@ def _render_svg_pixmap(icon_key: str, color: str, size: int) -> QPixmap:
     return render_svg_pixmap(_svg_template(icon_key, color), size=size, dpr=1.0)
 
 
-def _render_svg_icon(icon_key: str, color: str, size: int = 16) -> QIcon:
+def _render_svg_icon(
+    icon_key: str,
+    color: str,
+    size: int = 16,
+    disabled_markup: str | None = None,
+) -> QIcon:
     """Membuat QIcon dari rendering SVG inline.
 
     Args:
         icon_key: Kunci ikon SVG yang akan dirender.
         color: Warna stroke/fill ikon dalam format CSS/hex.
         size: Ukuran ikon dalam piksel.
+        disabled_markup: Markup SVG opsional untuk status ikon nonaktif.
 
     Returns:
         Objek QIcon yang siap dipasang pada tombol atau widget Qt.
     """
-    return build_svg_icon(_svg_template(icon_key, color), size=size, dpr=1.0)
+    return build_svg_icon(
+        _svg_template(icon_key, color),
+        size=size,
+        dpr=1.0,
+        disabled_markup=disabled_markup,
+    )
 
 
 def _paint_centered_svg(
@@ -521,6 +548,14 @@ class StockCardDialog(CustomDialog):
         self._date_min: QDate = QDate.currentDate()
         self._date_max: QDate = QDate.currentDate()
         self._reset_btn = QPushButton("Reset", self)
+
+        self._prev_page_btn = QPushButton(self)
+        self._next_page_btn = QPushButton(self)
+        self._page_indicator_label = QLabel("1/1", self)
+        self._page_size: int = STOCK_CARD_PAGE_SIZE
+        self._current_page: int = 1
+        self._total_pages: int = 1
+        self._filtered_records: list[StockMovementRecord] = []
 
         self._table_stack = QStackedWidget(self)
         self._table = QTableWidget(0, 5, self)
@@ -849,14 +884,37 @@ class StockCardDialog(CustomDialog):
         return self._table
 
     def _build_footer_bar(self) -> QHBoxLayout:
-        """Membangun baris bawah berisi status jumlah baris dan tombol Tutup.
+        """Membangun baris bawah berisi paginasi, status jumlah baris, dan Tutup.
 
         Returns:
-            QHBoxLayout berisi informasi baris dan tombol tutup dialog.
+            QHBoxLayout berisi kontrol paginasi, informasi baris, dan tombol tutup.
         """
         footer = QHBoxLayout()
         footer.setContentsMargins(2, 2, 2, 0)
-        footer.setSpacing(8)
+        footer.setSpacing(6)
+
+        pager_specs: tuple[tuple[QPushButton, str], ...] = (
+            (self._prev_page_btn, "chevron_left"),
+            (self._next_page_btn, "chevron_right"),
+        )
+        for button, icon_key in pager_specs:
+            button.setObjectName("PagerBtn")
+            button.setText("")
+            button.setFixedSize(28, 28)
+            button.setIconSize(QSize(14, 14))
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setIcon(
+                _render_svg_icon(
+                    icon_key,
+                    "#BAC2DE",
+                    14,
+                    disabled_markup=_svg_template(icon_key, "#585B70"),
+                )
+            )
+
+        self._page_indicator_label.setObjectName("PagerIndicator")
+        self._page_indicator_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._page_indicator_label.setMinimumWidth(44)
 
         info_icon = QLabel(self)
         info_icon.setObjectName("TransparentIcon")
@@ -871,6 +929,10 @@ class StockCardDialog(CustomDialog):
         self._close_btn.setIcon(_render_svg_icon("close", "#CDD6F4", 14))
         self._close_btn.setIconSize(QSize(14, 14))
 
+        footer.addWidget(self._prev_page_btn)
+        footer.addWidget(self._page_indicator_label)
+        footer.addWidget(self._next_page_btn)
+        footer.addSpacing(12)
         footer.addWidget(info_icon)
         footer.addWidget(self._footer_info_label)
         footer.addStretch(1)
@@ -1192,6 +1254,28 @@ class StockCardDialog(CustomDialog):
                 background: none;
                 height: 0px;
             }
+            QPushButton#PagerBtn {
+                background-color: #232436;
+                border: 1px solid #3B3D54;
+                border-radius: 7px;
+            }
+            QPushButton#PagerBtn:hover:enabled {
+                background-color: #313244;
+                border-color: #585B70;
+            }
+            QPushButton#PagerBtn:pressed {
+                background-color: #1E1E2E;
+            }
+            QPushButton#PagerBtn:disabled {
+                background-color: #161622;
+                border-color: #242536;
+            }
+            QLabel#PagerIndicator {
+                color: #BAC2DE;
+                font-size: 12px;
+                font-weight: 700;
+                background: transparent;
+            }
             QLabel#FooterInfoLabel {
                 color: #A6ADC8;
                 font-size: 11px;
@@ -1270,6 +1354,8 @@ class StockCardDialog(CustomDialog):
         self._date_from_edit.dateChanged.connect(self._on_date_from_changed)
         self._date_to_edit.dateChanged.connect(self._on_date_to_changed)
         self._reset_btn.clicked.connect(self._reset_filters)
+        self._prev_page_btn.clicked.connect(self._go_to_prev_page)
+        self._next_page_btn.clicked.connect(self._go_to_next_page)
         self._close_btn.clicked.connect(self.accept)
 
     def _on_date_from_changed(self, new_date: QDate) -> None:
@@ -1298,9 +1384,59 @@ class StockCardDialog(CustomDialog):
 
     def _reset_filters(self) -> None:
         """Mengembalikan pencarian, jenis mutasi, dan periode tanggal ke default."""
-        self._search_input.clear()
-        self._type_combo.setCurrentIndex(0)
-        self._apply_default_period()
+        widgets = (
+            self._search_input,
+            self._type_combo,
+            self._date_from_edit,
+            self._date_to_edit,
+        )
+        for widget in widgets:
+            widget.blockSignals(True)
+        try:
+            self._search_input.clear()
+            self._type_combo.setCurrentIndex(0)
+            self._apply_default_period()
+        finally:
+            for widget in widgets:
+                widget.blockSignals(False)
+        self._apply_filters()
+
+    def _go_to_prev_page(self) -> None:
+        """Berpindah ke halaman sebelumnya bila masih tersedia."""
+        if self._current_page > 1:
+            self._current_page -= 1
+            self._render_page()
+
+    def _go_to_next_page(self) -> None:
+        """Berpindah ke halaman berikutnya bila masih tersedia."""
+        if self._current_page < self._total_pages:
+            self._current_page += 1
+            self._render_page()
+
+    def _sync_pager(self) -> None:
+        """Menyinkronkan indikator halaman dan status aktif tombol navigasi."""
+        if not self._filtered_records:
+            self._page_indicator_label.setText("0/0")
+            self._prev_page_btn.setEnabled(False)
+            self._next_page_btn.setEnabled(False)
+            return
+        self._page_indicator_label.setText(
+            f"{self._current_page}/{self._total_pages}"
+        )
+        self._prev_page_btn.setEnabled(self._current_page > 1)
+        self._next_page_btn.setEnabled(self._current_page < self._total_pages)
+
+    def _render_page(self) -> None:
+        """Merender irisan halaman aktif dari daftar hasil filter."""
+        if self._total_pages > 0:
+            self._current_page = min(max(1, self._current_page), self._total_pages)
+        else:
+            self._current_page = 1
+
+        start = (self._current_page - 1) * self._page_size
+        page_rows = self._filtered_records[start : start + self._page_size]
+        self._render_rows(page_rows)
+        self._sync_pager()
 
     def _apply_filters(self) -> None:
         """Menyaring daftar mutasi secara lokal lalu memperbarui tabel dan ringkasan."""
@@ -1327,22 +1463,30 @@ class StockCardDialog(CustomDialog):
                     continue
             filtered.append(rec)
 
-        self._render_rows(filtered)
+        self._filtered_records = filtered
+        self._total_pages = (
+            (len(filtered) + self._page_size - 1) // self._page_size
+            if filtered
+            else 0
+        )
+        self._current_page = 1
+        self._render_page()
 
     def _render_rows(self, rows: list[StockMovementRecord]) -> None:
-        """Merender daftar mutasi terfilter ke tabel serta memperbarui metrik.
+        """Merender satu halaman mutasi ke tabel serta memperbarui metrik.
 
         Args:
-            rows: Daftar StockMovementRecord yang lolos filter aktif.
+            rows: Daftar StockMovementRecord pada halaman yang sedang aktif.
         """
-        total_in = sum(rec.quantity_in for rec in rows)
-        total_out = sum(rec.quantity_out for rec in rows)
+        total_in = sum(rec.quantity_in for rec in self._filtered_records)
+        total_out = sum(rec.quantity_out for rec in self._filtered_records)
+        filtered_count = len(self._filtered_records)
 
         self._total_in_val.setText(format_qty(total_in, self._unit_symbol))
         self._total_out_val.setText(format_qty(total_out, self._unit_symbol))
-        self._movement_count_val.setText(str(len(rows)))
+        self._movement_count_val.setText(str(filtered_count))
         self._footer_info_label.setText(
-            f"Menampilkan {len(rows)} dari {len(self._all_records)} mutasi"
+            f"{filtered_count} mutasi dari {len(self._all_records)} mutasi"
         )
 
         if not rows:
@@ -1355,7 +1499,7 @@ class StockCardDialog(CustomDialog):
                 self._empty_title_label.setText("Tidak ada mutasi yang cocok")
                 self._empty_desc_label.setText(
                     "Coba ubah kata kunci, jenis mutasi, atau periode tanggal, "
-                    "lalu tekan Reset untuk melihat semua riwayat."
+                    "lalu tekan Reset untuk kembali ke periode default."
                 )
             self._table_stack.setCurrentIndex(1)
             return
