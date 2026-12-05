@@ -34,9 +34,7 @@ class SystemConfig:
             Dictionary berisi seluruh field konfigurasi sistem.
         """
         return {
-            "auto_backup_restore_on_update": bool(
-                self.auto_backup_restore_on_update
-            ),
+            "auto_backup_restore_on_update": self.auto_backup_restore_on_update,
         }
 
     @classmethod

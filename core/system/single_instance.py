@@ -42,7 +42,7 @@ def bring_window_to_front(window: QWidget) -> None:
 
     if sys.platform == "win32":
         try:
-            hwnd = int(window.winId())
+            hwnd = window.winId()
             user32 = ctypes.windll.user32
             if user32.IsIconic(hwnd):
                 user32.ShowWindow(hwnd, 9)

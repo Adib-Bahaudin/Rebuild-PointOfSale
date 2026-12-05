@@ -589,7 +589,7 @@ class UpdateDownloadWorker(QThread):
                     try:
                         stat_info = path.stat()
                         snapshot[candidate_name] = (
-                            int(stat_info.st_size),
+                            stat_info.st_size,
                             float(stat_info.st_mtime),
                         )
                     except OSError:
@@ -615,7 +615,7 @@ class UpdateDownloadWorker(QThread):
                 stat_info = final_path.stat()
                 initial = self._initial_file_sizes.get(asset.filename)
                 if initial is None or stat_info.st_mtime != initial[1]:
-                    return int(stat_info.st_size)
+                    return stat_info.st_size
             except OSError:
                 return 0
 
@@ -630,7 +630,7 @@ class UpdateDownloadWorker(QThread):
                     or stat_info.st_size != initial[0]
                     or stat_info.st_mtime != initial[1]
                 ):
-                    return int(stat_info.st_size)
+                    return stat_info.st_size
             except OSError:
                 return 0
 
@@ -685,9 +685,9 @@ class UpdateDownloadWorker(QThread):
             speed_bytes_per_sec: Kecepatan unduhan dalam byte per detik.
             force: Jika True, selalu pancarkan meskipun nilainya sama.
         """
-        clamped_percent = max(0, min(100, int(percent)))
-        safe_downloaded = max(0, int(downloaded_bytes))
-        safe_total = max(0, int(total_bytes))
+        clamped_percent = max(0, min(100, percent))
+        safe_downloaded = max(0, downloaded_bytes)
+        safe_total = max(0, total_bytes)
         if safe_total > 0:
             safe_downloaded = min(safe_downloaded, safe_total)
 
@@ -796,7 +796,7 @@ class UpdateDownloadWorker(QThread):
         Args:
             percent: Nilai persentase progres dari callback Velopack (0 sampai 100).
         """
-        raw_clamped = max(0, min(100, int(percent)))
+        raw_clamped = max(0, min(100, percent))
         with self._state_lock:
             self._last_raw_velopack_percent = raw_clamped
             total = self._active_total_bytes

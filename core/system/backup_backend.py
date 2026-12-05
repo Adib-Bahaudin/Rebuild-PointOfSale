@@ -105,7 +105,7 @@ def _open_passphrase_connection(
         RuntimeError: Jika password salah, file korup, atau bukan file SQLCipher.
     """
     escaped_key = _escape_sql_literal(passphrase)
-    conn: Any = sqlcipher.connect(str(db_path))
+    conn: sqlcipher.Connection = sqlcipher.connect(str(db_path))
     try:
         conn.execute(f"PRAGMA key = '{escaped_key}';")
         conn.execute("PRAGMA cipher_compatibility = 4;")
