@@ -1,0 +1,57 @@
+[project]
+name = "barokah-pos"
+version = "2.1.0"
+description = "Aplikasi Point of Sale (POS) offline dengan enkripsi SQLCipher untuk UMKM."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "LICENSE" }
+dependencies = [
+    "PySide6==6.12.0",
+    "pyqt-toast-notification",
+    "sqlcipher3-wheels",
+    "cython",
+    "setuptools",
+    "velopack",
+    "pywin32",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+indent-width = 4
+exclude = [
+    ".git",
+    ".ruff_cache",
+    ".venv",
+    "__pycache__",
+    "build",
+    "dist",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "SIM", # flake8-simplify
+    "D",   # pydocstyle
+]
+ignore = []
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+python_version = "3.12"
+warn_return_any = true
+warn_unused_configs = true
+check_untyped_defs = true
+ignore_missing_imports = true
+exclude = [
+    "^\\.venv/",
+    "^build/",
+    "^dist/",
+]
