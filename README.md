@@ -111,7 +111,7 @@ Ikuti tahap di bawah ini untuk membangun Entropy db_vault sebelum menjalankan ap
 > Hapus file antara database/db_vault.c dan folder build/ setelah kompilasi selesai agar kode C hasil generasi Cython tidak tertinggal di direktori kerja.
 > ```bash
 > Remove-Item -Recurse -Force build -ErrorAction SilentlyContinue
-> Remove-Item -Force util/helper/database/db_vault.c -ErrorAction SilentlyContinue
+> Remove-Item -Force database/db_vault.c -ErrorAction SilentlyContinue
 > ```
 > </br>
 
