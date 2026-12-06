@@ -1643,6 +1643,7 @@ class ExpenseFormWidget(QWidget):
             items: Daftar objek CategoryItem dari backend.
         """
         self._categories = items
+        current_data = self.category_combo.currentData()
         self.category_combo.blockSignals(True)
         try:
             self.category_combo.clear()
@@ -1657,6 +1658,10 @@ class ExpenseFormWidget(QWidget):
                         item["activity_type"],
                         Qt.ItemDataRole.UserRole + 1,
                     )
+            if current_data is not None:
+                idx = self.category_combo.findData(current_data)
+                if idx >= 0:
+                    self.category_combo.setCurrentIndex(idx)
         finally:
             self.category_combo.blockSignals(False)
         self._on_category_changed(self.category_combo.currentIndex())
