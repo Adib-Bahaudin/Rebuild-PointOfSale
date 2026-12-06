@@ -47,6 +47,7 @@ from ui.loginpage import LoginPage
 from util.core.dashboard_transaksi_helper import create_connected_dashboard
 from util.core.laporan_helper import create_connected_laporan_page
 from util.core.manajemen_produk_helper import create_connected_manajemen_produk_page
+from util.core.pengeluaran_helper import create_connected_pengeluaran_page
 from util.core.relasi_helper import create_connected_relasi_page
 from util.core.riwayat_transaksi_helper import create_connected_riwayat_page
 from util.core.tambah_stok_helper import create_connected_tambah_stok_page
@@ -331,6 +332,14 @@ def main() -> int:
                     cashier_name=user_name,
                 ),
                 title="Pelanggan & Supplier",
+            )
+            dashboard_window.register_page(
+                "expenses",
+                lambda: create_connected_pengeluaran_page(
+                    db_path=DEFAULT_DB_PATH,
+                    cashier_name=user_name,
+                ),
+                title="Pengeluaran",
             )
             dashboard_window.register_page(
                 "settings",

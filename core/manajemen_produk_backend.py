@@ -2015,34 +2015,36 @@ class ManajemenProdukRepository:
     def fetch_stock_card(
         self,
         item_id: int,
-        limit: int = 100,
+        limit: int | None = None,
     ) -> list[StockMovementRecord]:
         """Mengambil riwayat mutasi stok untuk dialog kartu stok barang.
 
         Args:
             item_id: Primary key barang target.
-            limit: Batas jumlah baris mutasi terbaru yang diambil.
+            limit: Batas jumlah baris mutasi terbaru yang diambil. None berarti semua mutasi.
 
         Returns:
             Daftar objek StockMovementRecord terurut dari yang paling baru.
         """
+        query = """
+            SELECT
+                id,
+                movement_date,
+                movement_type,
+                quantity_in,
+                quantity_out,
+                COALESCE(notes, '') AS notes
+            FROM stock_movements
+            WHERE item_id = ?
+            ORDER BY movement_date DESC, id DESC
+        """
+        params: list[int] = [item_id]
+        if limit is not None:
+            query += " LIMIT ?"
+            params.append(max(1, limit))
+
         with closing(self._connect()) as conn:
-            rows = conn.execute(
-                """
-                SELECT
-                    id,
-                    movement_date,
-                    movement_type,
-                    quantity_in,
-                    quantity_out,
-                    COALESCE(notes, '') AS notes
-                FROM stock_movements
-                WHERE item_id = ?
-                ORDER BY movement_date DESC, id DESC
-                LIMIT ?;
-                """,
-                (item_id, max(1, limit)),
-            ).fetchall()
+            rows = conn.execute(query, params).fetchall()
 
         return [
             StockMovementRecord(

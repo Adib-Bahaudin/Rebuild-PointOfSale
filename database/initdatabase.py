@@ -1,26 +1,25 @@
 """Modul orkestrator untuk inisialisasi database secara menyeluruh.
 
 Modul ini bertugas memeriksa dan menjalankan seluruh tugas inisialisasi
-yang berhubungan dengan database, termasuk pembuatan tabel (inituserdatabase),
-pembuatan super user pertama (initsuperuser), serta inisialisasi database
-transaksi FIFO (inittransaksidatabase), dengan melakukan pengecekan kondisi
-database terlebih dahulu sebelum menjalankan setiap langkah.
+yang berhubungan dengan database, termasuk pembuatan tabel pengguna, super user
+pertama, skema transaksi FIFO, serta skema rekap keuangan. Pengecekan kondisi
+database dilakukan sebelum menjalankan setiap langkah.
 """
 
 from __future__ import annotations
 
-from contextlib import closing
 import logging
+from contextlib import closing
 from pathlib import Path
-from typing import Optional
 
 from sqlcipher3 import dbapi2 as sqlite3
 
 from config import DEFAULT_DB_PATH
 from database.db_connection import create_sqlite_connection
-from util.helper.database.init.inituserdatabase import DatabaseInitializer
+from util.helper.database.init.initkeuangandatabase import init_keuangan_database
 from util.helper.database.init.initsuperuser import run_superuser_in_cmd
 from util.helper.database.init.inittransaksidatabase import init_transaksi_database
+from util.helper.database.init.inituserdatabase import DatabaseInitializer
 
 logger = logging.getLogger(__name__)
 
@@ -28,10 +27,9 @@ logger = logging.getLogger(__name__)
 class InitDatabase:
     """Orkestrator utama untuk seluruh proses inisialisasi database.
 
-    Kelas ini mengkoordinasikan jalannya DatabaseInitializer,
-    SuperUserInitializer, dan TransaksiDatabaseInitializer secara berurutan,
-    dengan pengecekan kondisi database di setiap tahap untuk menentukan apakah
-    suatu langkah perlu dijalankan atau bisa dilewati.
+    Kelas ini mengkoordinasikan inisialisasi pengguna, super user, transaksi,
+    dan keuangan secara berurutan. Pengecekan kondisi database di setiap tahap
+    menentukan apakah suatu langkah perlu dijalankan atau dapat dilewati.
 
     Attributes:
         db_path (Path): Lokasi path file database SQLite user.
@@ -39,7 +37,7 @@ class InitDatabase:
 
     def __init__(
         self,
-        db_path: Optional[str | Path] = None,
+        db_path: str | Path | None = None,
     ) -> None:
         """Inisialisasi instance InitDatabase.
 
@@ -73,9 +71,7 @@ class InitDatabase:
                 )
             ) as conn:
                 cursor = conn.cursor()
-                cursor.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                )
+                cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
                 existing_tables = {row[0] for row in cursor.fetchall()}
                 return required_tables.issubset(existing_tables)
         except sqlite3.Error:
@@ -98,7 +94,7 @@ class InitDatabase:
             ) as conn:
                 cursor = conn.cursor()
                 cursor.execute("SELECT COUNT(*) FROM users")
-                count = cursor.fetchone()[0]
+                count = int(cursor.fetchone()[0])
                 return count > 0
         except sqlite3.Error:
             return False
@@ -111,13 +107,17 @@ class InitDatabase:
                - Jika belum → jalankan DatabaseInitializer.initialize()
             2. Periksa apakah super user sudah ada.
                - Jika belum → jalankan SuperUserInitializer.create_superuser()
-            3. Jalankan inisialisasi database transaksi (inittransaksidatabase).
-            4. Jika semua sudah siap → lanjut ke aplikasi.
+            3. Jalankan inisialisasi database transaksi.
+            4. Jalankan inisialisasi rekap keuangan setelah transaksi siap.
+            5. Lanjutkan ke aplikasi jika seluruh inisialisasi berhasil.
         """
         logger.info("Memulai pemeriksaan inisialisasi database")
 
         if not self._is_database_exists() or not self._is_tables_ready():
-            logger.info("Database atau tabel belum lengkap. Menjalankan inisialisasi struktur...")
+            logger.info(
+                "Database atau tabel belum lengkap. "
+                "Menjalankan inisialisasi struktur..."
+            )
             db_initializer = DatabaseInitializer(self.db_path)
             db_initializer.initialize()
             logger.info("Inisialisasi struktur database selesai")
@@ -125,7 +125,9 @@ class InitDatabase:
             logger.debug("Struktur database sudah lengkap. Tahap ini dilewati")
 
         if not self._is_superuser_exists():
-            logger.info("Super user belum ditemukan. Menjalankan inisialisasi super user...")
+            logger.info(
+                "Super user belum ditemukan. Menjalankan inisialisasi super user..."
+            )
             run_superuser_in_cmd(self.db_path)
             logger.info("Inisialisasi super user selesai")
         else:
@@ -134,5 +136,9 @@ class InitDatabase:
         logger.info("Menjalankan inisialisasi database transaksi...")
         init_transaksi_database(self.db_path)
         logger.info("Inisialisasi database transaksi selesai")
+
+        logger.info("Menjalankan inisialisasi database keuangan...")
+        init_keuangan_database(self.db_path)
+        logger.info("Inisialisasi database keuangan selesai")
 
         logger.info("Pemeriksaan inisialisasi database selesai")
