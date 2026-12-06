@@ -371,17 +371,6 @@ QCalendarWidget QAbstractItemView {
     outline: none;
 }
 QCalendarWidget QAbstractItemView:disabled { color: #5B618A; }
-QScrollBar:vertical { background: transparent; width: 8px; margin: 2px; }
-QScrollBar:horizontal { background: transparent; height: 8px; margin: 2px; }
-QScrollBar::handle {
-    background: #3B4175;
-    border-radius: 2px;
-    min-height: 28px;
-    min-width: 28px;
-}
-QScrollBar::handle:hover { background: #8B5CF6; }
-QScrollBar::add-line, QScrollBar::sub-line { width: 0px; height: 0px; }
-QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 """
 
 
@@ -2581,7 +2570,6 @@ class PengeluaranPage(QWidget):
                 padding: 8px 12px;
             }
             """
-            + INPUT_QSS[INPUT_QSS.index("QScrollBar:vertical") :]
         )
 
     def _connect_signals(self) -> None:
