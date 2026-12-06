@@ -13,6 +13,12 @@ from util.core.laporan_helper import (
     create_connected_laporan_page,
     create_connected_laporan_window,
 )
+from util.core.pengeluaran_helper import (
+    PengeluaranHelper,
+    bind_pengeluaran_backend,
+    create_connected_pengeluaran_page,
+    create_connected_pengeluaran_window,
+)
 from util.core.relasi_helper import (
     RelasiHelper,
     bind_relasi_to_backend,
@@ -40,6 +46,10 @@ __all__ = [
     "bind_laporan_backend",
     "create_connected_laporan_page",
     "create_connected_laporan_window",
+    "PengeluaranHelper",
+    "bind_pengeluaran_backend",
+    "create_connected_pengeluaran_page",
+    "create_connected_pengeluaran_window",
     "RelasiHelper",
     "bind_relasi_to_backend",
     "create_connected_relasi_page",

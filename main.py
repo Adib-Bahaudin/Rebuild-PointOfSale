@@ -47,6 +47,7 @@ from ui.loginpage import LoginPage
 from util.core.dashboard_transaksi_helper import create_connected_dashboard
 from util.core.laporan_helper import create_connected_laporan_page
 from util.core.manajemen_produk_helper import create_connected_manajemen_produk_page
+from util.core.pengeluaran_helper import create_connected_pengeluaran_page
 from util.core.relasi_helper import create_connected_relasi_page
 from util.core.riwayat_transaksi_helper import create_connected_riwayat_page
 from util.core.tambah_stok_helper import create_connected_tambah_stok_page
@@ -57,7 +58,7 @@ from util.core.pengaturan_aplikasi_helper import (
 from database.initdatabase import InitDatabase
 from util.custommessagebox import CustomMessageBox
 from util.helper.toast_helper import show_toast
-from util.ui.MainShell import MainShell, create_placeholder_page
+from util.ui.MainShell import MainShell
 from util.ui.scrollbar_manager import GlobalScrollBarManager
 
 logger = logging.getLogger(__name__)
@@ -334,9 +335,9 @@ def main() -> int:
             )
             dashboard_window.register_page(
                 "expenses",
-                lambda: create_placeholder_page(
-                    "Pengeluaran",
-                    "Halaman Pengeluaran sedang dikembangkan",
+                lambda: create_connected_pengeluaran_page(
+                    db_path=DEFAULT_DB_PATH,
+                    cashier_name=user_name,
                 ),
                 title="Pengeluaran",
             )
