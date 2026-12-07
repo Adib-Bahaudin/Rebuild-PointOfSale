@@ -46,6 +46,7 @@ from ui.customwindowtitlebar import (
 from ui.loginpage import LoginPage
 from util.core.dashboard_transaksi_helper import create_connected_dashboard
 from util.core.laporan_helper import create_connected_laporan_page
+from util.core.laporan_keuangan_helper import create_connected_laporan_keuangan_page
 from util.core.manajemen_produk_helper import create_connected_manajemen_produk_page
 from util.core.pengeluaran_helper import create_connected_pengeluaran_page
 from util.core.relasi_helper import create_connected_relasi_page
@@ -340,6 +341,13 @@ def main() -> int:
                     cashier_name=user_name,
                 ),
                 title="Pengeluaran",
+            )
+            dashboard_window.register_page(
+                "financial_report",
+                lambda: create_connected_laporan_keuangan_page(
+                    db_path=DEFAULT_DB_PATH,
+                ),
+                title="Laporan Keuangan",
             )
             dashboard_window.register_page(
                 "settings",
