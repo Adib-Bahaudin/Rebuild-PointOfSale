@@ -8,6 +8,7 @@ melalui sinyal Qt tanpa ketergantungan basis data atau logika backend.
 
 from __future__ import annotations
 
+import contextlib
 import math
 from dataclasses import dataclass
 from typing import TypedDict, cast, override
@@ -74,8 +75,10 @@ from ui.customwindowtitlebar import (
     TitleBarIconConfig,
 )
 from util.customtooltip import (
+    CustomTooltip,
     TooltipController,
     TooltipPosition,
+    TooltipStyle,
     attach_tooltip,
 )
 from util.helper.formatrupiah import format_ribuan, format_rupiah
@@ -122,6 +125,8 @@ SOURCE_MANUAL = "MANUAL"
 PAYMENT_METHOD_ALL = "ALL"
 GRANULARITY_DAILY = "DAILY"
 GRANULARITY_MONTHLY = "MONTHLY"
+
+CUSTOM_TOOLTIP_ROLE = int(Qt.ItemDataRole.UserRole) + 1
 
 VIEW_MODE_IN = "IN"
 VIEW_MODE_OUT = "OUT"
@@ -1051,9 +1056,18 @@ class FinanceMetricCard(QFrame):
         self._secondary_label = QLabel("", self)
         self._build_layout(icon_svg)
         self._set_value_tone(C_TEXT)
+        self._tooltip: TooltipController = attach_tooltip(
+            self,
+            title,
+            TooltipPosition.RIGHT,
+            TooltipStyle(accent_color=accent_start, max_width=360),
+        )
 
     def _build_layout(self, icon_svg: str) -> None:
         """Menyusun judul, ikon, nominal, dan dua baris subteks.
+
+        Label anak dibuat transparan terhadap event mouse agar kartu selalu
+        menerima hover untuk tooltip dan sorotan visual.
 
         Args:
             icon_svg: Template SVG ikon metrik.
@@ -1111,6 +1125,17 @@ class FinanceMetricCard(QFrame):
         )
         self._secondary_label.setWordWrap(True)
         layout.addWidget(self._secondary_label)
+        for label in (
+            self._title_label,
+            self._value_label,
+            self._primary_label,
+            self._secondary_label,
+            icon_label,
+        ):
+            label.setAttribute(
+                Qt.WidgetAttribute.WA_TransparentForMouseEvents,
+                True,
+            )
         layout.addStretch(1)
 
     def _set_value_tone(self, color_hex: str) -> None:
@@ -1129,7 +1154,7 @@ class FinanceMetricCard(QFrame):
         primary_subtext: str,
         secondary_subtext: str,
     ) -> None:
-        """Memperbarui nilai utama dan dua baris informasi turunan.
+        """Memperbarui nilai utama, dua baris informasi, dan teks tooltip.
 
         Args:
             formatted_value: Nominal utama yang sudah diformat.
@@ -1139,7 +1164,9 @@ class FinanceMetricCard(QFrame):
         self._value_label.setText(formatted_value)
         self._primary_label.setText(primary_subtext)
         self._secondary_label.setText(secondary_subtext)
-        self.setToolTip(f"{formatted_value}\n{primary_subtext}\n{secondary_subtext}")
+        self._tooltip.set_text(
+            f"{formatted_value}\n{primary_subtext}\n{secondary_subtext}"
+        )
 
     @override
     def enterEvent(self, event: QEnterEvent) -> None:
@@ -1510,6 +1537,13 @@ class FinanceFilterHeaderWidget(QFrame):
         self._audit_button.setObjectName("AuditBadge")
         self._audit_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._audit_button.setMinimumHeight(30)
+        self._audit_tooltip: TooltipController = attach_tooltip(
+            self._audit_button,
+            "Status audit pembayaran",
+            TooltipPosition.BOTTOM,
+            TooltipStyle(accent_color=C_AUDIT, max_width=340),
+        )
+        self._tooltips.append(self._audit_tooltip)
         row.addWidget(self._audit_button)
         self._updated_label = QLabel(self)
         self._updated_label.setObjectName("UpdatedBadge")
@@ -1885,7 +1919,7 @@ class FinanceFilterHeaderWidget(QFrame):
                 "QPushButton:hover { background-color: "
                 f"{_rgba_css(C_AUDIT, 0.26)}; }}"
             )
-            self._audit_button.setToolTip(
+            self._audit_tooltip.set_text(
                 "Terdapat selisih antara nominal dibayar dan rincian "
                 "pembayaran. Klik untuk membuka tab audit."
             )
@@ -1900,7 +1934,7 @@ class FinanceFilterHeaderWidget(QFrame):
             "QPushButton:hover { background-color: "
             f"{_rgba_css(C_AUDIT_OK, 0.26)}; }}"
         )
-        self._audit_button.setToolTip(
+        self._audit_tooltip.set_text(
             "Semua nominal pembayaran konsisten dengan rincian transaksi."
         )
 
@@ -3158,7 +3192,7 @@ class CashFlowTableModel(QAbstractTableModel):
             return int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         if role == Qt.ItemDataRole.UserRole:
             return row
-        if role == Qt.ItemDataRole.ToolTipRole:
+        if role == CUSTOM_TOOLTIP_ROLE:
             description = row["description"] or "-"
             return f"{row['reference_number']}\nKeterangan: {description}"
         return None
@@ -3831,6 +3865,114 @@ class CashFlowItemDelegate(QStyledItemDelegate):
         painter.drawText(pill_rect, Qt.AlignmentFlag.AlignCenter, label)
 
 
+class _TableCellTooltipController(QObject):
+    """Menampilkan tooltip kustom saat kursor berhenti di atas sel tabel."""
+
+    def __init__(
+        self,
+        view: QTableView,
+        accent_color: str,
+    ) -> None:
+        """Menginisialisasi pengendali tooltip untuk sel tabel.
+
+        Args:
+            view: Tabel yang sel-selnya akan diberi tooltip kustom.
+            accent_color: Kode warna aksen pada badan tooltip.
+        """
+        super().__init__(view)
+        self._view = view
+        self._pending_index = QPersistentModelIndex()
+        self._tooltip = CustomTooltip(
+            "",
+            TooltipPosition.RIGHT,
+            TooltipStyle(accent_color=accent_color, max_width=420),
+        )
+        self._delay_timer = QTimer(self)
+        self._delay_timer.setSingleShot(True)
+        self._delay_timer.setInterval(220)
+        self._delay_timer.timeout.connect(self._show_tooltip)
+        viewport = view.viewport()
+        viewport.setMouseTracking(True)
+        viewport.installEventFilter(self)
+        view.destroyed.connect(self._on_view_destroyed)
+
+    @override
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        """Memantau pergerakan kursor dan visibilitas pada viewport tabel.
+
+        Args:
+            watched: Objek Qt yang sedang dipantau.
+            event: Event Qt yang sedang diproses.
+
+        Returns:
+            True untuk menekan tooltip bawaan Qt, selain itu hasil kelas induk.
+        """
+        if watched is self._view.viewport():
+            event_type = event.type()
+            if event_type == QEvent.Type.ToolTip:
+                return True
+            if event_type == QEvent.Type.MouseMove:
+                mouse_event = cast(QMouseEvent, event)
+                position = mouse_event.position().toPoint()
+                self._schedule(self._view.indexAt(position))
+                return False
+            if event_type in (
+                QEvent.Type.Leave,
+                QEvent.Type.Wheel,
+                QEvent.Type.Hide,
+                QEvent.Type.MouseButtonPress,
+            ):
+                self._cancel()
+        return super().eventFilter(watched, event)
+
+    def _schedule(self, index: QModelIndex) -> None:
+        """Menjadwalkan tooltip untuk sel yang sedang disorot.
+
+        Args:
+            index: Indeks sel di bawah kursor.
+        """
+        persistent = (
+            QPersistentModelIndex(index) if index.isValid() else QPersistentModelIndex()
+        )
+        if persistent == self._pending_index:
+            return
+        self._pending_index = persistent
+        self._delay_timer.stop()
+        self._tooltip.hide_animated()
+        if persistent.isValid():
+            self._delay_timer.start()
+
+    def _show_tooltip(self) -> None:
+        """Menampilkan tooltip kustom untuk sel yang sedang disorot."""
+        index = self._pending_index
+        if not index.isValid():
+            return
+        viewport = self._view.viewport()
+        if not viewport.underMouse():
+            return
+        text = index.data(CUSTOM_TOOLTIP_ROLE)
+        if not isinstance(text, str) or not text.strip():
+            return
+        cell_rect = self._view.visualRect(index)
+        if cell_rect.isEmpty() or not viewport.rect().contains(cell_rect.center()):
+            return
+        self._tooltip.set_text(text)
+        global_rect = QRect(viewport.mapToGlobal(cell_rect.topLeft()), cell_rect.size())
+        self._tooltip.show_for_rect(global_rect, self._view.screen())
+
+    def _cancel(self) -> None:
+        """Menyembunyikan tooltip dan membatalkan jadwal tampil."""
+        self._delay_timer.stop()
+        self._pending_index = QPersistentModelIndex()
+        self._tooltip.hide_animated()
+
+    def _on_view_destroyed(self) -> None:
+        """Membersihkan timer dan widget tooltip saat tabel dihancurkan."""
+        self._delay_timer.stop()
+        with contextlib.suppress(RuntimeError):
+            self._tooltip.deleteLater()
+
+
 TABLE_QSS = (
     "QTableView { background-color: #181825; color: #CDD6F4; "
     "alternate-background-color: #1B1B2B; border: 1px solid #2A2A3C; "
@@ -3936,7 +4078,12 @@ class LaporanKeuanganPage(QWidget):
             content,
         )
         self.page_switch_button.setMinimumHeight(32)
-        self.page_switch_button.setToolTip("Buka laporan dalam bentuk tabel")
+        self._page_switch_tooltip: TooltipController = attach_tooltip(
+            self.page_switch_button,
+            "Buka laporan dalam bentuk tabel",
+            TooltipPosition.BOTTOM,
+        )
+        self._tooltips.append(self._page_switch_tooltip)
         page_navigation.addStretch(1)
         page_navigation.addWidget(self.page_switch_button)
         content_layout.addWidget(self.header)
@@ -3968,7 +4115,7 @@ class LaporanKeuanganPage(QWidget):
             else "Buka laporan dalam bentuk tabel"
         )
         self.page_switch_button.setText(button_text)
-        self.page_switch_button.setToolTip(tooltip_text)
+        self._page_switch_tooltip.set_text(tooltip_text)
         self.page_switch_button.setChecked(is_table_page)
 
     def _create_section_card(
@@ -4058,6 +4205,9 @@ class LaporanKeuanganPage(QWidget):
         self.flow_table = self._create_table_view()
         self.flow_table.setModel(self.flow_model)
         self.flow_table.setItemDelegate(CashFlowItemDelegate(self))
+        self._flow_table_tooltip: _TableCellTooltipController = (
+            _TableCellTooltipController(self.flow_table, C_IN_ALT)
+        )
         header = self.flow_table.horizontalHeader()
         widths: tuple[int, ...] = (
             128,
