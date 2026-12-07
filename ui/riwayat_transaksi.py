@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, cast
 
 if TYPE_CHECKING:
     from core.system.printer import AsyncReceiptPrinter
@@ -21,6 +21,7 @@ from PySide6.QtCore import (
     QModelIndex,
     QPersistentModelIndex,
     QPoint,
+    QRect,
     QSize,
     Qt,
     Signal,
@@ -58,8 +59,8 @@ from PySide6.QtWidgets import (
 )
 
 from ui.customwindowtitlebar import (
-    FramelessMainWindow,
     ICON_PATHS,
+    FramelessMainWindow,
     TitleBarIconConfig,
 )
 
@@ -1416,8 +1417,11 @@ class ZebraRowDelegate(QStyledItemDelegate):
         painter.save()
         try:
             is_odd = self.is_odd_visual_row(index.row())
-            is_selected = bool(option.state & QStyle.StateFlag.State_Selected)
-            is_hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
+            state = cast(QStyle.StateFlag, option.state)
+            option_rect = cast(QRect, option.rect)
+            option_font = cast(QFont, option.font)
+            is_selected = bool(state & QStyle.StateFlag.State_Selected)
+            is_hovered = bool(state & QStyle.StateFlag.State_MouseOver)
 
             if is_selected:
                 bg_color = self._selected_bg
@@ -1432,26 +1436,26 @@ class ZebraRowDelegate(QStyledItemDelegate):
                 bg_color = self._even_bg
                 divider_color = self._divider_color
 
-            painter.fillRect(option.rect, bg_color)
+            painter.fillRect(option_rect, bg_color)
 
             pen = QPen(divider_color)
             pen.setWidth(1)
             painter.setPen(pen)
             painter.drawLine(
-                option.rect.bottomLeft(),
-                option.rect.bottomRight(),
+                option_rect.bottomLeft(),
+                option_rect.bottomRight(),
             )
 
             raw_text = index.data(Qt.ItemDataRole.DisplayRole)
             if raw_text is not None and str(raw_text) != "":
                 text_str = str(raw_text)
-                text_rect = option.rect.adjusted(12, 0, -12, 0)
+                text_rect = option_rect.adjusted(12, 0, -12, 0)
                 alignment_flags = self._resolve_alignment(index)
                 text_color, font = self._resolve_text_style(
                     col=index.column(),
                     text_str=text_str,
                     is_selected=is_selected,
-                    base_font=option.font,
+                    base_font=option_font,
                 )
 
                 painter.setFont(font)
@@ -1478,11 +1482,11 @@ class ZebraRowDelegate(QStyledItemDelegate):
         """
         raw_alignment = index.data(Qt.ItemDataRole.TextAlignmentRole)
         if isinstance(raw_alignment, Qt.AlignmentFlag):
-            return int(raw_alignment.value)
+            return raw_alignment.value
         if isinstance(raw_alignment, int):
             return raw_alignment
         default_align = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        return int(default_align.value)
+        return default_align.value
 
 
 class TransactionTableWidget(QTableWidget):
@@ -2025,9 +2029,7 @@ class FooterBarWidget(QFrame):
         """Menghubungkan sinyal internal footer ke sinyal publik."""
         self.navigation_page.page_changed.connect(self.page_changed.emit)
         self.export_excel.clicked.connect(self.export_excel_requested.emit)
-        self.insert_transaction.clicked.connect(
-            self.insert_transaction_requested.emit
-        )
+        self.insert_transaction.clicked.connect(self.insert_transaction_requested.emit)
 
     def set_export_enabled(self, enabled: bool) -> None:
         """Mengaktifkan atau menonaktifkan tombol ekspor Excel.
@@ -2345,6 +2347,3 @@ class RiwayatTransaksiWindow(FramelessMainWindow):
 
         if connect_backend:
             self.page.bind_backend(db_path=db_path)
-
-
-
