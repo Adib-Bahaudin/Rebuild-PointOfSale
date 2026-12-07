@@ -3880,7 +3880,7 @@ class LaporanKeuanganPage(QWidget):
         self.set_empty_state()
 
     def _build_ui(self) -> None:
-        """Menyusun area gulir, header, kartu KPI, grafik, dan tab detail."""
+        """Menyusun header, kartu KPI, serta halaman grafik dan tabel."""
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -3898,30 +3898,78 @@ class LaporanKeuanganPage(QWidget):
         content_layout.setSpacing(14)
         self.header = FinanceFilterHeaderWidget(content)
         self.summary_cards = FinanceSummaryCardsWidget(content)
+        self.main_stack = QStackedWidget(content)
+        self.chart_page = QWidget(self.main_stack)
+        chart_page_layout = QVBoxLayout(self.chart_page)
+        chart_page_layout.setContentsMargins(0, 0, 0, 0)
+        chart_page_layout.setSpacing(0)
         chart_row = QHBoxLayout()
         chart_row.setContentsMargins(0, 0, 0, 0)
         chart_row.setSpacing(12)
-        self.trend_chart = CashFlowTrendChartWidget(content)
+        self.trend_chart = CashFlowTrendChartWidget(self.chart_page)
         self.trend_chart.setMinimumWidth(560)
-        self.category_chart = CategoryBreakdownChartWidget(content)
+        self.category_chart = CategoryBreakdownChartWidget(self.chart_page)
         self.category_chart.setMinimumWidth(400)
         chart_row.addWidget(self.trend_chart, 3)
         chart_row.addWidget(self.category_chart, 2)
-        self.stack = QStackedWidget(content)
+        chart_page_layout.addLayout(chart_row)
+        chart_page_layout.addStretch(1)
+        self.table_page = QWidget(self.main_stack)
+        table_page_layout = QVBoxLayout(self.table_page)
+        table_page_layout.setContentsMargins(0, 0, 0, 0)
+        table_page_layout.setSpacing(14)
+        self.stack = QStackedWidget(self.table_page)
         self.stack.setMinimumHeight(430)
         self.stack.addWidget(self._build_flow_tab())
         self.stack.addWidget(self._build_summary_tab())
         self.stack.addWidget(self._build_audit_tab())
+        table_page_layout.addLayout(self._build_tab_bar())
+        table_page_layout.addWidget(self.stack, 1)
+        self.main_stack.addWidget(self.chart_page)
+        self.main_stack.addWidget(self.table_page)
+        page_navigation = QHBoxLayout()
+        page_navigation.setContentsMargins(0, 0, 0, 0)
+        page_navigation.setSpacing(8)
+        self.page_switch_button = _create_chip_button(
+            "Lihat Tabel",
+            C_IN_ALT,
+            content,
+        )
+        self.page_switch_button.setMinimumHeight(32)
+        self.page_switch_button.setToolTip("Buka laporan dalam bentuk tabel")
+        page_navigation.addStretch(1)
+        page_navigation.addWidget(self.page_switch_button)
         content_layout.addWidget(self.header)
         content_layout.addWidget(self.summary_cards)
-        content_layout.addLayout(chart_row)
-        content_layout.addLayout(self._build_tab_bar())
-        content_layout.addWidget(self.stack, 1)
+        content_layout.addLayout(page_navigation)
+        content_layout.addWidget(self.main_stack, 1)
         content_layout.addStretch(1)
         scroll.setWidget(content)
         root.addWidget(scroll)
         self._content = content
         self._scroll = scroll
+
+    def _toggle_main_page(self) -> None:
+        """Berpindah antara halaman grafik dan halaman tabel."""
+        target_index = 1 if self.main_stack.currentIndex() == 0 else 0
+        self.main_stack.setCurrentIndex(target_index)
+
+    def _on_main_page_changed(self, index: int) -> None:
+        """Menyesuaikan tombol navigasi dengan halaman utama yang aktif.
+
+        Args:
+            index: Indeks halaman utama yang baru ditampilkan.
+        """
+        is_table_page = index == 1
+        button_text = "Lihat Grafik" if is_table_page else "Lihat Tabel"
+        tooltip_text = (
+            "Kembali ke laporan dalam bentuk grafik"
+            if is_table_page
+            else "Buka laporan dalam bentuk tabel"
+        )
+        self.page_switch_button.setText(button_text)
+        self.page_switch_button.setToolTip(tooltip_text)
+        self.page_switch_button.setChecked(is_table_page)
 
     def _create_section_card(
         self,
@@ -4214,6 +4262,8 @@ class LaporanKeuanganPage(QWidget):
         self.header.audit_badge_clicked.connect(self._on_audit_badge_clicked)
         self.trend_chart.granularity_changed.connect(self._on_granularity_changed)
         self.flow_table.doubleClicked.connect(self._on_row_double_clicked)
+        self.page_switch_button.clicked.connect(self._toggle_main_page)
+        self.main_stack.currentChanged.connect(self._on_main_page_changed)
 
     def _on_audit_badge_clicked(self) -> None:
         """Membuka tab audit lalu memancarkan sinyal permintaan audit."""
@@ -4365,7 +4415,8 @@ class LaporanKeuanganPage(QWidget):
         self.header.set_busy(is_busy)
 
     def switch_to_audit_tab(self) -> None:
-        """Berpindah ke tab audit pembayaran tanpa memancarkan sinyal."""
+        """Membuka halaman tabel pada tab audit tanpa memancarkan sinyal."""
+        self.main_stack.setCurrentIndex(1)
         self._set_tab_index(2)
 
 
