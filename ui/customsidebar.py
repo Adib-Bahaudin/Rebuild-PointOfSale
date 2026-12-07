@@ -53,6 +53,7 @@ SIDEBAR_ICONS_CONFIG: Dict[str, Dict[str, str]] = {
     "report": {"normal": "assets/icons/trx_normal.png", "hover": "assets/icons/trx_hover.png"},
     "people": {"normal": "assets/icons/cust_normal.png", "hover": "assets/icons/cust_hover.png"},
     "expenses": {"normal": "assets/icons/expense_normal.png", "hover": "assets/icons/expense_hover.png"},
+    "financial_report": {"normal": "assets/icons/financial_report_normal.png", "hover": "assets/icons/financial_report_hover.png"},
     "settings": {"normal": "assets/icons/set_normal.png", "hover": "assets/icons/set_hover.png"},
     "app_settings": {"normal": "assets/icons/app_settings_normal.png", "hover": "assets/icons/app_settings_hover.png"},
 }
@@ -65,6 +66,7 @@ SIDEBAR_TOOLTIPS: dict[str, str] = {
     "report": "Laporan Penjualan",
     "people": "Daftar Hubungan",
     "expenses": "Pengeluaran",
+    "financial_report": "Laporan Keuangan",
     "settings": "Pengaturan Pengguna",
     "app_settings": "Pengaturan Aplikasi",
 }
