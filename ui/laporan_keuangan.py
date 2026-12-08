@@ -2275,7 +2275,7 @@ class CashFlowTrendCanvas(QWidget):
         self._lower = 0.0
         self._span = 1.0
         self._base_y = 0.0
-        self.setMinimumHeight(228)
+        self.setMinimumHeight(288)
         self.setMouseTracking(True)
 
     @override
@@ -2285,7 +2285,7 @@ class CashFlowTrendCanvas(QWidget):
         Returns:
             Ukuran QSize yang disarankan.
         """
-        return QSize(640, 248)
+        return QSize(640, 300)
 
     def set_points(self, points: list[CashFlowTrendPoint]) -> None:
         """Mengganti seluruh titik deret waktu yang ditampilkan.
@@ -2730,7 +2730,7 @@ class CategoryBreakdownCanvas(QWidget):
         self._slice_fractions: list[float] = []
         self._method_rects: list[QRectF] = []
         self._legend_rects: list[QRectF] = []
-        self.setMinimumHeight(228)
+        self.setMinimumHeight(288)
         self.setMouseTracking(True)
 
     @override
@@ -2740,7 +2740,7 @@ class CategoryBreakdownCanvas(QWidget):
         Returns:
             Ukuran QSize yang disarankan.
         """
-        return QSize(460, 248)
+        return QSize(460, 300)
 
     def set_category_data(self, items: list[CategorySummaryData]) -> None:
         """Mengganti data ringkasan kategori yang ditampilkan.
@@ -4219,7 +4219,7 @@ class LaporanKeuanganPage(QWidget):
         table_page_layout.setContentsMargins(0, 0, 0, 0)
         table_page_layout.setSpacing(14)
         self.stack = QStackedWidget(self.table_page)
-        self.stack.setMinimumHeight(430)
+        self.stack.setMinimumHeight(350)
         self.stack.addWidget(self._build_flow_tab())
         self.stack.addWidget(self._build_summary_tab())
         self.stack.addWidget(self._build_audit_tab())
