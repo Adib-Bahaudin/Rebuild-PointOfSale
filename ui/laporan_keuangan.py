@@ -1444,8 +1444,9 @@ HEADER_QSS = (
     "QFrame#FinanceFilterHeaderWidget { background-color: #181825; "
     "border: 1px solid #2A2A3C; border-radius: 16px; }"
     "QLabel#HeaderTitle { color: #F8FAFC; font-size: 19px; "
-    "font-weight: 800; }"
-    "QLabel#HeaderSubtitle { color: #94A3B8; font-size: 11px; }"
+    "font-weight: 800; background: transparent; }"
+    "QLabel#HeaderSubtitle { color: #94A3B8; font-size: 11px; "
+    "background: transparent; }"
     "QLabel#FilterCaption { color: #64748B; font-size: 10px; "
     "font-weight: 700; }"
     "QLabel#DateSeparator { color: #64748B; font-size: 11px; }"
@@ -2643,6 +2644,9 @@ class CashFlowTrendChartWidget(BaseFinanceChartCard):
             )
             self.add_toolbar_widget(button)
         legend_bar = QWidget(self)
+        legend_bar.setObjectName("LegendBar")
+        legend_bar.setStyleSheet("QWidget#LegendBar { background: transparent; border: none; }")
+        legend_bar.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         legend_layout = QHBoxLayout(legend_bar)
         legend_layout.setContentsMargins(0, 0, 0, 0)
         legend_layout.setSpacing(6)
@@ -4194,7 +4198,7 @@ class LaporanKeuanganPage(QWidget):
         content = QWidget(scroll)
         content.setMinimumWidth(1024)
         content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(20, 18, 20, 22)
+        content_layout.setContentsMargins(20, 18, 20, 0)
         content_layout.setSpacing(14)
         self.header = FinanceFilterHeaderWidget(content)
         self.summary_cards = FinanceSummaryCardsWidget(content)
