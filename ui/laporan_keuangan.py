@@ -1055,7 +1055,7 @@ class FinanceMetricCard(QFrame):
         self._is_hovered = False
         self.setObjectName("FinanceMetricCard")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-        self.setMinimumHeight(148)
+        self.setMinimumHeight(120)
         self.setMouseTracking(True)
         self.setStyleSheet(
             "QFrame#FinanceMetricCard { background: transparent; border: none; }"
@@ -1083,11 +1083,11 @@ class FinanceMetricCard(QFrame):
             icon_svg: Template SVG ikon metrik.
         """
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 14, 16, 18)
-        layout.setSpacing(4)
+        layout.setContentsMargins(16, 10, 14, 12)
+        layout.setSpacing(3)
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
-        header.setSpacing(8)
+        header.setSpacing(6)
         title_font = QFont()
         title_font.setPointSize(9)
         title_font.setWeight(QFont.Weight.DemiBold)
@@ -1098,18 +1098,18 @@ class FinanceMetricCard(QFrame):
         self._title_label.setWordWrap(True)
         header.addWidget(self._title_label, 1)
         icon_label = QLabel(self)
-        icon_label.setFixedSize(30, 30)
+        icon_label.setFixedSize(26, 26)
         icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         icon_label.setPixmap(
             render_svg_pixmap(
                 icon_svg.replace("{color}", self._accent_start),
-                size=16,
+                size=14,
             )
         )
         icon_label.setStyleSheet(
             "background-color: rgba(30, 30, 46, 190);"
             f"border: 1px solid {self._accent_start};"
-            "border-radius: 8px;"
+            "border-radius: 7px;"
         )
         header.addWidget(icon_label, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
@@ -1163,6 +1163,7 @@ class FinanceMetricCard(QFrame):
         formatted_value: str,
         primary_subtext: str,
         secondary_subtext: str,
+        show_secondary: bool = False,
     ) -> None:
         """Memperbarui nilai utama, dua baris informasi, dan teks tooltip.
 
@@ -1170,10 +1171,13 @@ class FinanceMetricCard(QFrame):
             formatted_value: Nominal utama yang sudah diformat.
             primary_subtext: Baris informasi pertama.
             secondary_subtext: Baris informasi kedua.
+            show_secondary: Menampilkan baris informasi kedua pada kartu,
+                sedangkan teksnya tetap disertakan pada tooltip.
         """
         self._value_label.setText(formatted_value)
         self._primary_label.setText(primary_subtext)
         self._secondary_label.setText(secondary_subtext)
+        self._secondary_label.setVisible(show_secondary)
         self._tooltip.set_text(
             f"{formatted_value}\n{primary_subtext}\n{secondary_subtext}"
         )
@@ -1354,6 +1358,7 @@ class FinanceSummaryCardsWidget(QWidget):
             format_rupiah(data.operational_net, show_sign=True),
             operational_primary,
             operational_secondary,
+            show_secondary=False,
         )
         self.card_operational._set_value_tone(
             C_IN if data.operational_net >= 0 else C_OUT
@@ -1365,22 +1370,26 @@ class FinanceSummaryCardsWidget(QWidget):
             "Rp 0",
             "Operasional Rp 0  •  Non-Op Rp 0",
             "0 transaksi masuk",
+            show_secondary=False,
         )
         self.card_total_out.set_metric(
             "Rp 0",
             "Operasional Rp 0  •  Non-Op Rp 0",
             "0 transaksi keluar",
+            show_secondary=False,
         )
         self.card_net.set_metric(
             "Rp 0",
             "Surplus  •  Margin 0,0%",
             "Selisih kas masuk dan kas keluar",
+            show_secondary=False,
         )
         self.card_net._set_value_tone(C_TEXT)
         self.card_operational.set_metric(
             "Rp 0",
             "Non-Op Bersih Rp 0",
             "Saldo Awal Rp 0  →  Proyeksi Akhir Rp 0",
+            show_secondary=False,
         )
         self.card_operational._set_value_tone(C_TEXT)
 
@@ -1487,7 +1496,7 @@ class _FinanceFilterPopover(QFrame):
         self.setAttribute(Qt.WidgetAttribute.WA_NoMouseReplay, True)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(FILTER_POPOVER_QSS)
-        self.setMinimumWidth(820)
+        self.setMinimumWidth(1120)
 
     @override
     def hideEvent(self, event: QHideEvent) -> None:
@@ -1578,7 +1587,7 @@ class FinanceFilterHeaderWidget(QFrame):
         self._updating_dates = False
         self._preset_buttons: dict[str, QPushButton] = {}
         self._tooltips: list[TooltipController] = []
-        self.setMinimumHeight(88)
+        self.setMinimumHeight(70)
         self._build_ui()
         self._connect_signals()
         self._apply_preset(PRESET_MONTH)
@@ -1587,8 +1596,8 @@ class FinanceFilterHeaderWidget(QFrame):
     def _build_ui(self) -> None:
         """Menyusun baris judul dan panel filter mengambang."""
         root = QVBoxLayout(self)
-        root.setContentsMargins(18, 16, 18, 16)
-        root.setSpacing(12)
+        root.setContentsMargins(18, 10, 18, 10)
+        root.setSpacing(8)
         root.addLayout(self._build_title_row())
         self._build_filter_popover()
 
@@ -1618,20 +1627,20 @@ class FinanceFilterHeaderWidget(QFrame):
         """
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(12)
+        row.setSpacing(10)
         icon_label = QLabel(self)
-        icon_label.setFixedSize(42, 42)
+        icon_label.setFixedSize(38, 38)
         icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         icon_label.setPixmap(
             render_svg_pixmap(
                 SVG_FINANCE.replace("{color}", C_IN_ALT),
-                size=22,
+                size=20,
             )
         )
         icon_label.setStyleSheet(
             f"background-color: {_rgba_css(C_IN_ALT, 0.14)}; "
             f"border: 1px solid {_rgba_css(C_IN_ALT, 0.45)}; "
-            "border-radius: 12px;"
+            "border-radius: 10px;"
         )
         row.addWidget(icon_label)
         title_column = QVBoxLayout()
@@ -2143,7 +2152,7 @@ class BaseFinanceChartCard(QFrame):
         """
         super().__init__(parent)
         self.setObjectName("FinanceChartCard")
-        self.setMinimumHeight(356)
+        self.setMinimumHeight(320)
         self._title_label = QLabel(title, self)
         title_font = QFont()
         title_font.setPointSize(11)
@@ -2164,14 +2173,14 @@ class BaseFinanceChartCard(QFrame):
         self._toolbar_layout.setSpacing(6)
         self._body_layout = QVBoxLayout()
         self._body_layout.setContentsMargins(0, 0, 0, 0)
-        self._body_layout.setSpacing(6)
+        self._body_layout.setSpacing(4)
         self._build_layout()
 
     def _build_layout(self) -> None:
         """Menyusun header teks, slot toolbar, dan area isi kartu."""
         root = QVBoxLayout(self)
-        root.setContentsMargins(18, 16, 18, 16)
-        root.setSpacing(10)
+        root.setContentsMargins(18, 12, 18, 12)
+        root.setSpacing(8)
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(8)
@@ -2266,7 +2275,7 @@ class CashFlowTrendCanvas(QWidget):
         self._lower = 0.0
         self._span = 1.0
         self._base_y = 0.0
-        self.setMinimumHeight(268)
+        self.setMinimumHeight(228)
         self.setMouseTracking(True)
 
     @override
@@ -2276,7 +2285,7 @@ class CashFlowTrendCanvas(QWidget):
         Returns:
             Ukuran QSize yang disarankan.
         """
-        return QSize(640, 292)
+        return QSize(640, 248)
 
     def set_points(self, points: list[CashFlowTrendPoint]) -> None:
         """Mengganti seluruh titik deret waktu yang ditampilkan.
@@ -2721,7 +2730,7 @@ class CategoryBreakdownCanvas(QWidget):
         self._slice_fractions: list[float] = []
         self._method_rects: list[QRectF] = []
         self._legend_rects: list[QRectF] = []
-        self.setMinimumHeight(268)
+        self.setMinimumHeight(228)
         self.setMouseTracking(True)
 
     @override
@@ -2731,7 +2740,7 @@ class CategoryBreakdownCanvas(QWidget):
         Returns:
             Ukuran QSize yang disarankan.
         """
-        return QSize(460, 292)
+        return QSize(460, 248)
 
     def set_category_data(self, items: list[CategorySummaryData]) -> None:
         """Mengganti data ringkasan kategori yang ditampilkan.
