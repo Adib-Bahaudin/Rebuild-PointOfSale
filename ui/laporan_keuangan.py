@@ -21,6 +21,7 @@ from PySide6.QtCore import (
     QModelIndex,
     QObject,
     QPersistentModelIndex,
+    QPoint,
     QPointF,
     QRect,
     QRectF,
@@ -36,6 +37,7 @@ from PySide6.QtGui import (
     QEnterEvent,
     QFont,
     QFontMetrics,
+    QHideEvent,
     QLinearGradient,
     QMouseEvent,
     QPainter,
@@ -46,6 +48,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QButtonGroup,
     QCalendarWidget,
     QComboBox,
@@ -252,6 +255,13 @@ SVG_SEARCH = (
     'stroke-linejoin="round">'
     '<circle cx="11" cy="11" r="7"/>'
     '<path d="m20 20-3.5-3.5"/>'
+    "</svg>"
+)
+SVG_FILTER = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="{color}" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round">'
+    '<path d="M4 5h16l-6 7.2V19l-4 2v-8.8L4 5Z"/>'
     "</svg>"
 )
 SVG_EXPORT = (
@@ -1449,6 +1459,74 @@ HEADER_QSS = (
     "QLineEdit:disabled { color: #4B5563; border-color: #2A2A3C; }"
 )
 
+FILTER_POPOVER_QSS = HEADER_QSS + (
+    "QFrame#FinanceFilterPopover { background-color: #181825; "
+    "border: 1px solid #2A2A3C; border-radius: 16px; }"
+)
+
+
+class _FinanceFilterPopover(QFrame):
+    """Panel filter mengambang yang tidak menggeser tata letak header."""
+
+    popover_closed = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        """Menginisialisasi panel popup filter bergaya gelap.
+
+        Args:
+            parent: Widget induk opsional sebagai pemilik popup.
+        """
+        super().__init__(parent)
+        self.setObjectName("FinanceFilterPopover")
+        self.setWindowFlags(
+            Qt.WindowType.Popup
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.NoDropShadowWindowHint
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoMouseReplay, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet(FILTER_POPOVER_QSS)
+        self.setMinimumWidth(820)
+
+    @override
+    def hideEvent(self, event: QHideEvent) -> None:
+        """Memberitahukan header bahwa panel filter telah ditutup.
+
+        Args:
+            event: Objek QHideEvent dari Qt.
+        """
+        super().hideEvent(event)
+        self.popover_closed.emit()
+
+    def show_below(self, anchor: QWidget, gap: int = 8) -> None:
+        """Menampilkan panel tepat di bawah jangkar tanpa menggeser tata letak.
+
+        Args:
+            anchor: Widget pemicu yang menjadi acuan posisi popup.
+            gap: Jarak vertikal antara jangkar dan panel.
+        """
+        self.adjustSize()
+        size = self.size()
+        origin = anchor.mapToGlobal(QPoint(anchor.width(), anchor.height() + gap))
+        target_x = origin.x() - size.width()
+        target_y = origin.y()
+        screen = anchor.screen() or QApplication.primaryScreen()
+        if screen is not None:
+            available = screen.availableGeometry()
+            target_x = max(
+                available.left() + 8,
+                min(target_x, available.right() - size.width() - 8),
+            )
+            if target_y + size.height() > available.bottom() - 8:
+                target_y = max(
+                    available.top() + 8,
+                    origin.y() - anchor.height() - size.height() - gap * 2,
+                )
+        self.move(target_x, target_y)
+        self.show()
+        self.raise_()
+
 
 class FinanceFilterHeaderWidget(QFrame):
     """Header laporan keuangan berisi judul, filter, dan aksi utama.
@@ -1480,23 +1558,40 @@ class FinanceFilterHeaderWidget(QFrame):
         self._updating_dates = False
         self._preset_buttons: dict[str, QPushButton] = {}
         self._tooltips: list[TooltipController] = []
-        self.setMinimumHeight(168)
+        self.setMinimumHeight(88)
         self._build_ui()
         self._connect_signals()
         self._apply_preset(PRESET_MONTH)
         self.set_mismatch_count(0)
 
     def _build_ui(self) -> None:
-        """Menyusun baris judul, baris aksi, dan baris filter."""
+        """Menyusun baris judul dan panel filter mengambang."""
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 16, 18, 16)
         root.setSpacing(12)
         root.addLayout(self._build_title_row())
-        root.addLayout(self._build_toolbar_row())
-        root.addLayout(self._build_filter_row())
+        self._build_filter_popover()
+
+    def _build_filter_popover(self) -> None:
+        """Membangun panel popup berisi seluruh kontrol filter laporan."""
+        self._filter_popover = _FinanceFilterPopover(self)
+        layout = QVBoxLayout(self._filter_popover)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(12)
+        layout.addLayout(self._build_toolbar_row())
+        layout.addLayout(self._build_filter_row())
+        footer = QHBoxLayout()
+        footer.setContentsMargins(0, 0, 0, 0)
+        footer.setSpacing(8)
+        footer.addStretch(1)
+        self._updated_label = QLabel(self._filter_popover)
+        self._updated_label.setObjectName("UpdatedBadge")
+        self._updated_label.setVisible(False)
+        footer.addWidget(self._updated_label)
+        layout.addLayout(footer)
 
     def _build_title_row(self) -> QHBoxLayout:
-        """Membangun baris judul beserta badge audit dan waktu pembaruan.
+        """Membangun baris judul beserta badge audit dan tombol filter.
 
         Returns:
             Layout horizontal baris judul.
@@ -1545,10 +1640,30 @@ class FinanceFilterHeaderWidget(QFrame):
         )
         self._tooltips.append(self._audit_tooltip)
         row.addWidget(self._audit_button)
-        self._updated_label = QLabel(self)
-        self._updated_label.setObjectName("UpdatedBadge")
-        self._updated_label.setVisible(False)
-        row.addWidget(self._updated_label)
+        self._filter_button = QPushButton("Filter", self)
+        self._filter_button.setObjectName("FilterToggleButton")
+        self._filter_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._filter_button.setMinimumHeight(30)
+        self._filter_button.setCheckable(True)
+        self._filter_button.setIcon(build_svg_icon(SVG_FILTER, color=C_IN_ALT, size=14))
+        self._filter_button.setStyleSheet(
+            "QPushButton { color: #67E8F9; background-color: "
+            f"{_rgba_css(C_IN_ALT, 0.14)}; border: 1px solid {C_IN_ALT}; "
+            "border-radius: 9px; padding: 5px 12px; font-size: 11px; "
+            "font-weight: 700; }"
+            "QPushButton:hover { background-color: "
+            f"{_rgba_css(C_IN_ALT, 0.26)}; }}"
+            "QPushButton:checked { background-color: "
+            f"{_rgba_css(C_IN_ALT, 0.32)}; color: #F8FAFC; }}"
+        )
+        self._filter_tooltip: TooltipController = attach_tooltip(
+            self._filter_button,
+            "Buka panel filter laporan",
+            TooltipPosition.BOTTOM,
+            TooltipStyle(accent_color=C_IN_ALT, max_width=320),
+        )
+        self._tooltips.append(self._filter_tooltip)
+        row.addWidget(self._filter_button)
         return row
 
     def _build_toolbar_row(self) -> QHBoxLayout:
@@ -1560,7 +1675,7 @@ class FinanceFilterHeaderWidget(QFrame):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(8)
-        self._preset_group = QButtonGroup(self)
+        self._preset_group = QButtonGroup(self._filter_popover)
         self._preset_group.setExclusive(True)
         presets: tuple[tuple[str, str], ...] = (
             (PRESET_TODAY, "Hari Ini"),
@@ -1570,7 +1685,7 @@ class FinanceFilterHeaderWidget(QFrame):
             (PRESET_CUSTOM, "Kustom"),
         )
         for key, label in presets:
-            button = _create_chip_button(label, C_IN_ALT, self)
+            button = _create_chip_button(label, C_IN_ALT, self._filter_popover)
             self._preset_group.addButton(button)
             self._preset_buttons[key] = button
             button.clicked.connect(
@@ -1578,15 +1693,15 @@ class FinanceFilterHeaderWidget(QFrame):
             )
             row.addWidget(button)
         row.addSpacing(4)
-        self._start_edit = _NeonDateEdit(self)
-        self._end_edit = _NeonDateEdit(self)
-        separator = QLabel("s/d", self)
+        self._start_edit = _NeonDateEdit(self._filter_popover)
+        self._end_edit = _NeonDateEdit(self._filter_popover)
+        separator = QLabel("s/d", self._filter_popover)
         separator.setObjectName("DateSeparator")
         row.addWidget(self._start_edit)
         row.addWidget(separator)
         row.addWidget(self._end_edit)
         row.addStretch(1)
-        self._refresh_button = QPushButton("Muat Ulang", self)
+        self._refresh_button = QPushButton("Muat Ulang", self._filter_popover)
         self._refresh_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._refresh_button.setIcon(
             build_svg_icon(SVG_REFRESH, color=C_IN_ALT, size=14)
@@ -1602,7 +1717,7 @@ class FinanceFilterHeaderWidget(QFrame):
             "border-color: #2A2A3C; background-color: #181825; }"
         )
         row.addWidget(self._refresh_button)
-        self._export_button = QToolButton(self)
+        self._export_button = QToolButton(self._filter_popover)
         self._export_button.setText("Ekspor")
         self._export_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._export_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
@@ -1700,9 +1815,9 @@ class FinanceFilterHeaderWidget(QFrame):
         search_column = QVBoxLayout()
         search_column.setContentsMargins(0, 0, 0, 0)
         search_column.setSpacing(3)
-        search_caption = QLabel("Pencarian", self)
+        search_caption = QLabel("Pencarian", self._filter_popover)
         search_caption.setObjectName("FilterCaption")
-        self._search_edit = QLineEdit(self)
+        self._search_edit = QLineEdit(self._filter_popover)
         self._search_edit.setPlaceholderText("Cari referensi, pihak, keterangan")
         self._search_edit.setClearButtonEnabled(True)
         self._search_edit.setMinimumWidth(230)
@@ -1734,9 +1849,9 @@ class FinanceFilterHeaderWidget(QFrame):
         column = QVBoxLayout()
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(3)
-        label = QLabel(caption, self)
+        label = QLabel(caption, self._filter_popover)
         label.setObjectName("FilterCaption")
-        combo = QComboBox(self)
+        combo = QComboBox(self._filter_popover)
         combo.setCursor(Qt.CursorShape.PointingHandCursor)
         combo.setMinimumWidth(122)
         for text, value in options:
@@ -1761,10 +1876,24 @@ class FinanceFilterHeaderWidget(QFrame):
         self._search_edit.textChanged.connect(self._on_search_changed)
         self._refresh_button.clicked.connect(self.refresh_requested.emit)
         self._audit_button.clicked.connect(self.audit_badge_clicked.emit)
+        self._filter_button.clicked.connect(self._toggle_filter_popover)
+        self._filter_popover.popover_closed.connect(self._on_filter_popover_closed)
         self._search_timer = QTimer(self)
         self._search_timer.setSingleShot(True)
         self._search_timer.setInterval(300)
         self._search_timer.timeout.connect(self._emit_filter_changed)
+
+    def _toggle_filter_popover(self) -> None:
+        """Menampilkan atau menyembunyikan panel filter mengambang."""
+        if self._filter_popover.isVisible():
+            self._filter_popover.hide()
+            return
+        self._filter_popover.show_below(self._filter_button)
+        self._filter_button.setChecked(True)
+
+    def _on_filter_popover_closed(self) -> None:
+        """Menyinkronkan status tombol filter saat panel popup ditutup."""
+        self._filter_button.setChecked(False)
 
     def _on_preset_clicked(self, preset: str) -> None:
         """Menangani pemilihan preset periode pada header.
@@ -1888,7 +2017,7 @@ class FinanceFilterHeaderWidget(QFrame):
         self._payment_combo.blockSignals(False)
 
     def set_last_updated(self, text: str) -> None:
-        """Menampilkan waktu pembaruan data terakhir pada header.
+        """Menampilkan waktu pembaruan data terakhir pada panel filter.
 
         Args:
             text: Teks waktu pembaruan yang sudah diformat.
