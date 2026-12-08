@@ -1499,6 +1499,26 @@ class _FinanceFilterPopover(QFrame):
         super().hideEvent(event)
         self.popover_closed.emit()
 
+    @override
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """Menggambar latar solid membulat dan garis tepi panel filter.
+
+        Args:
+            event: Objek QPaintEvent dari Qt.
+        """
+        painter = QPainter(self)
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+            path = QPainterPath()
+            path.addRoundedRect(rect, 16.0, 16.0)
+            painter.fillPath(path, QColor(C_SURFACE))
+            painter.setPen(QPen(QColor("#2A2A3C"), 1.0))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPath(path)
+        finally:
+            painter.end()
+
     def show_below(self, anchor: QWidget, gap: int = 8) -> None:
         """Menampilkan panel tepat di bawah jangkar tanpa menggeser tata letak.
 
