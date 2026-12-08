@@ -393,6 +393,31 @@ class KeuanganRepository:
         elif direction == DIRECTION_OUT:
             conditions.append("vm.source_type = 'PURCHASE'")
 
+        payment_method = filter_state["payment_method"].strip()
+        if payment_method and payment_method != PAYMENT_METHOD_ALL:
+            conditions.append(
+                "("
+                "(vm.source_type = 'SALE' AND ("
+                "s.payment_method = ? "
+                "OR EXISTS ("
+                "SELECT 1 FROM sale_payments AS sp "
+                "WHERE sp.sale_id = s.id AND sp.payment_method = ?"
+                ")"
+                ")) "
+                "OR "
+                "(vm.source_type = 'PURCHASE' AND ("
+                "p.payment_method = ? "
+                "OR EXISTS ("
+                "SELECT 1 FROM purchase_payments AS pp "
+                "WHERE pp.purchase_id = p.id AND pp.payment_method = ?"
+                ")"
+                "))"
+                ")"
+            )
+            params.extend(
+                [payment_method, payment_method, payment_method, payment_method]
+            )
+
         keyword = filter_state["search_query"].strip()
         if keyword:
             pattern = f"%{self._escape_like_pattern(keyword)}%"
