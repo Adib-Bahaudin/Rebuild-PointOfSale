@@ -11,6 +11,8 @@ import logging
 
 from PySide6.QtWidgets import QWidget
 
+_IMPORT_ERROR: ImportError | None = None
+
 try:
     from pyqttoast import Toast, ToastPreset
 
@@ -20,8 +22,6 @@ except ImportError as exc:
     ToastPreset = None
     _HAS_TOAST = False
     _IMPORT_ERROR = exc
-else:
-    _IMPORT_ERROR = None
 
 logger = logging.getLogger(__name__)
 

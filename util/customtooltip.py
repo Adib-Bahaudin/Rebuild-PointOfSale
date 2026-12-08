@@ -1,5 +1,6 @@
 """Modul komponen tooltip kustom modern dengan animasi halus untuk PySide6."""
 
+import contextlib
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -27,6 +28,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPaintEvent,
     QPen,
+    QScreen,
     QTextOption,
 )
 from PySide6.QtWidgets import QWidget
@@ -249,14 +251,24 @@ class CustomTooltip(QWidget):
         Args:
             target: Widget acuan tempat kursor sedang berada.
         """
+        target_rect = QRect(target.mapToGlobal(QPoint(0, 0)), target.size())
+        self.show_for_rect(target_rect, target.screen())
+
+    def show_for_rect(self, target_rect: QRect, screen: QScreen | None = None) -> None:
+        """Menampilkan tooltip di sekitar area global tertentu dengan animasi masuk.
+
+        Args:
+            target_rect: Geometri global widget atau sel yang menjadi acuan.
+            screen: Layar acuan untuk pembatasan posisi, opsional.
+        """
         self._is_hiding = False
         self._anim_group.stop()
-        self._layout_state.effective_side = _POSITION_MAP[
-            self._layout_state.position
-        ][0]
+        self._layout_state.effective_side = _POSITION_MAP[self._layout_state.position][
+            0
+        ]
         self.resize(self.sizeHint())
 
-        end_pos = self._calculate_position(target)
+        end_pos = self._calculate_position_for_rect(target_rect, screen)
         start_pos = self._get_slide_start(end_pos)
         self.update()
 
@@ -363,10 +375,7 @@ class CustomTooltip(QWidget):
                 pos_y = target_rect.top() - _TARGET_GAP - tip_h + _SHADOW_PAD
             else:
                 pos_y = (
-                    target_rect.top()
-                    + target_rect.height()
-                    + _TARGET_GAP
-                    - _SHADOW_PAD
+                    target_rect.top() + target_rect.height() + _TARGET_GAP - _SHADOW_PAD
                 )
             return QPoint(pos_x, pos_y)
 
@@ -450,9 +459,7 @@ class CustomTooltip(QWidget):
         if side in (_TooltipSide.TOP, _TooltipSide.BOTTOM):
             target_w = float(target_rect.width())
             if align == _TooltipAlign.START:
-                anchor_x = float(target_rect.left()) + min(
-                    target_w / 2.0, anchor_inset
-                )
+                anchor_x = float(target_rect.left()) + min(target_w / 2.0, anchor_inset)
             elif align == _TooltipAlign.END:
                 anchor_x = float(target_rect.left()) + max(
                     target_w / 2.0, target_w - anchor_inset
@@ -481,15 +488,29 @@ class CustomTooltip(QWidget):
         Returns:
             Koordinat global QPoint yang aman di dalam batas layar.
         """
+        target_rect = QRect(target.mapToGlobal(QPoint(0, 0)), target.size())
+        return self._calculate_position_for_rect(target_rect, target.screen())
+
+    def _calculate_position_for_rect(
+        self,
+        target_rect: QRect,
+        screen: QScreen | None,
+    ) -> QPoint:
+        """Menghitung koordinat global tooltip untuk area target tertentu.
+
+        Args:
+            target_rect: Geometri global area acuan tooltip.
+            screen: Layar acuan untuk pembatasan posisi, opsional.
+
+        Returns:
+            Koordinat global QPoint yang aman di dalam batas layar.
+        """
         side, align = _POSITION_MAP[self._layout_state.position]
-        global_pos = target.mapToGlobal(QPoint(0, 0))
-        target_rect = QRect(global_pos, target.size())
 
         raw_pos = self._compute_raw_origin(side, align, target_rect)
         pos_x = raw_pos.x()
         pos_y = raw_pos.y()
 
-        screen = target.screen()
         if screen is not None:
             bounds = screen.availableGeometry()
             if self._style.auto_flip:
@@ -749,9 +770,13 @@ class TooltipController(QObject):
         try:
             if not isValid(self._target):
                 return
-            if self._tooltip is not None and isValid(self._tooltip):
-                if self._target.isVisible() and self._target.underMouse():
-                    self._tooltip.show_for_widget(self._target)
+            if (
+                self._tooltip is not None
+                and isValid(self._tooltip)
+                and self._target.isVisible()
+                and self._target.underMouse()
+            ):
+                self._tooltip.show_for_widget(self._target)
         except RuntimeError:
             pass
 
@@ -761,19 +786,15 @@ class TooltipController(QObject):
 
     def _on_target_destroyed(self) -> None:
         """Membersihkan timer dan objek tooltip saat widget target dihapus."""
-        try:
+        with contextlib.suppress(RuntimeError):
             self._delay_timer.stop()
-        except RuntimeError:
-            pass
 
         tooltip = self._tooltip
         self._tooltip = None
         if tooltip is not None:
-            try:
+            with contextlib.suppress(RuntimeError):
                 if isValid(tooltip):
                     tooltip.deleteLater()
-            except RuntimeError:
-                pass
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         """Menyaring event mouse dan visibilitas pada widget target.
