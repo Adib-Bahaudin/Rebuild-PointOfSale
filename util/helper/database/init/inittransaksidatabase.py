@@ -4,6 +4,10 @@ Modul ini bertanggung jawab untuk memverifikasi keberadaan file database,
 memeriksa kelengkapan tabel, melakukan migrasi skema secara aman, serta membuat
 struktur tabel, indeks, dan trigger yang diperlukan untuk operasional transaksi
 (pembelian, penjualan lunas/cicilan/tempo, jasa) dan pelacakan stok FIFO.
+
+Migrasi juga melengkapi baris ``sale_payments`` untuk penjualan lama yang
+sebelumnya hanya menyimpan nominal pembayaran pada header. Migrasi bersifat
+idempoten sehingga aman dijalankan pada setiap startup produksi.
 """
 
 from __future__ import annotations
@@ -581,6 +585,91 @@ class TransaksiDatabaseInitializer:
 
         return {"existing": existing, "missing": missing}
 
+    def migrate_header_only_sale_payments(
+        self,
+        conn: sqlite3.Connection,
+    ) -> int:
+        """Melengkapi pembayaran penjualan lama yang hanya tercatat di header.
+
+        Migrasi hanya menyentuh penjualan berstatus COMPLETED yang belum memiliki
+        baris ``sale_payments``. Nominal bersih dihitung dari nilai terkecil antara
+        ``amount_paid`` dan ``total`` agar pendapatan tidak melebihi nilai tagihan,
+        sedangkan tender dan kembalian tetap disimpan pada kolom khusus pembayaran.
+        Header ``sales.amount_paid`` dikembalikan ke nilai tender semula agar nota
+        dan riwayat lama tetap menampilkan nominal uang yang diterima.
+
+        Args:
+            conn: Koneksi database aktif.
+
+        Returns:
+            Jumlah baris ``sale_payments`` yang berhasil dibuat.
+        """
+        rows = conn.execute(
+            """
+            SELECT
+                s.id,
+                s.sale_date,
+                s.payment_method,
+                s.cashier_name,
+                s.amount_paid,
+                s.total
+            FROM sales AS s
+            WHERE s.status = 'COMPLETED'
+                AND s.amount_paid > 0
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM sale_payments AS sp
+                    WHERE sp.sale_id = s.id
+                )
+            ORDER BY s.id ASC;
+            """
+        ).fetchall()
+
+        migrated = 0
+        for row in rows:
+            sale_id = int(row[0])
+            tendered_amount = int(row[4])
+            net_amount = min(tendered_amount, int(row[5]))
+            if net_amount <= 0:
+                continue
+            change_given = max(0, tendered_amount - net_amount)
+            conn.execute(
+                """
+                INSERT INTO sale_payments (
+                    sale_id,
+                    payment_date,
+                    amount,
+                    tendered_amount,
+                    change_given,
+                    payment_method,
+                    reference_number,
+                    cashier_name,
+                    notes
+                )
+                VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?);
+                """,
+                (
+                    sale_id,
+                    str(row[1]),
+                    net_amount,
+                    tendered_amount,
+                    change_given,
+                    str(row[2] or "Tunai"),
+                    str(row[3] or "KASIR"),
+                    "Migrasi pembayaran dari header penjualan",
+                ),
+            )
+            conn.execute(
+                """
+                UPDATE sales
+                SET amount_paid = ?
+                WHERE id = ?;
+                """,
+                (tendered_amount, sale_id),
+            )
+            migrated += 1
+        return migrated
+
     def initialize(self) -> dict[str, Any]:
         """Menjalankan verifikasi awal, migrasi kolom, dan pembuatan tabel/indeks/trigger."""
         try:
@@ -618,10 +707,17 @@ class TransaksiDatabaseInitializer:
                 for trigger_sql in self.TRIGGER_STATEMENTS:
                     conn.execute(trigger_sql)
 
+                migrated_sale_payments = self.migrate_header_only_sale_payments(conn)
+
                 conn.commit()
 
                 if created_tables:
                     logger.info("Verifikasi dan pembuatan tabel selesai")
+                if migrated_sale_payments:
+                    logger.info(
+                        "Migrasi pembayaran header penjualan selesai: %d baris",
+                        migrated_sale_payments,
+                    )
 
                 table_check_after = self.verify_tables(conn)
                 is_ready = len(table_check_after["missing"]) == 0
@@ -633,6 +729,7 @@ class TransaksiDatabaseInitializer:
                 "db_existed": db_existed,
                 "existing_tables_before": existing_before,
                 "created_tables": created_tables,
+                "migrated_sale_payments": migrated_sale_payments,
                 "missing_tables_after": table_check_after["missing"],
                 "total_tables": len(table_check_after["existing"]),
                 "is_ready": is_ready,

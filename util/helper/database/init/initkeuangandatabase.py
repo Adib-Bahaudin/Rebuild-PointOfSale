@@ -5,11 +5,11 @@ dibaca dari tabel pembayaran masing-masing, sedangkan perpindahan uang lain dica
 pada tabel keuangan baru. Rekap disediakan sebagai view agar selalu mengikuti data
 sumber tanpa menyalin nilainya.
 
-Penjualan lunas pada versi aplikasi saat ini dapat hanya menyimpan nominal pada
-header ``sales``. Untuk menjaga rekap historis tetap lengkap, penjualan yang sama
-sekali tidak memiliki baris ``sale_payments`` dibaca sebagai fallback dari header.
-View ``v_payment_mismatch`` tetap menandai transaksi tersebut agar perbedaan sumber
-pembayaran dapat diaudit.
+Penjualan lama yang hanya menyimpan nominal pada header ``sales`` dilengkapi baris
+``sale_payments`` oleh proses migrasi pada modul transaksi. View
+``v_payment_mismatch`` hanya menandai transaksi yang benar-benar tidak konsisten
+antara header dan rincian pembayaran, sehingga penjualan lunas langsung tidak lagi
+dianggap selisih.
 
 Modul ini dijalankan setelah ``init_transaksi_database``.
 """
@@ -264,6 +264,9 @@ class KeuanganDatabaseInitializer:
             WHERE s.status = 'COMPLETED'
             GROUP BY s.id
             HAVING s.amount_paid <> COALESCE(SUM(sp.amount), 0)
+                AND s.amount_paid
+                    <> COALESCE(SUM(sp.amount), 0)
+                        + COALESCE(s.change_amount, 0)
 
             UNION ALL
 
@@ -376,6 +379,9 @@ class KeuanganDatabaseInitializer:
                     *self.TRIGGER_STATEMENTS,
                 ):
                     conn.execute(statement)
+
+                for view_name in self.VIEW_SCHEMAS:
+                    conn.execute(f"DROP VIEW IF EXISTS {view_name};")
 
                 for view_sql in self.VIEW_SCHEMAS.values():
                     conn.execute(view_sql)

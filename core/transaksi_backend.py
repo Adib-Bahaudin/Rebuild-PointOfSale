@@ -124,7 +124,7 @@ class CartLineItem:
         Returns:
             Nilai subtotal hasil perkalian harga jual dan kuantitas.
         """
-        return int(self.product.selling_price * self.quantity)
+        return self.product.selling_price * self.quantity
 
     @property
     def base_quantity(self) -> Optional[float]:
@@ -268,7 +268,10 @@ class TransactionRepository:
                 )
                 return [str(row[0]) for row in cursor.fetchall() if row[0]]
         except sqlite3.Error:
-            logger.debug("Tabel categories belum tersedia atau gagal dibaca pada %s", self.db_path)
+            logger.debug(
+                "Tabel categories belum tersedia atau gagal dibaca pada %s",
+                self.db_path,
+            )
             return []
 
     def fetch_active_customers(self) -> list[dict[str, Any]]:
@@ -300,7 +303,9 @@ class TransactionRepository:
                     if row["name"]
                 ]
         except sqlite3.Error:
-            logger.debug("Tabel customers belum tersedia atau gagal dibaca pada %s", self.db_path)
+            logger.debug(
+                "Tabel customers belum tersedia atau gagal dibaca pada %s", self.db_path
+            )
             return []
 
     def _require_lastrowid(self, cursor: sqlite3.Cursor, table_name: str) -> int:
@@ -343,8 +348,7 @@ class TransactionRepository:
                 """
             ).fetchall()
             stock_by_item: dict[int, float] = {
-                int(row["item_id"]): float(row["total_stock"])
-                for row in stock_rows
+                int(row["item_id"]): float(row["total_stock"]) for row in stock_rows
             }
 
             item_rows = conn.execute(
@@ -443,13 +447,13 @@ class TransactionRepository:
 
             if include_items:
                 results.extend(
-                    self._search_items(conn, cleaned_query, like_pattern, category_filter)
+                    self._search_items(
+                        conn, cleaned_query, like_pattern, category_filter
+                    )
                 )
 
             if include_services:
-                results.extend(
-                    self._search_services(conn, cleaned_query, like_pattern)
-                )
+                results.extend(self._search_services(conn, cleaned_query, like_pattern))
 
         results.sort(
             key=lambda prod: (
@@ -823,7 +827,9 @@ class TransactionRepository:
                     received_qty=float(layer["received_qty"]),
                     remaining_qty=float(layer["remaining_qty"]),
                     unit_cost=float(layer["unit_cost"]),
-                    received_dt=self._parse_movement_datetime(str(layer["received_at"])),
+                    received_dt=self._parse_movement_datetime(
+                        str(layer["received_at"])
+                    ),
                 )
                 for layer in raw_layers
             ],
@@ -873,7 +879,9 @@ class TransactionRepository:
                     id=int(mov["id"]),
                     quantity_out=float(mov["quantity_out"]),
                     movement_date=str(mov["movement_date"]),
-                    movement_dt=self._parse_movement_datetime(str(mov["movement_date"])),
+                    movement_dt=self._parse_movement_datetime(
+                        str(mov["movement_date"])
+                    ),
                 )
                 for mov in raw_movements
             ],
@@ -891,7 +899,9 @@ class TransactionRepository:
                 for layer in sorted_layers
                 if layer.received_dt <= mov_dt and layer_available[layer.id] > 1e-9
             ]
-            total_available = sum(layer_available[layer.id] for layer in eligible_layers)
+            total_available = sum(
+                layer_available[layer.id] for layer in eligible_layers
+            )
             if total_available + 1e-9 < needed:
                 item_label = self._get_item_label(conn, item_id)
                 if mov_id == new_movement_id:
@@ -1101,7 +1111,7 @@ class TransactionRepository:
 
         Mendukung skenario pelunasan penuh (PAID), transaksi belum lunas (UNPAID / Tempo),
         serta transaksi dengan uang muka / DP (PARTIAL). Alur penyimpanan mencakup insert
-        header sales, pencatatan pembayaran DP ke sale_payments jika bertipe PARTIAL,
+        header sales, pencatatan pembayaran lunas atau DP ke sale_payments sesuai status,
         insert sale_details, ekspansi bahan baku jasa ke sale_detail_materials,
         pencatatan stock_movements, serta pemotongan layer FIFO dan stock_issue_allocations.
 
@@ -1137,8 +1147,8 @@ class TransactionRepository:
             raise EmptyCartError("Keranjang belanja masih kosong.")
 
         subtotal = sum(line.subtotal for line in cart_items)
-        safe_discount = max(0, int(discount))
-        total = max(0, subtotal - safe_discount + int(rounding) + int(tip))
+        safe_discount = max(0, discount)
+        total = max(0, subtotal - safe_discount + rounding + tip)
 
         if payment_status:
             effective_payment_status = payment_status.strip().upper()
@@ -1244,8 +1254,8 @@ class TransactionRepository:
                     sale_date_str,
                     subtotal,
                     safe_discount,
-                    int(rounding),
-                    int(tip),
+                    rounding,
+                    tip,
                     total,
                     header_payment_method,
                     initial_amount_paid,
@@ -1256,6 +1266,42 @@ class TransactionRepository:
                 ),
             )
             sale_id = self._require_lastrowid(sale_cursor, "sales")
+
+            if effective_payment_status == "PAID" and total > 0:
+                conn.execute(
+                    """
+                    INSERT INTO sale_payments (
+                        sale_id,
+                        payment_date,
+                        amount,
+                        tendered_amount,
+                        change_given,
+                        payment_method,
+                        reference_number,
+                        cashier_name,
+                        notes
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?);
+                    """,
+                    (
+                        sale_id,
+                        sale_date_str,
+                        total,
+                        initial_amount_paid,
+                        change_amount,
+                        header_payment_method,
+                        cashier_name,
+                        "Pembayaran lunas saat transaksi",
+                    ),
+                )
+                conn.execute(
+                    """
+                    UPDATE sales
+                    SET amount_paid = ?
+                    WHERE id = ?;
+                    """,
+                    (initial_amount_paid, sale_id),
+                )
 
             if effective_payment_status == "PARTIAL":
                 resolved_dp_method = (
@@ -1330,11 +1376,13 @@ class TransactionRepository:
                             float(line.quantity),
                             float(product.conversion_qty),
                             base_qty,
-                            int(product.selling_price),
-                            int(line.subtotal),
+                            product.selling_price,
+                            line.subtotal,
                         ),
                     )
-                    sale_detail_id = self._require_lastrowid(detail_cursor, "sale_details")
+                    sale_detail_id = self._require_lastrowid(
+                        detail_cursor, "sale_details"
+                    )
 
                     self._allocate_fifo_stock(
                         conn=conn,
@@ -1368,11 +1416,13 @@ class TransactionRepository:
                             product.service_id,
                             product.display_name,
                             float(line.quantity),
-                            int(product.selling_price),
-                            int(line.subtotal),
+                            product.selling_price,
+                            line.subtotal,
                         ),
                     )
-                    sale_detail_id = self._require_lastrowid(detail_cursor, "sale_details")
+                    sale_detail_id = self._require_lastrowid(
+                        detail_cursor, "sale_details"
+                    )
 
                     materials = conn.execute(
                         """
@@ -1434,11 +1484,19 @@ class TransactionRepository:
                 (sale_id,),
             ).fetchone()
 
-        final_amount_paid = int(sale_record["amount_paid"]) if sale_record else amount_paid
+        final_amount_paid = (
+            int(sale_record["amount_paid"]) if sale_record else amount_paid
+        )
         final_remaining = int(sale_record["remaining_amount"]) if sale_record else 0
-        final_status = str(sale_record["payment_status"]) if sale_record else effective_payment_status
+        final_status = (
+            str(sale_record["payment_status"])
+            if sale_record
+            else effective_payment_status
+        )
         final_due_date = sale_record["due_date"] if sale_record else due_date
-        final_payment_method = str(sale_record["payment_method"]) if sale_record else header_payment_method
+        final_payment_method = (
+            str(sale_record["payment_method"]) if sale_record else header_payment_method
+        )
 
         logger.info(
             "Transaksi %s berhasil disimpan dengan total Rp %s (status: %s, dibayar: Rp %s, sisa: Rp %s)",
@@ -1458,8 +1516,8 @@ class TransactionRepository:
             payment_method=final_payment_method,
             subtotal=subtotal,
             discount=safe_discount,
-            rounding=int(rounding),
-            tip=int(tip),
+            rounding=rounding,
+            tip=tip,
             total=total,
             amount_paid=final_amount_paid,
             change_amount=change_amount,
@@ -1641,13 +1699,19 @@ class TransactionController(QObject):
         self.dashboard.discount_requested.connect(self._handle_discount_clicked)
         self.dashboard.rounding_requested.connect(self._handle_rounding_clicked)
         self.dashboard.tip_requested.connect(self._handle_tip_clicked)
-        self.dashboard.payment_amount_changed.connect(self._handle_payment_amount_changed)
+        self.dashboard.payment_amount_changed.connect(
+            self._handle_payment_amount_changed
+        )
         if hasattr(self.dashboard, "payment_method_changed"):
-            self.dashboard.payment_method_changed.connect(self._handle_payment_method_changed)
+            self.dashboard.payment_method_changed.connect(
+                self._handle_payment_method_changed
+            )
         elif hasattr(self.dashboard, "payment_panel") and hasattr(
             self.dashboard.payment_panel, "method_changed"
         ):
-            self.dashboard.payment_panel.method_changed.connect(self._handle_payment_method_changed)
+            self.dashboard.payment_panel.method_changed.connect(
+                self._handle_payment_method_changed
+            )
         if self._auto_connect_checkout:
             self.dashboard.checkout_requested.connect(self._handle_checkout)
 
@@ -1692,7 +1756,7 @@ class TransactionController(QObject):
 
         subtotal = self._calculate_subtotal()
         if self._discount_type == "percent" and self._discount_percent > 0.0:
-            self._discount = int(round(subtotal * (self._discount_percent / 100.0)))
+            self._discount = round(subtotal * (self._discount_percent / 100.0))
 
         if self._discount > subtotal:
             self._discount = subtotal
@@ -1883,7 +1947,7 @@ class TransactionController(QObject):
 
         for line in self._cart_items:
             if line.line_id == line_id:
-                line.quantity = int(new_qty)
+                line.quantity = new_qty
                 break
         self._refresh_ui_state()
 
@@ -1916,9 +1980,7 @@ class TransactionController(QObject):
             )
             return
 
-        initial_nominal = (
-            self._discount if self._discount_type == "nominal" else 0
-        )
+        initial_nominal = self._discount if self._discount_type == "nominal" else 0
         initial_percent = (
             self._discount_percent if self._discount_type == "percent" else 0.0
         )
@@ -1934,7 +1996,7 @@ class TransactionController(QObject):
             if discount_type == "percent":
                 self._discount_type = "percent"
                 self._discount_percent = value
-                self._discount = int(round(subtotal * (value / 100.0)))
+                self._discount = round(subtotal * (value / 100.0))
                 self._discount = max(0, min(self._discount, subtotal))
             elif discount_type == "nominal":
                 self._discount_type = "nominal"
@@ -2025,7 +2087,9 @@ class TransactionController(QObject):
             bool: True jika metode adalah QRIS atau Transfer dan pengisian berhasil, False sebaliknya.
         """
         total = self._calculate_total()
-        return auto_fill_digital_payment_amount(self.dashboard, method=method, total=total)
+        return auto_fill_digital_payment_amount(
+            self.dashboard, method=method, total=total
+        )
 
     def _handle_payment_method_changed(self, method: str) -> None:
         """Menangani pergantian metode pembayaran dari antarmuka pengguna.
@@ -2105,7 +2169,9 @@ class TransactionController(QObject):
             )
         except TransactionError as exc:
             logger.warning("Validasi transaksi ditolak: %s", exc)
-            CustomMessageBox.warning(self._get_dialog_parent(), "Transaksi Gagal", str(exc))
+            CustomMessageBox.warning(
+                self._get_dialog_parent(), "Transaksi Gagal", str(exc)
+            )
             self.transaction_failed.emit(str(exc))
             return
         except Exception as exc:
