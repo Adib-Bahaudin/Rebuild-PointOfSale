@@ -1069,7 +1069,7 @@ class PemasukanFormWidget(QWidget):
             Objek IncomeInput berisi nilai seluruh kontrol input.
         """
         raw_category = self.category_combo.currentData()
-        category_id = int(raw_category) if isinstance(raw_category, int) else None
+        category_id = raw_category if isinstance(raw_category, int) else None
         reference = self.ref_input.text().strip()
 
         return IncomeInput(
@@ -1325,13 +1325,13 @@ class PemasukanFilterWidget(QFrame):
             Objek IncomeFilter berisi nilai kontrol filter sekarang.
         """
         raw_category = self.category_combo.currentData()
-        category_id = int(raw_category) if isinstance(raw_category, int) else None
+        category_id = raw_category if isinstance(raw_category, int) else None
 
         raw_activity = self.activity_combo.currentData()
         activity_type = str(raw_activity) if raw_activity is not None else None
 
         raw_status = self.status_combo.currentData()
-        is_void = int(raw_status) if raw_status is not None else None
+        is_void = raw_status if isinstance(raw_status, int) else None
 
         return IncomeFilter(
             date_from=self.date_from_edit.date().toString("yyyy-MM-dd"),
