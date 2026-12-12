@@ -55,3 +55,32 @@ exclude = [
     "^build/",
     "^dist/",
 ]
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+include = ["."]
+exclude = [
+    "**/__pycache__",
+    ".venv",
+    "build",
+    "dist",
+]
+reportMissingImports = true
+reportMissingModuleSource = false
+reportUnusedImport = true
+reportUnusedVariable = true
+
+[tool.pyrefly]
+python-version = "3.12"
+project-includes = ["**/*.py"]
+project-excludes = [
+    "**/__pycache__",
+    "**/.venv/**",
+    "build/**",
+    "dist/**",
+]
+search-path = ["."]
+ignore-missing-imports = ["*"]
