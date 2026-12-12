@@ -348,7 +348,7 @@ def main() -> int:
                         cashier_name=user_name,
                     ),
                 ),
-                title="Pengeluaran",
+                title="Kas Masuk dan Keluar",
             )
             dashboard_window.register_page(
                 "financial_report",

@@ -1225,6 +1225,7 @@ class ExpenseSummaryCards(QWidget):
             parent: Widget induk opsional.
         """
         super().__init__(parent)
+        self.setObjectName("PengeluaranSummaryCards")
         self.card_total = ExpenseSummaryCard(
             "Total Pengeluaran", SVG_WALLET, self, C_VIOLET, C_BLUE
         )
@@ -2141,6 +2142,7 @@ class PengeluaranPage(QWidget):
         self.splitter.addWidget(self.form)
 
         self.right_panel = QWidget(self)
+        self.right_panel.setObjectName("PengeluaranRightPanel")
         right_layout = QVBoxLayout(self.right_panel)
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.setSpacing(10)
@@ -2256,6 +2258,10 @@ class PengeluaranPage(QWidget):
             QWidget#PengeluaranPage {
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
                     stop:0 #17123A, stop:0.45 #0E1022, stop:1 #0B1A2C);
+            }
+            QWidget#PengeluaranRightPanel, QWidget#PengeluaranSummaryCards,
+            QWidget#ExpenseFormWidget {
+                background: transparent;
             }
             QLabel#PageTitle {
                 color: #FFFFFF;
