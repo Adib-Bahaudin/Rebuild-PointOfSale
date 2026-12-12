@@ -7,10 +7,9 @@ tanpa ketergantungan logika backend atau basis data.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import date
-import math
-import sys
 
 from PySide6.QtCore import QDate, QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
@@ -29,7 +28,6 @@ from PySide6.QtGui import (
     QRadialGradient,
 )
 from PySide6.QtWidgets import (
-    QApplication,
     QButtonGroup,
     QCalendarWidget,
     QDateEdit,
@@ -45,8 +43,8 @@ from PySide6.QtWidgets import (
 )
 
 from ui.customwindowtitlebar import (
-    FramelessMainWindow,
     ICON_PATHS,
+    FramelessMainWindow,
     TitleBarIconConfig,
 )
 from util.helper.svg_helper import (
@@ -2931,19 +2929,3 @@ class LaporanPenjualanWindow(FramelessMainWindow):
         self.resize(1240, 740)
         self.page = LaporanPenjualanWidget(self)
         self.set_content_widget(self.page)
-
-
-def main() -> int:
-    """Menjalankan pratinjau mandiri halaman Laporan Penjualan & Aliran FIFO.
-
-    Returns:
-        Kode keluar proses aplikasi Qt.
-    """
-    app = QApplication(sys.argv)
-    window = LaporanPenjualanWindow()
-    window.show()
-    return app.exec()
-
-
-if __name__ == "__main__":
-    sys.exit(main())
