@@ -293,7 +293,8 @@ SVG_TRASH: str = (
 SVG_TAG: str = (
     "<svg viewBox='0 0 24 24' fill='none' stroke='{color}' stroke-width='2' "
     "stroke-linecap='round' stroke-linejoin='round'>"
-    "<path d='M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z'/>"
+    "<path d='M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10"
+    "l8.59 8.59a2 2 0 0 1 0 2.82z'/>"
     "<line x1='7' y1='7' x2='7.01' y2='7'/>"
     "</svg>"
 )
@@ -346,8 +347,10 @@ SVG_WALLET: str = (
 )
 
 
-def _draw_calendar_glyph(painter: QPainter, center_x: float, center_y: float, color: QColor) -> None:
-    """Menggambar ikon kalender vektor minimalis dengan anti-aliasing pada sisi kanan widget.
+def _draw_calendar_glyph(
+    painter: QPainter, center_x: float, center_y: float, color: QColor
+) -> None:
+    """Menggambar ikon kalender vektor anti-aliased di sisi kanan widget.
 
     Args:
         painter: Instance QPainter aktif milik widget target.
@@ -407,12 +410,14 @@ def _configure_popup_calendar(calendar: QCalendarWidget | None) -> None:
     if calendar is None:
         return
     calendar.setGridVisible(False)
-    calendar.setVerticalHeaderFormat(QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader)
+    calendar.setVerticalHeaderFormat(
+        QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader
+    )
     calendar.setNavigationBarVisible(True)
 
 
 class StyledComboBox(QComboBox):
-    """Dropdown kustom dengan indikator chevron vektor anti-aliased pengganti panah bawaan."""
+    """Dropdown kustom dengan chevron vektor anti-aliased pengganti panah."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi StyledComboBox dengan kursor interaktif.
@@ -460,7 +465,7 @@ class StyledComboBox(QComboBox):
 
 
 class StyledDateEdit(QDateEdit):
-    """Input tanggal kustom dengan ikon kalender vektor dan popup kalender tema gelap."""
+    """Input tanggal dengan ikon kalender vektor dan popup kalender gelap."""
 
     def __init__(self, date: QDate, parent: QWidget | None = None) -> None:
         """Menginisialisasi StyledDateEdit dengan popup kalender terkonfigurasi.
@@ -501,7 +506,7 @@ class StyledDateEdit(QDateEdit):
 
 
 class StyledDateTimeEdit(QDateTimeEdit):
-    """Input tanggal-waktu kustom dengan ikon kalender vektor dan popup kalender tema gelap."""
+    """Input tanggal-waktu dengan ikon kalender vektor dan popup kalender gelap."""
 
     def __init__(self, date_time: QDateTime, parent: QWidget | None = None) -> None:
         """Menginisialisasi StyledDateTimeEdit dengan popup kalender terkonfigurasi.
@@ -559,7 +564,9 @@ class ColoredHeaderView(QHeaderView):
         """
         super().__init__(Qt.Orientation.Horizontal, parent)
         self._column_colors = column_colors
-        self._column_alignments = column_alignments if column_alignments is not None else {}
+        self._column_alignments = (
+            column_alignments if column_alignments is not None else {}
+        )
         self.setHighlightSections(False)
         self.setDefaultAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setFixedHeight(38)
@@ -614,7 +621,9 @@ class ColoredHeaderView(QHeaderView):
         painter.setFont(font)
         painter.setPen(QColor(accent_hex))
 
-        alignment = self._column_alignments.get(logicalIndex, Qt.AlignmentFlag.AlignCenter)
+        alignment = self._column_alignments.get(
+            logicalIndex, Qt.AlignmentFlag.AlignCenter
+        )
         text_rect = rect.adjusted(8, 0, -8, -2)
         painter.drawText(
             text_rect,
@@ -676,7 +685,7 @@ class KeyboardDoubleSpinBox(QDoubleSpinBox):
 
     Attributes:
         enter_pressed: Sinyal saat pengguna menekan Enter untuk berpindah fokus.
-        navigate_vertical: Sinyal perpindahan baris (-1 naik, +1 turun) dengan Ctrl+Panah.
+        navigate_vertical: Sinyal pindah baris (-1 naik, +1 turun) via Ctrl+Panah.
         row_delete_requested: Sinyal penghapusan baris aktif dengan Ctrl+Delete.
     """
 
@@ -756,7 +765,10 @@ class KeyboardDoubleSpinBox(QDoubleSpinBox):
             event.accept()
             return
 
-        if modifiers == Qt.KeyboardModifier.ControlModifier and key == Qt.Key.Key_Delete:
+        if (
+            modifiers == Qt.KeyboardModifier.ControlModifier
+            and key == Qt.Key.Key_Delete
+        ):
             self.row_delete_requested.emit()
             event.accept()
             return
@@ -1097,18 +1109,18 @@ class TambahStokPage(QWidget):
         submit_purchase_requested: Sinyal pengiriman nota pembelian final (COMPLETED).
         save_draft_requested: Sinyal penyimpanan nota sebagai rencana belanja (DRAFT).
         add_supplier_requested: Sinyal permintaan membuka dialog tambah supplier baru.
-        generate_invoice_requested: Sinyal permintaan nomor faktur otomatis dari backend.
+        generate_invoice_requested: Sinyal permintaan nomor faktur otomatis.
         bulk_picker_requested: Sinyal permintaan membuka dialog pilih banyak barang.
         repeat_order_requested: Sinyal permintaan memuat ulang barang dari nota lama.
-        import_csv_requested: Sinyal permintaan impor daftar kulakan dari CSV atau Excel.
+        import_csv_requested: Sinyal impor daftar kulakan dari CSV atau Excel.
         edit_selling_price_requested: Sinyal permintaan membuka edit harga jual item_id.
         search_text_changed: Sinyal perubahan teks pada kotak pencarian cepat.
         history_filter_changed: Sinyal perubahan filter pencarian pada tab riwayat.
-        history_refresh_requested: Sinyal permintaan memuat ulang daftar riwayat kulakan.
+        history_refresh_requested: Sinyal muat ulang daftar riwayat kulakan.
         history_detail_requested: Sinyal permintaan melihat rincian nota pembelian.
         history_payment_requested: Sinyal permintaan membuka pelunasan hutang nota.
         history_duplicate_requested: Sinyal permintaan menyalin nota lama ke keranjang.
-        page_entered: Sinyal saat halaman Tambah Stok aktif dibuka melalui navigasi MainShell.
+        page_entered: Sinyal saat halaman Tambah Stok dibuka lewat MainShell.
     """
 
     submit_purchase_requested = Signal(dict)
@@ -1164,7 +1176,9 @@ class TambahStokPage(QWidget):
         self._search_completer = QCompleter(self._search_model, self)
         self._search_completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self._search_completer.setFilterMode(Qt.MatchFlag.MatchContains)
-        self._search_completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self._search_completer.setCompletionMode(
+            QCompleter.CompletionMode.PopupCompletion
+        )
 
         self._setup_ui()
         self._apply_styles()
@@ -1347,7 +1361,9 @@ class TambahStokPage(QWidget):
         self.notes_input = QLineEdit(card)
         self.notes_input.setObjectName("headerInput")
         self.notes_input.setFixedHeight(34)
-        self.notes_input.setPlaceholderText("Catatan kulakan, kurir, atau promo (opsional)...")
+        self.notes_input.setPlaceholderText(
+            "Catatan kulakan, kurir, atau promo (opsional)..."
+        )
 
         grid.addWidget(supplier_label, 0, 0)
         grid.addWidget(invoice_label, 0, 1)
@@ -1383,14 +1399,16 @@ class TambahStokPage(QWidget):
 
         search_icon_box = QLabel(bar)
         search_icon_box.setObjectName("searchIconBadge")
-        search_icon_box.setPixmap(build_svg_icon(SVG_SEARCH, "#38BDF8", 17).pixmap(17, 17))
+        search_icon_box.setPixmap(
+            build_svg_icon(SVG_SEARCH, "#38BDF8", 17).pixmap(17, 17)
+        )
         search_icon_box.setFixedSize(34, 36)
         search_icon_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.quick_search_input = QuickSearchLineEdit(bar)
         self.quick_search_input.setObjectName("quickSearchInput")
         self.quick_search_input.setPlaceholderText(
-            "Scan barcode atau ketik SKU / nama barang, lalu tekan Enter untuk masuk ke grid..."
+            "Scan barcode atau ketik SKU / nama, lalu Enter untuk masuk grid..."
         )
         self.quick_search_input.setFixedHeight(36)
         self.quick_search_input.setCompleter(self._search_completer)
@@ -1508,8 +1526,12 @@ class TambahStokPage(QWidget):
             ]
         )
         self.cart_table.setAlternatingRowColors(True)
-        self.cart_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.cart_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.cart_table.setSelectionBehavior(
+            QAbstractItemView.SelectionBehavior.SelectRows
+        )
+        self.cart_table.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection
+        )
         self.cart_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.cart_table.setShowGrid(False)
         self.cart_table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -1523,9 +1545,15 @@ class TambahStokPage(QWidget):
         cart_header.setSectionResizeMode(self.COL_ITEM, QHeaderView.ResizeMode.Stretch)
         cart_header.setSectionResizeMode(self.COL_UNIT, QHeaderView.ResizeMode.Fixed)
         cart_header.setSectionResizeMode(self.COL_QTY, QHeaderView.ResizeMode.Fixed)
-        cart_header.setSectionResizeMode(self.COL_BASE_QTY, QHeaderView.ResizeMode.Fixed)
-        cart_header.setSectionResizeMode(self.COL_UNIT_COST, QHeaderView.ResizeMode.Fixed)
-        cart_header.setSectionResizeMode(self.COL_SUBTOTAL, QHeaderView.ResizeMode.Fixed)
+        cart_header.setSectionResizeMode(
+            self.COL_BASE_QTY, QHeaderView.ResizeMode.Fixed
+        )
+        cart_header.setSectionResizeMode(
+            self.COL_UNIT_COST, QHeaderView.ResizeMode.Fixed
+        )
+        cart_header.setSectionResizeMode(
+            self.COL_SUBTOTAL, QHeaderView.ResizeMode.Fixed
+        )
         cart_header.setSectionResizeMode(self.COL_ACTION, QHeaderView.ResizeMode.Fixed)
 
         self.cart_table.setColumnWidth(self.COL_NO, 40)
@@ -1538,7 +1566,7 @@ class TambahStokPage(QWidget):
         return self.cart_table
 
     def _create_footer_panel(self) -> QFrame:
-        """Membuat panel footer ringkasan nominal, pembayaran, hutang, dan tombol simpan.
+        """Membuat panel footer ringkasan pembayaran, hutang, dan tombol simpan.
 
         Returns:
             Widget QFrame berisi ringkasan transaksi dan kontrol eksekusi.
@@ -1560,7 +1588,9 @@ class TambahStokPage(QWidget):
         summary_grid.setHorizontalSpacing(10)
         summary_grid.setVerticalSpacing(4)
 
-        self.item_count_label = QLabel("0 Jenis Barang  •  0 Total Qty Beli", summary_card)
+        self.item_count_label = QLabel(
+            "0 Jenis Barang  •  0 Total Qty Beli", summary_card
+        )
         self.item_count_label.setObjectName("summaryMetaLabel")
 
         subtotal_title = QLabel("Subtotal Belanja", summary_card)
@@ -1590,7 +1620,9 @@ class TambahStokPage(QWidget):
         summary_grid.addWidget(self.grand_total_label, 3, 1)
         summary_grid.setColumnStretch(0, 1)
         summary_grid.setColumnStretch(1, 1)
-        self._apply_glow_effect(summary_card, "#14B8A6", alpha=60, blur_radius=18.0, offset_y=2.0)
+        self._apply_glow_effect(
+            summary_card, "#14B8A6", alpha=60, blur_radius=18.0, offset_y=2.0
+        )
 
         payment_card = QFrame(footer)
         payment_card.setObjectName("paymentCard")
@@ -1651,7 +1683,9 @@ class TambahStokPage(QWidget):
 
         due_label = QLabel("Jatuh Tempo", payment_card)
         due_label.setObjectName("fieldLabel")
-        self.due_date_edit = StyledDateEdit(QDate.currentDate().addDays(14), payment_card)
+        self.due_date_edit = StyledDateEdit(
+            QDate.currentDate().addDays(14), payment_card
+        )
         self.due_date_edit.setObjectName("headerDate")
         self.due_date_edit.setDisplayFormat("yyyy-MM-dd")
         self.due_date_edit.setFixedHeight(27)
@@ -1696,10 +1730,8 @@ class TambahStokPage(QWidget):
         self.reset_form_btn.setFixedHeight(34)
         self.reset_form_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         attach_tooltip(
-            self.reset_form_btn,
-            "Reset Form (Ctrl+R",
-            position=TooltipPosition.TOP
-            )
+            self.reset_form_btn, "Reset Form (Ctrl+R)", position=TooltipPosition.TOP
+        )
 
         self.save_draft_btn = QPushButton("Simpan Draft (F9)", footer)
         self.save_draft_btn.setObjectName("secondaryActionButton")
@@ -1715,7 +1747,9 @@ class TambahStokPage(QWidget):
         self.submit_btn.setFixedHeight(34)
         self.submit_btn.setMinimumWidth(245)
         self.submit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._apply_glow_effect(self.submit_btn, "#10B981", alpha=95, blur_radius=18.0, offset_y=2.0)
+        self._apply_glow_effect(
+            self.submit_btn, "#10B981", alpha=95, blur_radius=18.0, offset_y=2.0
+        )
 
         self.btn_goto_history = QPushButton("Riwayat && Hutang Supplier", footer)
         self.btn_goto_history.setObjectName("secondaryActionButton")
@@ -1782,7 +1816,9 @@ class TambahStokPage(QWidget):
 
         self.history_search_input = QLineEdit(filter_card)
         self.history_search_input.setObjectName("headerInput")
-        self.history_search_input.setPlaceholderText("Cari nomor faktur atau nama supplier...")
+        self.history_search_input.setPlaceholderText(
+            "Cari nomor faktur atau nama supplier..."
+        )
         self.history_search_input.setFixedHeight(34)
 
         self.history_status_combo = StyledComboBox(filter_card)
@@ -1794,7 +1830,9 @@ class TambahStokPage(QWidget):
         self.history_status_combo.addItem("Cicilan (PARTIAL)", "PARTIAL")
         self.history_status_combo.addItem("Lunas (PAID)", "PAID")
 
-        self.history_date_from = StyledDateEdit(QDate.currentDate().addMonths(-1), filter_card)
+        self.history_date_from = StyledDateEdit(
+            QDate.currentDate().addMonths(-1), filter_card
+        )
         self.history_date_from.setObjectName("headerDate")
         self.history_date_from.setDisplayFormat("yyyy-MM-dd")
         self.history_date_from.setFixedHeight(34)
@@ -1914,7 +1952,9 @@ class TambahStokPage(QWidget):
         self.btn_back_to_purchase.setIconSize(QSize(15, 15))
         self.btn_back_to_purchase.setFixedHeight(38)
         self.btn_back_to_purchase.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_back_to_purchase.clicked.connect(lambda: self._stack.setCurrentIndex(0))
+        self.btn_back_to_purchase.clicked.connect(
+            lambda: self._stack.setCurrentIndex(0)
+        )
 
         back_footer_layout.addWidget(self.btn_back_to_purchase)
         back_footer_layout.addStretch(1)
@@ -1966,7 +2006,9 @@ class TambahStokPage(QWidget):
         icon_holder = QLabel(card)
         icon_holder.setFixedSize(38, 38)
         icon_holder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon_holder.setPixmap(build_svg_icon(svg_template, accent_color, 20).pixmap(20, 20))
+        icon_holder.setPixmap(
+            build_svg_icon(svg_template, accent_color, 20).pixmap(20, 20)
+        )
         icon_holder.setStyleSheet(
             f"""
             background-color: rgba(15, 23, 42, 0.55);
@@ -1981,12 +2023,14 @@ class TambahStokPage(QWidget):
 
         title_lbl = QLabel(title, card)
         title_lbl.setStyleSheet(
-            "color: #CBD5E1; font-size: 11px; font-weight: 600; background: transparent;"
+            "color: #CBD5E1; font-size: 11px; font-weight: 600; "
+            "background: transparent;"
         )
 
         value_lbl = QLabel(initial_value, card)
         value_lbl.setStyleSheet(
-            f"color: {accent_color}; font-size: 18px; font-weight: 800; background: transparent;"
+            f"color: {accent_color}; font-size: 18px; font-weight: 800; "
+            "background: transparent;"
         )
 
         text_col.addWidget(title_lbl)
@@ -1998,7 +2042,7 @@ class TambahStokPage(QWidget):
         return value_lbl
 
     def _apply_styles(self) -> None:
-        """Menerapkan stylesheet QSS tema Deep Midnight Indigo yang berwarna ke halaman."""
+        """Menerapkan stylesheet QSS tema Deep Midnight Indigo ke halaman."""
         self.setStyleSheet(
             """
             QWidget#TambahStokPage {
@@ -2686,7 +2730,7 @@ class TambahStokPage(QWidget):
         )
 
     def _connect_signals(self) -> None:
-        """Menghubungkan seluruh sinyal interaksi UI ke handler internal dan sinyal keluar."""
+        """Menghubungkan sinyal interaksi UI ke handler internal dan sinyal keluar."""
         self.add_supplier_btn.clicked.connect(self.add_supplier_requested.emit)
         self.auto_invoice_btn.clicked.connect(self._handle_auto_invoice_click)
 
@@ -2752,7 +2796,7 @@ class TambahStokPage(QWidget):
         return f"PO-{timestamp}"
 
     def _handle_auto_invoice_click(self) -> None:
-        """Mengisi nomor faktur sementara dan memancarkan sinyal generate_invoice_requested."""
+        """Mengisi nomor faktur sementara dan memancarkan sinyal permintaan."""
         self.invoice_input.setText(self._build_default_invoice_number())
         self.generate_invoice_requested.emit()
 
@@ -2771,7 +2815,7 @@ class TambahStokPage(QWidget):
         self.quick_search_input.selectAll()
 
     def on_page_entered(self) -> None:
-        """Hook siklus hidup yang dipanggil otomatis oleh MainShell saat halaman dibuka."""
+        """Hook siklus hidup yang dipanggil MainShell saat halaman dibuka."""
         self.page_entered.emit()
 
     def focus_cart_grid(self) -> None:
@@ -2822,10 +2866,9 @@ class TambahStokPage(QWidget):
         for item in items:
             self._catalog_by_id[item["item_id"]] = item
             self._catalog_by_sku[item["sku"].strip().lower()] = item
-            display_label = (
-                f"{item['sku']} | {item['name']} "
-                f"(Stok: {format_quantity(item['current_stock'])} {item['base_unit_symbol']})"
-            )
+            stock_text = format_quantity(item["current_stock"])
+            stock_label = f"(Stok: {stock_text} {item['base_unit_symbol']})"
+            display_label = f"{item['sku']} | {item['name']} {stock_label}"
             self._catalog_by_label[display_label.lower()] = item
             labels.append(display_label)
 
@@ -2869,7 +2912,7 @@ class TambahStokPage(QWidget):
         )
 
     def _resolve_catalog_item(self, query: str) -> CatalogItemData | None:
-        """Mencari kecocokan barang dari teks SKU, label autocomplete, atau potongan nama.
+        """Mencari barang dari teks SKU, label autocomplete, atau potongan nama.
 
         Args:
             query: Kata kunci yang diketik atau dipindai pengguna.
@@ -2983,17 +3026,17 @@ class TambahStokPage(QWidget):
         unit_cost: float | None = None,
         focus_qty: bool = True,
     ) -> int:
-        """Menambahkan satu barang ke keranjang atau menambah qty jika baris identik ada.
+        """Menambahkan barang ke keranjang atau menambah qty bila baris identik ada.
 
         Args:
             item: Data katalog barang lengkap dengan daftar varian satuannya.
             quantity: Jumlah awal pembelian pada satuan terpilih.
             item_unit_id: ID varian satuan khusus; jika None memilih satuan default.
             unit_cost: Harga beli per satuan; jika None menggunakan last_unit_cost.
-            focus_qty: Jika True, langsung memfokuskan kursor ke kolom Qty baris tersebut.
+            focus_qty: Jika True, langsung fokuskan kursor ke kolom Qty baris itu.
 
         Returns:
-            Indeks baris pada tabel keranjang tempat barang berada, atau -1 jika unit kosong.
+            Indeks baris keranjang tempat barang berada, atau -1 bila unit kosong.
         """
         units = item["units"]
         if not units:
@@ -3015,7 +3058,9 @@ class TambahStokPage(QWidget):
                     selected_unit = unit
                     break
 
-        existing_row = self._find_matching_row(item["item_id"], selected_unit["item_unit_id"])
+        existing_row = self._find_matching_row(
+            item["item_id"], selected_unit["item_unit_id"]
+        )
         if existing_row >= 0 and unit_cost is None:
             qty_spin = self._get_qty_spin(existing_row)
             if qty_spin is not None:
@@ -3122,7 +3167,7 @@ class TambahStokPage(QWidget):
         subtotal_widget: SubtotalCellWidget,
         action_widget: RowActionCellWidget,
     ) -> None:
-        """Menghubungkan seluruh sinyal keyboard dan sinkronisasi nilai pada satu baris grid.
+        """Menghubungkan sinyal keyboard dan sinkronisasi nilai satu baris grid.
 
         Args:
             unit_combo: Widget dropdown satuan baris.
@@ -3197,7 +3242,7 @@ class TambahStokPage(QWidget):
         if first_added_row >= 0:
             self._focus_row_widget(first_added_row, self.COL_QTY)
             self.show_status_banner(
-                f"{len(items)} barang ditambahkan ke keranjang. Sesuaikan qty lalu tekan Enter.",
+                f"{len(items)} barang ditambahkan. Sesuaikan qty lalu Enter.",
                 level="success",
                 duration_ms=3500,
             )
@@ -3211,7 +3256,7 @@ class TambahStokPage(QWidget):
 
         Args:
             payload: Struktur PurchasePayload yang akan dimuat ke antarmuka.
-            catalog_map: Peta opsional item_id ke CatalogItemData jika katalog belum terisi.
+            catalog_map: Peta opsional item_id ke CatalogItemData cadangan.
         """
         source_catalog = catalog_map if catalog_map is not None else self._catalog_by_id
         self.clear_cart()
@@ -3263,15 +3308,17 @@ class TambahStokPage(QWidget):
         self._recalculate_totals()
         if missing_count > 0:
             self.show_status_banner(
-                f"Nota dimuat dengan {missing_count} barang tidak ditemukan di katalog aktif.",
+                f"Nota dimuat dengan {missing_count} barang yang tidak ada di katalog.",
                 level="warning",
             )
         else:
-            self.show_status_banner("Daftar barang berhasil dimuat ke keranjang.", level="info")
+            self.show_status_banner(
+                "Daftar barang berhasil dimuat ke keranjang.", level="info"
+            )
         self.focus_cart_grid()
 
     def _find_row_for_widget(self, target: QWidget) -> int:
-        """Menemukan indeks baris aktual dari widget sel secara aman setelah penghapusan.
+        """Menemukan indeks baris aktual dari widget sel secara aman.
 
         Args:
             target: Widget yang berada di salah satu sel tabel keranjang.
@@ -3439,7 +3486,7 @@ class TambahStokPage(QWidget):
         self._recalculate_totals()
 
     def _recalculate_row(self, row: int, source: str) -> None:
-        """Menyinkronkan stok masuk dasar, harga beli, subtotal, dan pratinjau HPP baris.
+        """Menyinkronkan stok masuk, harga beli, subtotal, dan pratinjau HPP baris.
 
         Args:
             row: Indeks baris yang akan dihitung ulang.
@@ -3484,7 +3531,7 @@ class TambahStokPage(QWidget):
         subtotal_widget.update_hpp_preview(hpp_per_base, base_symbol)
 
     def _remove_row_by_widget(self, widget: QWidget) -> None:
-        """Menghapus baris keranjang berdasarkan referensi widget sel dan menata nomor urut.
+        """Menghapus baris keranjang dari widget sel lalu menata nomor urut.
 
         Args:
             widget: Widget sel pada baris yang akan dihapus.
@@ -3521,7 +3568,7 @@ class TambahStokPage(QWidget):
                 cell_item.setText(str(row + 1))
 
     def clear_cart(self) -> None:
-        """Mengosongkan seluruh baris pada keranjang belanja dan mengatur ulang total."""
+        """Mengosongkan keranjang belanja dan mengatur ulang total."""
         self.cart_table.setRowCount(0)
         self._row_item_data.clear()
         self._auto_full_payment = True
@@ -3614,7 +3661,7 @@ class TambahStokPage(QWidget):
             badge_style.polish(self.payment_status_badge)
 
     def _update_payment_controls_state(self) -> None:
-        """Mengaktifkan atau menonaktifkan jatuh tempo dan nomor referensi sesuai kondisi."""
+        """Mengatur aktif atau nonaktif jatuh tempo dan nomor referensi."""
         payload_total = self._current_grand_total()
         amount_paid = self.amount_paid_spin.value()
         has_debt = payload_total > 0 and amount_paid < payload_total
@@ -3651,19 +3698,19 @@ class TambahStokPage(QWidget):
         self.amount_paid_spin.selectAll()
 
     def set_payment_unpaid(self) -> None:
-        """Mengatur nominal dibayar menjadi 0 (Tempo) dan memfokuskan tanggal jatuh tempo."""
+        """Mengatur nominal dibayar 0 (Tempo) dan fokus ke tanggal jatuh tempo."""
         self._auto_full_payment = False
         self.amount_paid_spin.setValue(0)
         self.due_date_edit.setFocus()
 
     def get_purchase_payload(self, status: str = "COMPLETED") -> PurchasePayload:
-        """Mengumpulkan seluruh data form dan keranjang menjadi PurchasePayload terstruktur.
+        """Mengumpulkan data form dan keranjang menjadi PurchasePayload.
 
         Args:
             status: Status dokumen yang diinginkan, biasanya 'COMPLETED' atau 'DRAFT'.
 
         Returns:
-            Dictionary PurchasePayload yang selaras dengan tabel purchases dan purchase_details.
+            Dictionary PurchasePayload yang selaras dengan tabel purchases.
         """
         details: list[PurchaseLinePayload] = []
         raw_subtotal = 0.0
@@ -3717,12 +3764,16 @@ class TambahStokPage(QWidget):
             due_date = self.due_date_edit.date().toString("yyyy-MM-dd")
 
         ref_text = self.reference_input.text().strip()
-        reference_number = ref_text if (self.reference_input.isEnabled() and ref_text) else None
+        reference_number = (
+            ref_text if (self.reference_input.isEnabled() and ref_text) else None
+        )
 
         return {
             "invoice_number": self.invoice_input.text().strip(),
             "supplier_id": supplier_id,
-            "purchase_date": self.purchase_date_edit.dateTime().toString("yyyy-MM-dd HH:mm:ss"),
+            "purchase_date": self.purchase_date_edit.dateTime().toString(
+                "yyyy-MM-dd HH:mm:ss"
+            ),
             "subtotal": subtotal_int,
             "discount": discount_int,
             "total": total_int,
@@ -3763,7 +3814,7 @@ class TambahStokPage(QWidget):
             self.supplier_combo.setFocus()
             return (
                 False,
-                "Transaksi cicilan atau tempo wajib memilih Supplier agar hutang tercatat.",
+                "Transaksi cicilan atau tempo wajib memilih Supplier.",
             )
 
         return True, ""
@@ -3778,7 +3829,7 @@ class TambahStokPage(QWidget):
         self.submit_purchase_requested.emit(dict(payload))
 
     def _handle_save_draft(self) -> None:
-        """Memvalidasi minimal nota/item lalu memancarkan sinyal save_draft_requested."""
+        """Memvalidasi item lalu memancarkan sinyal save_draft_requested."""
         if self.cart_table.rowCount() == 0:
             self.show_status_banner(
                 "Tambahkan minimal 1 barang sebelum menyimpan draft.",
@@ -3808,7 +3859,7 @@ class TambahStokPage(QWidget):
         self.clear_cart()
 
     def _emit_history_filter(self) -> None:
-        """Mengumpulkan nilai filter tab riwayat dan memancarkan history_filter_changed."""
+        """Mengumpulkan filter riwayat lalu memancarkan history_filter_changed."""
         raw_status = self.history_status_combo.currentData()
         status_code = raw_status if isinstance(raw_status, str) else "ALL"
         filter_payload: HistoryFilterPayload = {
@@ -3893,8 +3944,12 @@ class TambahStokPage(QWidget):
             self.history_table.setItem(row_idx, 7, due_item)
 
             purchase_id = entry["id"]
-            can_pay = entry["payment_status"] != "PAID" and entry["remaining_amount"] > 0
-            action_cell = HistoryActionCellWidget(can_pay=can_pay, parent=self.history_table)
+            can_pay = (
+                entry["payment_status"] != "PAID" and entry["remaining_amount"] > 0
+            )
+            action_cell = HistoryActionCellWidget(
+                can_pay=can_pay, parent=self.history_table
+            )
             action_cell.detail_clicked.connect(
                 partial(self.history_detail_requested.emit, purchase_id)
             )
@@ -3958,7 +4013,7 @@ class TambahStokWindow(FramelessMainWindow):
         """Menginisialisasi TambahStokWindow menggunakan CustomTitleBar.
 
         Args:
-            icon_config: Konfigurasi path ikon title bar; default menggunakan ICON_PATHS.
+            icon_config: Konfigurasi ikon title bar; default ICON_PATHS.
             page_title: Judul halaman yang tampil pada CustomTitleBar.
             parent: Widget induk opsional.
         """
