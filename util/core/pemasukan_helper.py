@@ -418,6 +418,8 @@ def create_connected_pemasukan_window(
     Returns:
         Jendela PemasukanWindow yang siap ditampilkan dengan data database.
     """
+    from util.core.pengeluaran_helper import bind_pengeluaran_backend
+
     resolved_icons = (
         icon_config
         if icon_config is not None
@@ -426,6 +428,13 @@ def create_connected_pemasukan_window(
     window = PemasukanWindow(icon_config=resolved_icons, parent=parent)
     bind_pemasukan_backend(
         page=window.page,
+        db_path=db_path,
+        cashier_name=cashier_name,
+        enable_notifications=enable_notifications,
+        auto_load=True,
+    )
+    bind_pengeluaran_backend(
+        page=window.kas_page.pengeluaran_page,
         db_path=db_path,
         cashier_name=cashier_name,
         enable_notifications=enable_notifications,

@@ -45,7 +45,7 @@ def _map_validation_field_errors(message: str) -> dict[str, str]:
 
 
 class PengeluaranHelper(QObject):
-    """Helper orkestrator yang menghubungkan PengeluaranPage dengan PengeluaranRepository.
+    """Menghubungkan PengeluaranPage dengan PengeluaranRepository.
 
     Signals:
         data_loaded: Dipancarkan setelah paket data halaman selesai dimuat ke UI.
@@ -248,7 +248,7 @@ def bind_pengeluaran_backend(
         auto_load=auto_load,
         parent=page,
     )
-    setattr(page, "_pengeluaran_helper", helper)
+    page.__dict__["_pengeluaran_helper"] = helper
     logger.info("PengeluaranHelper terhubung ke database: %s", helper.db_path)
     return helper
 
@@ -300,6 +300,8 @@ def create_connected_pengeluaran_window(
     Returns:
         Instance PengeluaranWindow siap ditampilkan dengan data database asli.
     """
+    from util.core.pemasukan_helper import bind_pemasukan_backend
+
     resolved_icons = (
         icon_config
         if icon_config is not None
@@ -308,6 +310,13 @@ def create_connected_pengeluaran_window(
     window = PengeluaranWindow(icon_config=resolved_icons, parent=parent)
     bind_pengeluaran_backend(
         page=window.page,
+        db_path=db_path,
+        cashier_name=cashier_name,
+        enable_notifications=enable_notifications,
+        auto_load=True,
+    )
+    bind_pemasukan_backend(
+        page=window.kas_page.pemasukan_page,
         db_path=db_path,
         cashier_name=cashier_name,
         enable_notifications=enable_notifications,
