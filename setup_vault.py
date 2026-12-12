@@ -7,6 +7,8 @@ extensions = [
     Extension(
         name="database.db_vault",
         sources=["database/db_vault.pyx"],
+        extra_compile_args=["/O2"],
+        extra_link_args=["/DEBUG:NONE"]
     )
 ]
 
