@@ -1110,7 +1110,7 @@ class QuantityControlWidget(QWidget):
             parent: Objek widget induk opsional.
         """
         super().__init__(parent)
-        self._last_qty: int = int(initial_qty)
+        self._last_qty: int = initial_qty
         self._setup_ui(initial_qty)
 
     def _setup_ui(self, initial_qty: int) -> None:
@@ -1151,7 +1151,7 @@ class QuantityControlWidget(QWidget):
 
         self.qty_spin = QSpinBox()
         self.qty_spin.setRange(0, 99999)
-        self.qty_spin.setValue(int(initial_qty))
+        self.qty_spin.setValue(initial_qty)
         self.qty_spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.qty_spin.setFixedSize(48, 25)
         self.qty_spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
@@ -1249,8 +1249,8 @@ class QuantityControlWidget(QWidget):
         Args:
             value: Nilai integer kuantitas baru.
         """
-        self._last_qty = int(value)
-        self.qty_spin.setValue(int(value))
+        self._last_qty = value
+        self.qty_spin.setValue(value)
 
 
 class CartPanel(CardWidget):
@@ -2138,7 +2138,7 @@ class PaymentPanel(CardWidget):
             default_enabled: True untuk default cetak nota setiap transaksi, False untuk tanpa nota.
             apply_now: Jika True, langsung menerapkan nilai bawaan ke toggle saat ini.
         """
-        self._default_print_receipt = bool(default_enabled)
+        self._default_print_receipt = default_enabled
         if apply_now:
             self.print_check.setChecked(self._default_print_receipt)
 
@@ -2159,7 +2159,7 @@ class PaymentPanel(CardWidget):
                 cust_id = customer.get("id")
                 phone = str(customer.get("phone", "")).strip()
             else:
-                name = str(customer).strip()
+                name = customer.strip()
                 cust_id = None
                 phone = ""
 

@@ -9,12 +9,13 @@ FramelessMainWindow dari customwindowtitlebar.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from PySide6.QtCore import (
     QModelIndex,
     QPersistentModelIndex,
     QPointF,
+    QRect,
     QRectF,
     QSize,
     Qt,
@@ -294,12 +295,14 @@ class _ComboPopupDelegate(QStyledItemDelegate):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
+        option_state = cast(QStyle.StateFlag, option.state)
+        option_rect = cast(QRect, option.rect)
         is_active = index.row() == self._combo.currentIndex()
         is_hovered = bool(
-            option.state
+            option_state
             & (QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_MouseOver)
         )
-        item_rect = QRectF(option.rect).adjusted(2.0, 2.0, -2.0, -2.0)
+        item_rect = QRectF(option_rect).adjusted(2.0, 2.0, -2.0, -2.0)
 
         if is_active and is_hovered:
             painter.setBrush(QColor("#1E3A8A"))
@@ -329,7 +332,7 @@ class _ComboPopupDelegate(QStyledItemDelegate):
             painter.setBrush(QColor("#22D3EE"))
             painter.drawEllipse(dot, 3.0, 3.0)
 
-        item_font = QFont(option.font)
+        item_font = QFont(cast(QFont, option.font))
         item_font.setWeight(weight)
         painter.setFont(item_font)
         painter.setPen(text_color)

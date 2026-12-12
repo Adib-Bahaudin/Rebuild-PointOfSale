@@ -8,11 +8,19 @@ basis data secara langsung.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import logging
-from typing import Literal
+from dataclasses import dataclass, field
+from typing import Literal, Protocol, cast
 
-from PySide6.QtCore import QEvent, QModelIndex, QObject, QPersistentModelIndex, Qt, Signal
+from PySide6.QtCore import (
+    QEvent,
+    QModelIndex,
+    QObject,
+    QPersistentModelIndex,
+    QRect,
+    Qt,
+    Signal,
+)
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -259,6 +267,14 @@ class ProductFilterState:
     status_filter: str
 
 
+class _ProductStyleOption(Protocol):
+    """Atribut opsi gaya Qt yang diperlukan oleh delegate tabel produk."""
+
+    state: QStyle.StateFlag
+    rect: QRect
+    widget: QWidget
+
+
 class _FullRowGradientDelegate(QStyledItemDelegate):
     """Delegate tabel kustom untuk menggambar latar gradien penuh pada baris terpilih."""
 
@@ -269,8 +285,9 @@ class _FullRowGradientDelegate(QStyledItemDelegate):
         index: QModelIndex | QPersistentModelIndex,
     ) -> None:
         """Menggambar sel tabel beserta efek gradien baris saat item sedang dipilih."""
-        if option.state & QStyle.StateFlag.State_Selected:
-            view = option.widget
+        style_option = cast(_ProductStyleOption, option)
+        if style_option.state & QStyle.StateFlag.State_Selected:
+            view = style_option.widget
             viewport = (
                 view.viewport()
                 if isinstance(view, QAbstractItemView)
@@ -279,24 +296,25 @@ class _FullRowGradientDelegate(QStyledItemDelegate):
             total_width = (
                 viewport.width()
                 if viewport is not None
-                else option.rect.right()
+                else style_option.rect.right()
             )
             grad = QLinearGradient(
                 0,
-                option.rect.top(),
+                style_option.rect.top(),
                 max(1, total_width),
-                option.rect.top(),
+                style_option.rect.top(),
             )
             grad.setColorAt(0.0, QColor(59, 130, 246, 82))
             grad.setColorAt(0.55, QColor(14, 165, 233, 66))
             grad.setColorAt(1.0, QColor(6, 182, 212, 48))
 
             painter.save()
-            painter.fillRect(option.rect, grad)
+            painter.fillRect(style_option.rect, grad)
             painter.restore()
 
             clean_opt = QStyleOptionViewItem(option)
-            clean_opt.state &= ~QStyle.StateFlag.State_HasFocus
+            clean_style = cast(_ProductStyleOption, clean_opt)
+            clean_style.state &= ~QStyle.StateFlag.State_HasFocus
             super().paint(painter, clean_opt, index)
             return
 

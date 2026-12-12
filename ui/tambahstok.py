@@ -371,30 +371,30 @@ def _draw_calendar_glyph(painter: QPainter, center_x: float, center_y: float, co
     height = 10.0
 
     painter.drawRoundedRect(
-        int(round(left)),
-        int(round(top)),
-        int(round(width)),
-        int(round(height)),
+        round(left),
+        round(top),
+        round(width),
+        round(height),
         2.0,
         2.0,
     )
     painter.drawLine(
-        int(round(left + 1.0)),
-        int(round(top + 3.5)),
-        int(round(left + width - 1.0)),
-        int(round(top + 3.5)),
+        round(left + 1.0),
+        round(top + 3.5),
+        round(left + width - 1.0),
+        round(top + 3.5),
     )
     painter.drawLine(
-        int(round(left + 3.0)),
-        int(round(top - 1.5)),
-        int(round(left + 3.0)),
-        int(round(top + 1.0)),
+        round(left + 3.0),
+        round(top - 1.5),
+        round(left + 3.0),
+        round(top + 1.0),
     )
     painter.drawLine(
-        int(round(left + width - 3.0)),
-        int(round(top - 1.5)),
-        int(round(left + width - 3.0)),
-        int(round(top + 1.0)),
+        round(left + width - 3.0),
+        round(top - 1.5),
+        round(left + width - 3.0),
+        round(top + 1.0),
     )
 
 
@@ -3543,7 +3543,7 @@ class TambahStokPage(QWidget):
             if subtotal_widget is not None:
                 total_subtotal += subtotal_widget.subtotal_spin.value()
 
-        subtotal_int = int(round(total_subtotal))
+        subtotal_int = round(total_subtotal)
         discount_int = min(self.discount_spin.value(), subtotal_int)
         if self.discount_spin.value() > subtotal_int and subtotal_int >= 0:
             self.discount_spin.blockSignals(True)
@@ -3635,7 +3635,7 @@ class TambahStokPage(QWidget):
             subtotal_widget = self._get_subtotal_widget(row)
             if subtotal_widget is not None:
                 total_subtotal += subtotal_widget.subtotal_spin.value()
-        return max(0, int(round(total_subtotal)) - self.discount_spin.value())
+        return max(0, round(total_subtotal) - self.discount_spin.value())
 
     def set_payment_full(self) -> None:
         """Mengatur nominal dibayar penuh (Lunas) sesuai grand total nota."""
@@ -3703,7 +3703,7 @@ class TambahStokPage(QWidget):
                 }
             )
 
-        subtotal_int = int(round(raw_subtotal))
+        subtotal_int = round(raw_subtotal)
         discount_int = min(self.discount_spin.value(), subtotal_int)
         total_int = max(0, subtotal_int - discount_int)
         amount_paid = self.amount_paid_spin.value()

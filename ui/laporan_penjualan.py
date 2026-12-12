@@ -349,7 +349,7 @@ def format_quantity(qty: int | float, unit: str) -> str:
     if isinstance(qty, float) and not qty.is_integer():
         qty_text = f"{qty:,.1f}".replace(",", ".")
     else:
-        qty_text = f"{int(round(qty)):,}".replace(",", ".")
+        qty_text = f"{round(qty):,}".replace(",", ".")
     return f"{qty_text} {unit}"
 
 
