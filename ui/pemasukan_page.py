@@ -2560,13 +2560,15 @@ class PemasukanPage(QWidget):
 
     def _setup_shortcuts(self) -> None:
         """Mengatur pintasan keyboard Ctrl+S untuk simpan dan F5 untuk muat."""
+        self._shortcuts_allowed = True
         self._save_shortcut = QShortcut(QKeySequence("Ctrl+S"), self)
-        self._save_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        self._save_shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self._save_shortcut.activated.connect(self._on_shortcut_save)
 
         self._refresh_shortcut = QShortcut(QKeySequence("F5"), self)
-        self._refresh_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        self._refresh_shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self._refresh_shortcut.activated.connect(self.refresh_requested.emit)
+        self._sync_shortcuts_enabled()
 
     def set_shortcuts_enabled(self, is_enabled: bool) -> None:
         """Mengaktifkan pintasan hanya pada halaman yang sedang ditampilkan.
@@ -2574,8 +2576,34 @@ class PemasukanPage(QWidget):
         Args:
             is_enabled: True untuk mengaktifkan Ctrl+S dan F5 pada halaman.
         """
+        self._shortcuts_allowed = is_enabled
+        self._sync_shortcuts_enabled()
+
+    def _sync_shortcuts_enabled(self) -> None:
+        """Menyesuaikan status pintasan dengan visibilitas dan izin halaman."""
+        is_enabled = self._shortcuts_allowed and self.isVisible()
         self._save_shortcut.setEnabled(is_enabled)
         self._refresh_shortcut.setEnabled(is_enabled)
+
+    @override
+    def showEvent(self, event: QShowEvent) -> None:
+        """Mengaktifkan pintasan saat halaman ditampilkan.
+
+        Args:
+            event: Event tampil dari Qt.
+        """
+        super().showEvent(event)
+        self._sync_shortcuts_enabled()
+
+    @override
+    def hideEvent(self, event: QHideEvent) -> None:
+        """Menonaktifkan pintasan saat halaman disembunyikan.
+
+        Args:
+            event: Event sembunyi dari Qt.
+        """
+        super().hideEvent(event)
+        self._sync_shortcuts_enabled()
 
     def _on_form_save_requested(self, data: IncomeInput) -> None:
         """Menangani permintaan simpan dari form dan meneruskannya ke backend.
