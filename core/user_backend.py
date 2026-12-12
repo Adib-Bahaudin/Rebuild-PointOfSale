@@ -14,7 +14,7 @@ import os
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Final, cast
 
 from sqlcipher3 import dbapi2 as sqlcipher
 
@@ -278,7 +278,7 @@ class UserBackendService:
             """,
             (user_id,),
         )
-        return cursor.fetchone()
+        return cast(sqlcipher.Row | None, cursor.fetchone())
 
     def get_all_users(self) -> list[UserData]:
         """Mengambil seluruh daftar pengguna dari tabel users.
@@ -389,7 +389,7 @@ class UserBackendService:
                     (clean_name, clean_role, key_hash, key_salt),
                 )
                 conn.commit()
-                new_id = int(cursor.lastrowid) if cursor.lastrowid is not None else None
+                new_id = cursor.lastrowid if cursor.lastrowid is not None else None
                 logger.info("Pengguna baru '%s' (%s) berhasil dibuat.", clean_name, clean_role)
                 return UserOperationResult(
                     True,

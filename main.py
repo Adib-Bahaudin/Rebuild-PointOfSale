@@ -199,6 +199,7 @@ def main() -> int:
     login_page = LoginPage()
     dashboard_window: MainShell | None = None
     active_user_id: int | None = None
+    active_transitions: dict[QWidget, QPropertyAnimation] = {}
 
     def animate_window_transition(show_win: QWidget, hide_win: QWidget) -> None:
         """Menjalankan animasi transisi antar jendela tanpa frame kosong.
@@ -210,7 +211,7 @@ def main() -> int:
 
         Jendela sumber hanya disembunyikan (hide) agar cache halaman tetap terjaga.
         """
-        previous_anim = getattr(show_win, "transition_anim", None)
+        previous_anim = active_transitions.get(show_win)
         if (
             previous_anim is not None
             and previous_anim.state() == QAbstractAnimation.State.Running
@@ -239,7 +240,7 @@ def main() -> int:
 
         fade_out.finished.connect(finish_transition)
 
-        show_win.transition_anim = fade_out
+        active_transitions[show_win] = fade_out
         fade_out.start()
 
     def on_logout_requested() -> None:
@@ -287,7 +288,6 @@ def main() -> int:
             )
             dashboard_window.setWindowIcon(app_icon)
             dashboard_window.logout_requested.connect(on_logout_requested)
-            app.active_dashboard_window = dashboard_window
 
             dashboard_window.register_page(
                 "dashboard",
