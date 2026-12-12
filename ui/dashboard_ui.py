@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 from functools import partial
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import (
     QByteArray,
@@ -70,6 +70,10 @@ from PySide6.QtWidgets import (
 
 from ui.customsidebar import Sidebar
 from util.helper.formatrupiah import format_rupiah
+
+if TYPE_CHECKING:
+    from core.transaksi_backend import TransactionController
+    from util.core.dashboard_transaksi_helper import DashboardTransaksiHelper
 
 SCROLLBAR_STYLE = """
 QScrollBar:vertical {
@@ -2474,6 +2478,9 @@ class DashboardPOS(QWidget):
     payment_amount_changed = Signal(str)
     payment_method_changed = Signal(str)
     page_entered = Signal()
+
+    _transaksi_helper: DashboardTransaksiHelper
+    _transaksi_controller: TransactionController
 
     def __init__(
         self,

@@ -11,7 +11,7 @@ from __future__ import annotations
 import contextlib
 import math
 from dataclasses import dataclass
-from typing import TypedDict, cast, override
+from typing import TYPE_CHECKING, TypedDict, cast, override
 
 from PySide6.QtCore import (
     QAbstractTableModel,
@@ -90,6 +90,9 @@ from util.helper.svg_helper import (
     paint_centered_svg,
     render_svg_pixmap,
 )
+
+if TYPE_CHECKING:
+    from util.core.laporan_keuangan_helper import LaporanKeuanganHelper
 
 C_BG = "#11111B"
 C_SURFACE = "#181825"
@@ -4170,6 +4173,8 @@ class LaporanKeuanganPage(QWidget):
     granularity_changed = Signal(str)
     row_detail_requested = Signal(object)
     audit_tab_requested = Signal()
+
+    _laporan_keuangan_helper: LaporanKeuanganHelper
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi halaman laporan keuangan lengkap.

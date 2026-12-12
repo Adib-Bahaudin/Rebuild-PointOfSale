@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import date
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QDate, QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
@@ -52,6 +53,9 @@ from util.helper.svg_helper import (
     paint_centered_svg,
     render_svg_pixmap,
 )
+
+if TYPE_CHECKING:
+    from util.core.laporan_helper import LaporanHelper
 
 SVG_REPORT_HEADER = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
@@ -2635,6 +2639,8 @@ class LaporanPenjualanWidget(QWidget):
 
     filter_changed = Signal(str, object, object)
     export_requested = Signal(str)
+
+    _laporan_helper: LaporanHelper
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi struktur layout halaman Laporan Penjualan & Aliran FIFO.

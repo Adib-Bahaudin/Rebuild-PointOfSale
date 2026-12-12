@@ -13,7 +13,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal, cast
 
 if TYPE_CHECKING:
+    from core.riwayat_backend import RiwayatBackend
     from core.system.printer import AsyncReceiptPrinter
+    from util.core.riwayat_transaksi_helper import RiwayatTransaksiHelper
 
 from PySide6.QtCore import (
     QByteArray,
@@ -2066,6 +2068,9 @@ class RiwayatTransaksiPage(QWidget):
     insert_transaction_requested = Signal()
     detail_requested = Signal(str)
     print_requested = Signal(str)
+
+    _riwayat_helper: RiwayatTransaksiHelper
+    _riwayat_backend: RiwayatBackend
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi halaman Riwayat Transaksi beserta seluruh komponennya.

@@ -1143,13 +1143,13 @@ class CustomMessageBox(CustomDialog):
             if btn is not None:
                 return btn
 
-        for btn in self._buttons_list:
-            role = self._button_roles.get(btn, QMessageBox.ButtonRole.InvalidRole)
+        for candidate in self._buttons_list:
+            role = self._button_roles.get(candidate, QMessageBox.ButtonRole.InvalidRole)
             if role in (
                 QMessageBox.ButtonRole.RejectRole,
                 QMessageBox.ButtonRole.NoRole,
             ):
-                return btn
+                return candidate
 
         if len(self._buttons_list) == 1:
             return self._buttons_list[0]

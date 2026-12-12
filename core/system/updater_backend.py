@@ -289,7 +289,7 @@ def _extract_asset_spec(asset: object | None) -> _AssetSpec | None:
     if raw_size is None:
         raw_size = getattr(asset, "size", 0)
     try:
-        size_bytes = max(0, int(raw_size))
+        size_bytes = max(0, int(raw_size if raw_size is not None else 0))
     except (TypeError, ValueError):
         size_bytes = 0
 

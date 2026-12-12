@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from functools import partial
-from typing import TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 from PySide6.QtCore import (
     QDate,
@@ -73,6 +73,9 @@ from util.helper.formatrupiah import format_qty as format_quantity
 from util.helper.formatrupiah import format_rupiah
 from util.helper.svg_helper import build_svg_icon
 from util.helper.toast_helper import show_toast
+
+if TYPE_CHECKING:
+    from core.tambah_stok_backend import TambahStokController, TambahStokService
 
 
 class SupplierOption(TypedDict):
@@ -1138,6 +1141,9 @@ class TambahStokPage(QWidget):
     history_payment_requested = Signal(int)
     history_duplicate_requested = Signal(int)
     page_entered = Signal()
+
+    _tambah_stok_controller: TambahStokController
+    _tambah_stok_service: TambahStokService
 
     COL_NO: int = 0
     COL_ITEM: int = 1

@@ -214,10 +214,9 @@ class MainShell(FramelessMainWindow):
             key: Kunci pengenal navigasi.
             widget: Objek QWidget halaman yang akan ditambahkan.
         """
-        if hasattr(widget, "sidebar"):
-            sidebar_attr = widget.sidebar
-            if isinstance(sidebar_attr, QWidget):
-                sidebar_attr.hide()
+        sidebar_attr = getattr(widget, "sidebar", None)
+        if isinstance(sidebar_attr, QWidget):
+            sidebar_attr.hide()
 
         self._page_cache[key] = widget
         self.stacked_widget.addWidget(widget)
@@ -254,16 +253,15 @@ class MainShell(FramelessMainWindow):
 
         self.sidebar.set_active_nav(key)
 
-        if hasattr(target_widget, "on_page_entered"):
-            hook = target_widget.on_page_entered
-            if callable(hook):
-                try:
-                    hook()
-                except Exception:
-                    logger.exception(
-                        "Terjadi kesalahan saat memanggil on_page_entered pada halaman '%s'",
-                        key,
-                    )
+        hook = getattr(target_widget, "on_page_entered", None)
+        if callable(hook):
+            try:
+                hook()
+            except Exception:
+                logger.exception(
+                    "Terjadi kesalahan saat memanggil on_page_entered pada halaman '%s'",
+                    key,
+                )
 
         self.page_changed.emit(key)
 

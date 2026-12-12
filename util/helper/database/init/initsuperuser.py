@@ -33,6 +33,16 @@ from database.db_connection import create_sqlite_connection
 logger = logging.getLogger(__name__)
 
 
+def _replace_sys_stream(attribute: str, stream: TextIO | None) -> None:
+    """Mengganti atribut aliran standar pada modul sys.
+
+    Args:
+        attribute: Nama atribut modul sys yang akan diganti, misalnya ``__stdin__``.
+        stream: Objek aliran pengganti, atau None untuk mengosongkan atribut.
+    """
+    setattr(sys, attribute, stream)
+
+
 class SuperUserInitializer:
     """Kelas untuk menangani pembuatan akun super user secara aman.
 
@@ -257,18 +267,18 @@ def run_superuser_cli_process(db_path: str | Path | None = None) -> int:
         sys.stdin = con_in
         sys.stdout = con_out
         sys.stderr = con_out
-        sys.__stdin__ = con_in
-        sys.__stdout__ = con_out
-        sys.__stderr__ = con_out
+        _replace_sys_stream("__stdin__", con_in)
+        _replace_sys_stream("__stdout__", con_out)
+        _replace_sys_stream("__stderr__", con_out)
 
         return _run_superuser_session(resolved_db_path)
     finally:
         sys.stdin = old_stdin
         sys.stdout = old_stdout
         sys.stderr = old_stderr
-        sys.__stdin__ = old_orig_stdin
-        sys.__stdout__ = old_orig_stdout
-        sys.__stderr__ = old_orig_stderr
+        _replace_sys_stream("__stdin__", old_orig_stdin)
+        _replace_sys_stream("__stdout__", old_orig_stdout)
+        _replace_sys_stream("__stderr__", old_orig_stderr)
 
         if con_in is not None:
             con_in.close()

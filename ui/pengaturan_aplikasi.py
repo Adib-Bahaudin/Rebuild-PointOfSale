@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import platform
 from datetime import date
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QSize, Qt, Signal, qVersion
 from PySide6.QtGui import QFont, QPixmap
@@ -43,6 +44,9 @@ from core.system.printer.models import (
 from core.system.system_config import SystemConfig
 from util.customtooltip import TooltipPosition, TooltipStyle, attach_tooltip
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
+
+if TYPE_CHECKING:
+    from util.core.pengaturan_aplikasi_helper import PengaturanAplikasiHelper
 
 SVG_PRINTER = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
@@ -177,6 +181,8 @@ class PengaturanAplikasiPage(QWidget):
     test_print_requested = Signal(object)
     refresh_printers_requested = Signal()
     page_entered = Signal()
+
+    _pengaturan_aplikasi_helper: PengaturanAplikasiHelper
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi halaman PengaturanAplikasiPage.

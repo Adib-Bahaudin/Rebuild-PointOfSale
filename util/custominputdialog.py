@@ -5,7 +5,15 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from PySide6.QtCore import QByteArray, QPointF, QRectF, QSize, Qt, QTemporaryDir
+from PySide6.QtCore import (
+    QByteArray,
+    QPoint,
+    QPointF,
+    QRectF,
+    QSize,
+    Qt,
+    QTemporaryDir,
+)
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -214,7 +222,7 @@ class _CustomTitleBar(QFrame):
         """Menginisialisasi title bar kustom untuk CustomInputDialog."""
         super().__init__(dialog)
         self._dialog = dialog
-        self._drag_offset = None
+        self._drag_offset: QPoint | None = None
 
         self.setObjectName("CustomTitleBar")
         self.setFixedHeight(height)
@@ -234,6 +242,7 @@ class _CustomTitleBar(QFrame):
         self._title_label.setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
         button_height = min(30, height - 6)
+        self._close_btn: QPushButton
         if close_icon_paths is not None:
             self._close_btn = TitleBarButton(
                 icon_paths=close_icon_paths,

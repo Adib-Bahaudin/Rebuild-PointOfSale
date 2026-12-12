@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
@@ -43,6 +44,9 @@ from PySide6.QtWidgets import (
 
 from config import get_asset_path
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
+
+if TYPE_CHECKING:
+    from util.core.user_helper import PengaturanUserController
 
 SVG_HEADER_SETTINGS = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
@@ -1472,6 +1476,8 @@ class PengaturanUserPage(QWidget):
     clear_logs_requested = Signal()
 
     superuser_reauth_requested = Signal()
+
+    controller: PengaturanUserController
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi halaman PengaturanUserPage beserta seluruh komponennya.

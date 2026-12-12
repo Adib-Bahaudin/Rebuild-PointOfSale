@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Literal, Protocol, cast
+from typing import TYPE_CHECKING, Literal, Protocol, cast
 
 from PySide6.QtCore import (
     QEvent,
@@ -47,6 +47,10 @@ from ui.customwindowtitlebar import (
     FramelessMainWindow,
     TitleBarIconConfig,
 )
+
+if TYPE_CHECKING:
+    from core.manajemen_produk_backend import ManajemenProdukBackend
+    from util.core.manajemen_produk_helper import ManajemenProdukHelper
 
 logger = logging.getLogger(__name__)
 
@@ -1145,6 +1149,9 @@ class ManajemenProdukPage(QWidget):
     edit_service_requested = Signal(int)
     toggle_service_status_requested = Signal(int, bool)
     page_changed = Signal(int)
+
+    _produk_helper: ManajemenProdukHelper
+    _produk_backend: ManajemenProdukBackend
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi seluruh komponen UI halaman Manajemen Produk.

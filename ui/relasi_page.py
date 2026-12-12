@@ -9,7 +9,7 @@ FramelessMainWindow dari customwindowtitlebar.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 from PySide6.QtCore import (
     QModelIndex,
@@ -63,6 +63,10 @@ from ui.customwindowtitlebar import (
 )
 from util.helper.formatrupiah import format_rupiah
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
+
+if TYPE_CHECKING:
+    from core.relasi_backend import RelasiBackend
+    from util.core.relasi_helper import RelasiHelper
 
 _SVG_TEMPLATE = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
@@ -1413,6 +1417,9 @@ class RelationManagementPage(QWidget):
     refresh_requested = Signal(str)
     phone_copied = Signal(str, str)
     page_entered = Signal()
+
+    _relasi_helper: RelasiHelper
+    _relasi_backend: RelasiBackend
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi halaman RelationManagementPage lengkap dengan shortcut.
