@@ -276,7 +276,7 @@ class _ProductStyleOption(Protocol):
 
 
 class _FullRowGradientDelegate(QStyledItemDelegate):
-    """Delegate tabel kustom untuk menggambar latar gradien penuh pada baris terpilih."""
+    """Delegate tabel untuk gradien latar penuh pada baris yang dipilih."""
 
     def paint(
         self,
@@ -362,10 +362,22 @@ class CompactMetricCard(QFrame):
         root_layout.setSpacing(0)
 
         accent_gradients = {
-            "#3B82F6": "qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #60A5FA, stop:1 #2563EB)",
-            "#F59E0B": "qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FBBF24, stop:1 #D97706)",
-            "#22C55E": "qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #4ADE80, stop:1 #16A34A)",
-            "#94A3B8": "qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #CBD5E1, stop:1 #64748B)",
+            "#3B82F6": (
+                "qlineargradient(x1:0, y1:0, x2:0, y2:1, "
+                "stop:0 #60A5FA, stop:1 #2563EB)"
+            ),
+            "#F59E0B": (
+                "qlineargradient(x1:0, y1:0, x2:0, y2:1, "
+                "stop:0 #FBBF24, stop:1 #D97706)"
+            ),
+            "#22C55E": (
+                "qlineargradient(x1:0, y1:0, x2:0, y2:1, "
+                "stop:0 #4ADE80, stop:1 #16A34A)"
+            ),
+            "#94A3B8": (
+                "qlineargradient(x1:0, y1:0, x2:0, y2:1, "
+                "stop:0 #CBD5E1, stop:1 #64748B)"
+            ),
         }
         accent_bg = accent_gradients.get(self.accent_color, self.accent_color)
 
@@ -408,26 +420,31 @@ class CompactMetricCard(QFrame):
         """Menerapkan gaya QSS ringkas pada kartu metrik."""
         card_themes = {
             "#3B82F6": (
-                "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1E3A5F, stop:0.55 #1B2C4B, stop:1 #162038)",
+                "qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+                "stop:0 #1E3A5F, stop:0.55 #1B2C4B, stop:1 #162038)",
                 "#3B5B8C",
             ),
             "#F59E0B": (
-                "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #4A3116, stop:0.55 #35251A, stop:1 #241B1E)",
+                "qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+                "stop:0 #4A3116, stop:0.55 #35251A, stop:1 #241B1E)",
                 "#785124",
             ),
             "#22C55E": (
-                "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #144332, stop:0.55 #16332C, stop:1 #142228)",
+                "qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+                "stop:0 #144332, stop:0.55 #16332C, stop:1 #142228)",
                 "#2B6E52",
             ),
             "#94A3B8": (
-                "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #2B304D, stop:0.55 #24273E, stop:1 #1C1E30)",
+                "qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+                "stop:0 #2B304D, stop:0.55 #24273E, stop:1 #1C1E30)",
                 "#484E73",
             ),
         }
         card_bg, card_border = card_themes.get(
             self.accent_color,
             (
-                "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #282C47, stop:1 #1C1E30)",
+                "qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+                "stop:0 #282C47, stop:1 #1C1E30)",
                 "#3D4266",
             ),
         )
@@ -798,7 +815,8 @@ class ProductDetailPanel(QFrame):
         self.setStyleSheet(
             """
             QFrame#DetailPanel {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #202236, stop:0.5 #1B1D2E, stop:1 #161726);
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 #202236, stop:0.5 #1B1D2E, stop:1 #161726);
                 border: 1px solid #343854;
                 border-radius: 6px;
             }
@@ -814,7 +832,8 @@ class ProductDetailPanel(QFrame):
                 background: transparent;
             }
             QLabel#SkuBadge {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #222B47, stop:1 #1E293B);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #222B47, stop:1 #1E293B);
                 color: #7DD3FC;
                 border: 1px solid #384B73;
                 border-radius: 4px;
@@ -845,7 +864,8 @@ class ProductDetailPanel(QFrame):
                 background: transparent;
             }
             QFrame#SummaryStrip {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #151726, stop:1 #1D2238);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #151726, stop:1 #1D2238);
                 border: 1px solid #343B59;
                 border-radius: 5px;
             }
@@ -875,7 +895,8 @@ class ProductDetailPanel(QFrame):
                 background: transparent;
             }
             QPushButton#DetailPrimaryBtn {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #3B82F6, stop:1 #06B6D4);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #3B82F6, stop:1 #06B6D4);
                 color: #FFFFFF;
                 border: none;
                 border-radius: 4px;
@@ -884,10 +905,12 @@ class ProductDetailPanel(QFrame):
                 font-weight: 600;
             }
             QPushButton#DetailPrimaryBtn:hover {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #60A5FA, stop:1 #22D3EE);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #60A5FA, stop:1 #22D3EE);
             }
             QPushButton#DetailSecondaryBtn {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #292C44, stop:1 #202235);
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 #292C44, stop:1 #202235);
                 color: #E2E8F0;
                 border: 1px solid #3E4366;
                 border-radius: 4px;
@@ -896,7 +919,8 @@ class ProductDetailPanel(QFrame):
                 font-weight: 600;
             }
             QPushButton#DetailSecondaryBtn:hover {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #353959, stop:1 #2A2D46);
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 #353959, stop:1 #2A2D46);
             }
             QTableWidget#MiniTable {
                 background-color: #161724;
@@ -911,7 +935,8 @@ class ProductDetailPanel(QFrame):
                 border-bottom: 1px solid #26293F;
             }
             QTableWidget#MiniTable QHeaderView::section {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #262940, stop:1 #1F2135);
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 #262940, stop:1 #1F2135);
                 color: #A6B0CE;
                 border: none;
                 border-bottom: 1px solid #343854;
@@ -1088,15 +1113,20 @@ class ManajemenProdukPage(QWidget):
         adjust_stock_global_requested: Dipancarkan saat tombol stok/opname ditekan.
         manage_master_requested: Dipancarkan saat tombol kategori & satuan ditekan.
         refresh_requested: Dipancarkan saat tombol muat ulang ditekan.
-        filter_changed: Dipancarkan membawa objek ProductFilterState setiap filter berubah.
+        filter_changed: Dipancarkan membawa objek ProductFilterState setiap
+            kali filter berubah.
         item_selected: Dipancarkan membawa item_id saat baris barang dipilih.
         service_selected: Dipancarkan membawa service_id saat baris jasa dipilih.
-        edit_item_requested: Dipancarkan membawa item_id saat tombol edit barang ditekan.
-        stock_card_requested: Dipancarkan membawa item_id saat tombol kartu stok ditekan.
+        edit_item_requested: Dipancarkan membawa item_id saat tombol edit
+            barang ditekan.
+        stock_card_requested: Dipancarkan membawa item_id saat tombol kartu
+            stok ditekan.
         adjust_item_stock_requested: Dipancarkan membawa item_id dari panel detail.
         toggle_item_status_requested: Dipancarkan membawa (item_id, target_active).
-        edit_service_requested: Dipancarkan membawa service_id saat tombol edit jasa ditekan.
-        toggle_service_status_requested: Dipancarkan membawa (service_id, target_active).
+        edit_service_requested: Dipancarkan membawa service_id saat tombol edit
+            jasa ditekan.
+        toggle_service_status_requested: Dipancarkan membawa
+            (service_id, target_active).
         page_changed: Dipancarkan membawa nomor halaman tujuan paginasi.
     """
 
@@ -1432,7 +1462,7 @@ class ManajemenProdukPage(QWidget):
             self._items_table.setColumnWidth(2, cat_width)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        """Menyesuaikan ulang lebar kolom tabel saat viewport berubah ukuran atau tampil."""
+        """Menyesuaikan lebar kolom tabel saat viewport berubah ukuran atau tampil."""
         if watched is self._items_table.viewport() and event.type() in (
             QEvent.Type.Resize,
             QEvent.Type.Show,
@@ -1469,11 +1499,13 @@ class ManajemenProdukPage(QWidget):
         self.setStyleSheet(
             """
             QWidget#ManajemenProdukPage {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #11111B, stop:0.5 #151624, stop:1 #18192A);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #11111B, stop:0.5 #151624, stop:1 #18192A);
                 color: #E2E8F0;
             }
             QFrame#HeaderBar, QFrame#FilterBar, QFrame#TableCard {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #1E1E2E, stop:0.6 #202236, stop:1 #1B2235);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #1E1E2E, stop:0.6 #202236, stop:1 #1B2235);
                 border: 1px solid #343752;
                 border-radius: 6px;
             }
@@ -1502,11 +1534,13 @@ class ManajemenProdukPage(QWidget):
                 color: #E2E8F0;
             }
             QPushButton#SegmentBtn:checked {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #3B82F6, stop:1 #0EA5E9);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #3B82F6, stop:1 #0EA5E9);
                 color: #FFFFFF;
             }
             QPushButton#PrimaryActionBtn {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #3B82F6, stop:0.55 #2563EB, stop:1 #06B6D4);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #3B82F6, stop:0.55 #2563EB, stop:1 #06B6D4);
                 color: #FFFFFF;
                 border: none;
                 border-radius: 5px;
@@ -1515,13 +1549,16 @@ class ManajemenProdukPage(QWidget):
                 font-weight: 700;
             }
             QPushButton#PrimaryActionBtn:hover {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #60A5FA, stop:0.55 #3B82F6, stop:1 #22D3EE);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #60A5FA, stop:0.55 #3B82F6, stop:1 #22D3EE);
             }
             QPushButton#PrimaryActionBtn:pressed {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1D4ED8, stop:1 #0891B2);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #1D4ED8, stop:1 #0891B2);
             }
             QPushButton#SecondaryActionBtn {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #2A2D45, stop:1 #202236);
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 #2A2D45, stop:1 #202236);
                 color: #E2E8F0;
                 border: 1px solid #3E4366;
                 border-radius: 5px;
@@ -1530,7 +1567,8 @@ class ManajemenProdukPage(QWidget):
                 font-weight: 600;
             }
             QPushButton#SecondaryActionBtn:hover {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #353959, stop:1 #2A2D46);
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 #353959, stop:1 #2A2D46);
             }
             QPushButton#GhostActionBtn {
                 background-color: transparent;
@@ -1542,7 +1580,8 @@ class ManajemenProdukPage(QWidget):
                 font-weight: 600;
             }
             QPushButton#GhostActionBtn:hover {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #262940, stop:1 #2A2F4A);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #262940, stop:1 #2A2F4A);
                 color: #F1F5F9;
             }
             QLineEdit#FilterInput, QComboBox#FilterCombo {
@@ -1585,7 +1624,8 @@ class ManajemenProdukPage(QWidget):
                 border-bottom: 1px solid #282A40;
             }
             QTableWidget#MasterTable QHeaderView::section {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #272940, stop:1 #202236);
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 #272940, stop:1 #202236);
                 color: #A6B1D1;
                 border: none;
                 border-bottom: 1px solid #383C59;
@@ -1594,7 +1634,8 @@ class ManajemenProdukPage(QWidget):
                 font-weight: 700;
             }
             QFrame#PaginationBar {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #181928, stop:1 #1E2033);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #181928, stop:1 #1E2033);
                 border-top: 1px solid #323652;
                 border-bottom-left-radius: 6px;
                 border-bottom-right-radius: 6px;
@@ -1605,7 +1646,8 @@ class ManajemenProdukPage(QWidget):
                 background: transparent;
             }
             QPushButton#PaginationBtn {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #282B42, stop:1 #202235);
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 #282B42, stop:1 #202235);
                 color: #E2E8F0;
                 border: 1px solid #383C59;
                 border-radius: 4px;
@@ -1613,7 +1655,8 @@ class ManajemenProdukPage(QWidget):
                 font-size: 11px;
             }
             QPushButton#PaginationBtn:hover:enabled {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #343856, stop:1 #2A2D45);
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 #343856, stop:1 #2A2D45);
             }
             QPushButton#PaginationBtn:disabled {
                 color: #585B70;
@@ -1629,7 +1672,8 @@ class ManajemenProdukPage(QWidget):
                 font-weight: 600;
             }
             QPushButton#RowActionEdit:hover {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #3B82F6, stop:1 #06B6D4);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #3B82F6, stop:1 #06B6D4);
                 color: #FFFFFF;
             }
             QPushButton#RowActionStock {
@@ -1642,7 +1686,8 @@ class ManajemenProdukPage(QWidget):
                 font-weight: 600;
             }
             QPushButton#RowActionStock:hover {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #22C55E, stop:1 #10B981);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #22C55E, stop:1 #10B981);
                 color: #0F172A;
             }
             QPushButton#RowActionArchive {
@@ -1655,7 +1700,8 @@ class ManajemenProdukPage(QWidget):
                 font-weight: 600;
             }
             QPushButton#RowActionArchive:hover {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #F59E0B, stop:1 #EA580C);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #F59E0B, stop:1 #EA580C);
                 color: #0F172A;
             }
             """
@@ -1759,7 +1805,7 @@ class ManajemenProdukPage(QWidget):
         )
 
     def _emit_filter_state(self) -> None:
-        """Memancarkan sinyal perubahan filter bila tidak dalam proses update internal."""
+        """Memancarkan perubahan filter bila tidak sedang memperbarui state."""
         if self._is_updating_filters:
             return
         self.filter_changed.emit(self.get_filter_state())
@@ -1839,13 +1885,15 @@ class ManajemenProdukPage(QWidget):
             badge.setStyleSheet(
                 "background-color: rgba(34, 197, 94, 0.16); color: #4ADE80; "
                 "border: 1px solid rgba(34, 197, 94, 0.30); "
-                "border-radius: 3px; padding: 1px 6px; font-size: 10px; font-weight: 700;"
+                "border-radius: 3px; padding: 1px 6px; font-size: 10px; "
+                "font-weight: 700;"
             )
         else:
             badge.setStyleSheet(
                 "background-color: rgba(148, 163, 184, 0.16); color: #94A3B8; "
                 "border: 1px solid rgba(148, 163, 184, 0.28); "
-                "border-radius: 3px; padding: 1px 6px; font-size: 10px; font-weight: 700;"
+                "border-radius: 3px; padding: 1px 6px; font-size: 10px; "
+                "font-weight: 700;"
             )
         layout.addWidget(badge)
         return container
