@@ -2060,6 +2060,10 @@ class PengeluaranPage(QWidget):
         self.setObjectName("PengeluaranPage")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._is_busy: bool = False
+        self._status_timer = QTimer(self)
+        self._status_timer.setSingleShot(True)
+        self._status_timer.setInterval(10000)
+        self._status_timer.timeout.connect(self._hide_status)
 
         self._setup_ui()
         self._apply_styles()
@@ -2616,6 +2620,16 @@ class PengeluaranPage(QWidget):
         else:
             self.void_btn.setEnabled(False)
 
+    def _show_status(self) -> None:
+        """Menampilkan label status dan memulai hitungan mundur 15 detik."""
+        self.status_label.setVisible(True)
+        self._status_timer.start()
+
+    def _hide_status(self) -> None:
+        """Menyembunyikan label status setelah durasi tampil berakhir."""
+        self._status_timer.stop()
+        self.status_label.setVisible(False)
+
     def show_success(self, message: str) -> None:
         """Menampilkan pesan sukses sementara pada area status halaman.
 
@@ -2629,7 +2643,7 @@ class PengeluaranPage(QWidget):
             "background-color: rgba(52, 211, 153, 0.12); "
             "border: 1px solid rgba(52, 211, 153, 0.5); }"
         )
-        self.status_label.setVisible(True)
+        self._show_status()
 
     def show_error(self, message: str) -> None:
         """Menampilkan pesan error sementara pada area status halaman.
@@ -2644,7 +2658,7 @@ class PengeluaranPage(QWidget):
             "background-color: rgba(248, 113, 113, 0.12); "
             "border: 1px solid rgba(248, 113, 113, 0.5); }"
         )
-        self.status_label.setVisible(True)
+        self._show_status()
 
     def _update_empty_state(self) -> None:
         """Menampilkan tabel atau state kosong berdasarkan keberadaan data."""

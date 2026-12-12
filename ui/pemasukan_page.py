@@ -2327,6 +2327,10 @@ class PemasukanPage(QWidget):
         self.setObjectName("PemasukanPage")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._is_busy = False
+        self._status_timer = QTimer(self)
+        self._status_timer.setSingleShot(True)
+        self._status_timer.setInterval(10000)
+        self._status_timer.timeout.connect(self._hide_status)
 
         self._apply_palette()
         self._setup_ui()
@@ -2584,7 +2588,7 @@ class PemasukanPage(QWidget):
 
     def _on_form_clear_requested(self) -> None:
         """Menangani permintaan bersih dari form dengan menyegarkan tampilan."""
-        self.status_label.setVisible(False)
+        self._hide_status()
 
     def _on_filter_changed(self, filter_data: IncomeFilter) -> None:
         """Meneruskan perubahan filter dari widget filter ke backend.
@@ -2742,6 +2746,16 @@ class PemasukanPage(QWidget):
         self.refresh_btn.setEnabled(not is_busy)
         self._update_void_button_state()
 
+    def _show_status(self) -> None:
+        """Menampilkan label status dan memulai hitungan mundur 15 detik."""
+        self.status_label.setVisible(True)
+        self._status_timer.start()
+
+    def _hide_status(self) -> None:
+        """Menyembunyikan label status setelah durasi tampil berakhir."""
+        self._status_timer.stop()
+        self.status_label.setVisible(False)
+
     def show_success(self, message: str) -> None:
         """Menampilkan pesan sukses pada label status halaman.
 
@@ -2755,7 +2769,7 @@ class PemasukanPage(QWidget):
             "background-color: rgba(52, 211, 153, 0.12); "
             "border: 1px solid rgba(52, 211, 153, 0.5); }"
         )
-        self.status_label.setVisible(True)
+        self._show_status()
 
     def show_error(self, message: str) -> None:
         """Menampilkan pesan error pada label status halaman.
@@ -2770,7 +2784,7 @@ class PemasukanPage(QWidget):
             "background-color: rgba(248, 113, 113, 0.12); "
             "border: 1px solid rgba(248, 113, 113, 0.5); }"
         )
-        self.status_label.setVisible(True)
+        self._show_status()
 
     def set_empty_state(self) -> None:
         """Mengosongkan kartu ringkasan, tabel, status filter, dan status pesan."""
@@ -2779,7 +2793,7 @@ class PemasukanPage(QWidget):
         self.filter_status_label.clear()
         self.filter_status_label.setVisible(False)
         self.status_label.clear()
-        self.status_label.setVisible(False)
+        self._hide_status()
         self.stack.setCurrentIndex(1)
 
     def _update_empty_state(self) -> None:
