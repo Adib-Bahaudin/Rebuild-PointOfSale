@@ -235,7 +235,9 @@ class PrinterDetector:
             "Standar": 1,
             "Virtual": 2,
         }
-        detected.sort(key=lambda item: (priority_order[item.category], item.name.lower()))
+        detected.sort(
+            key=lambda item: (priority_order[item.category], item.name.lower())
+        )
         return detected
 
     def get_thermal_printers(self) -> list[PrinterInfo]:

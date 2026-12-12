@@ -208,7 +208,9 @@ class DialogUpdateWajib(CustomDialog):
         return label
 
     @staticmethod
-    def _glow(color: str, blur: int = 28, alpha: int = 150) -> QGraphicsDropShadowEffect:
+    def _glow(
+        color: str, blur: int = 28, alpha: int = 150
+    ) -> QGraphicsDropShadowEffect:
         """Membuat efek glow neon.
 
         Args:
@@ -251,9 +253,7 @@ class DialogUpdateWajib(CustomDialog):
         header_text_col.setSpacing(8)
 
         badge_text = (
-            "VERSI TERTINGGAL JAUH"
-            if self._is_manual_mode
-            else "PEMBARUAN WAJIB"
+            "VERSI TERTINGGAL JAUH" if self._is_manual_mode else "PEMBARUAN WAJIB"
         )
         badge_container = QFrame(content)
         badge_container.setObjectName(

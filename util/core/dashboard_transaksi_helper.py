@@ -130,7 +130,9 @@ class DashboardTransaksiHelper(QObject):
 
     def _setup_connections(self) -> None:
         """Menghubungkan sinyal controller, printer asinkron, dan navigasi dashboard."""
-        self.controller.transaction_completed.connect(self._handle_transaction_completed)
+        self.controller.transaction_completed.connect(
+            self._handle_transaction_completed
+        )
         self.controller.transaction_failed.connect(self._handle_transaction_failed)
         self.async_printer.print_succeeded.connect(self._handle_receipt_printed)
         self.async_printer.print_failed.connect(self._handle_receipt_print_failed)
@@ -160,9 +162,7 @@ class DashboardTransaksiHelper(QObject):
         config_changed = self._last_default_print_receipt != default_enabled
         self._last_default_print_receipt = default_enabled
         should_apply = (
-            force_apply
-            or config_changed
-            or not self.dashboard.get_cart_items()
+            force_apply or config_changed or not self.dashboard.get_cart_items()
         )
         self.dashboard.set_default_print_receipt(
             default_enabled=default_enabled,

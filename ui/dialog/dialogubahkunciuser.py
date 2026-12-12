@@ -697,9 +697,7 @@ class DialogUbahKunciUser(CustomDialog):
         confirm_key = self._confirm_key_input.text().strip()
 
         if len(new_key) < MIN_ACCESS_KEY_LENGTH:
-            self._show_error(
-                f"Kunci akses minimal {MIN_ACCESS_KEY_LENGTH} karakter."
-            )
+            self._show_error(f"Kunci akses minimal {MIN_ACCESS_KEY_LENGTH} karakter.")
             self._new_key_input.setFocus()
             return
 

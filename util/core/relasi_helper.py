@@ -87,9 +87,15 @@ def _normalize_relation_type(raw_type: str) -> RelationType:
 
 def _to_filter_dto(state: RelationFilterState) -> RelationFilterDTO:
     """Mengonversi state filter UI menjadi RelationFilterDTO untuk backend."""
-    status_val = state.status_filter if state.status_filter in _VALID_STATUS_FILTERS else "active"
+    status_val = (
+        state.status_filter
+        if state.status_filter in _VALID_STATUS_FILTERS
+        else "active"
+    )
     billing_val = (
-        state.billing_filter if state.billing_filter in _VALID_BILLING_FILTERS else "all"
+        state.billing_filter
+        if state.billing_filter in _VALID_BILLING_FILTERS
+        else "all"
     )
     sort_val = state.sort_by if state.sort_by in _VALID_SORT_BY else "name_asc"
     return RelationFilterDTO(
@@ -147,7 +153,9 @@ class _InvoiceSelectorDialog(CustomDialog):
     ) -> None:
         super().__init__(parent, titlebar_config=_SELECTOR_TITLEBAR)
         self._invoices = unpaid_invoices
-        entity = "Piutang Pelanggan" if relation_type == "customer" else "Hutang Supplier"
+        entity = (
+            "Piutang Pelanggan" if relation_type == "customer" else "Hutang Supplier"
+        )
         self.setWindowTitle(f"Pilih Nota {entity} - {profile.name}")
         self.setMinimumWidth(460)
         self.content_widget.setStyleSheet(
@@ -753,7 +761,9 @@ class RelasiHelper(QObject):
             self._report_error("Gagal Memeriksa Status", str(exc))
             return
         except Exception as exc:
-            logger.exception("Gagal memeriksa dampak arsip %s (id=%d)", mode, relation_id)
+            logger.exception(
+                "Gagal memeriksa dampak arsip %s (id=%d)", mode, relation_id
+            )
             self._report_error("Kesalahan Database", str(exc))
             return
 

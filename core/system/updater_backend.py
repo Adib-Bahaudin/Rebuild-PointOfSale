@@ -479,7 +479,9 @@ class UpdateCheckWorker(QThread):
 
             update_info = check_method()
             if update_info is None:
-                logger.info("Aplikasi sudah menggunakan versi terbaru (%s).", APP_VERSION)
+                logger.info(
+                    "Aplikasi sudah menggunakan versi terbaru (%s).", APP_VERSION
+                )
                 self.check_finished.emit(
                     UpdateCheckResult(
                         status=UpdateStatus.UP_TO_DATE,
@@ -681,7 +683,9 @@ class UpdateDownloadWorker(QThread):
         if self._smoothed_speed <= 0.0:
             self._smoothed_speed = instant_speed
         else:
-            self._smoothed_speed = (0.35 * instant_speed) + (0.65 * self._smoothed_speed)
+            self._smoothed_speed = (0.35 * instant_speed) + (
+                0.65 * self._smoothed_speed
+            )
 
         self._last_sample_time = now
         self._last_sample_bytes = downloaded_bytes
@@ -754,8 +758,7 @@ class UpdateDownloadWorker(QThread):
             packages_dir: Direktori packages lokal Velopack.
         """
         asset_bytes = [
-            self._read_asset_bytes(packages_dir, asset)
-            for asset in self._active_assets
+            self._read_asset_bytes(packages_dir, asset) for asset in self._active_assets
         ]
         downloaded = sum(asset_bytes)
         total = self._active_total_bytes
@@ -816,9 +819,7 @@ class UpdateDownloadWorker(QThread):
         full_asset = self._plan.full_asset
         if full_asset is None:
             self._emit_snapshot_locked(
-                percent=max(
-                    self._last_emitted_percent, _DOWNLOAD_PHASE_END_PERCENT
-                ),
+                percent=max(self._last_emitted_percent, _DOWNLOAD_PHASE_END_PERCENT),
                 downloaded_bytes=self._last_emitted_bytes,
                 total_bytes=self._active_total_bytes,
                 phase="patching",
@@ -837,9 +838,7 @@ class UpdateDownloadWorker(QThread):
             percent = min(99, percent)
             total_bytes = total
         else:
-            percent = max(
-                self._last_emitted_percent, _DOWNLOAD_PHASE_END_PERCENT + 1
-            )
+            percent = max(self._last_emitted_percent, _DOWNLOAD_PHASE_END_PERCENT + 1)
             total_bytes = self._active_total_bytes
 
         self._observed_disk_progress = True
@@ -938,9 +937,7 @@ class UpdateDownloadWorker(QThread):
 
             if raw_clamped >= 100:
                 full_asset = self._plan.full_asset
-                final_total = (
-                    full_asset.size_bytes if full_asset is not None else total
-                )
+                final_total = full_asset.size_bytes if full_asset is not None else total
                 final_downloaded = (
                     final_total if final_total > 0 else self._last_emitted_bytes
                 )
@@ -958,14 +955,11 @@ class UpdateDownloadWorker(QThread):
 
             phase = (
                 "patching"
-                if self._plan.uses_delta
-                and raw_clamped >= _DOWNLOAD_PHASE_END_PERCENT
+                if self._plan.uses_delta and raw_clamped >= _DOWNLOAD_PHASE_END_PERCENT
                 else "downloading"
             )
             monotonic_percent = max(self._last_emitted_percent, raw_clamped)
-            estimated_bytes = (
-                int((total * monotonic_percent) / 100) if total > 0 else 0
-            )
+            estimated_bytes = int((total * monotonic_percent) / 100) if total > 0 else 0
             speed = (
                 self._compute_speed_locked(estimated_bytes, time.monotonic())
                 if estimated_bytes > 0 and phase == "downloading"

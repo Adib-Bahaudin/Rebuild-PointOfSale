@@ -204,12 +204,8 @@ class PengaturanUserController(QObject):
         self._page.reset_user_key_requested.connect(
             self._handle_reset_user_key_requested
         )
-        self._page.toggle_user_status_requested.connect(
-            self.submit_toggle_user_status
-        )
-        self._page.delete_user_requested.connect(
-            self._handle_delete_user_requested
-        )
+        self._page.toggle_user_status_requested.connect(self.submit_toggle_user_status)
+        self._page.delete_user_requested.connect(self._handle_delete_user_requested)
         self._page.refresh_users_requested.connect(self.refresh_users)
 
         self._page.backup_database_requested.connect(
@@ -314,8 +310,7 @@ class PengaturanUserController(QObject):
         if not self._is_authorized:
             return
         logs = [
-            _to_login_log_record(item)
-            for item in self._user_backend.get_login_logs()
+            _to_login_log_record(item) for item in self._user_backend.get_login_logs()
         ]
         self._page.set_login_logs(logs)
 
@@ -632,11 +627,7 @@ class PengaturanUserController(QObject):
         if not isinstance(result, BackupRestoreResult):
             return
 
-        title = (
-            "Backup Database"
-            if operation == "backup"
-            else "Restore Database"
-        )
+        title = "Backup Database" if operation == "backup" else "Restore Database"
         self._notify(title, result.message, is_success=result.is_success)
 
         if operation == "restore" and result.is_success:

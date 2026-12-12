@@ -334,6 +334,7 @@ def format_payment_method_label(
         return "QRIS"
     return method_clean
 
+
 def format_payment_status_label(payment_status: str) -> str:
     """Mengonversi kode status pembayaran database menjadi label bahasa Indonesia.
 
@@ -348,6 +349,7 @@ def format_payment_status_label(payment_status: str) -> str:
     if payment_status.strip().upper() == "PAID":
         return "Lunas"
     return "Belum Lunas"
+
 
 def parse_iso_date(raw_date: str, fallback: date) -> date:
     """Mengurai string tanggal ISO (YYYY-MM-DD) secara aman dengan nilai cadangan.
@@ -1012,9 +1014,7 @@ class RiwayatRepository:
             current_status = str(sale_row["payment_status"] or "").strip().upper()
             remaining_amount = int(sale_row["remaining_amount"] or 0)
             if current_status == "PAID" or remaining_amount <= 0:
-                raise ValueError(
-                    f"Transaksi '{clean_invoice}' sudah berstatus lunas."
-                )
+                raise ValueError(f"Transaksi '{clean_invoice}' sudah berstatus lunas.")
 
             sale_id = int(sale_row["id"])
             applied_amount = min(int(tendered_amount), remaining_amount)
@@ -1309,9 +1309,7 @@ class RiwayatBackend(QObject):
         self._page.detail_requested.connect(self._on_detail_requested)
         self._page.print_requested.connect(self._on_print_requested)
         self._page.export_excel_requested.connect(self.export_excel)
-        self._page.filter_bar.custom_date_changed.connect(
-            self._on_custom_date_changed
-        )
+        self._page.filter_bar.custom_date_changed.connect(self._on_custom_date_changed)
         self._search_timer.timeout.connect(self._on_search_timeout)
 
     def refresh(self) -> None:

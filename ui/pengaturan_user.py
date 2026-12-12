@@ -101,13 +101,13 @@ SVG_SHIELD_LOCK = (
 
 SVG_LOCKED_EMBLEM = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">'
-    '<defs>'
+    "<defs>"
     '<linearGradient id="lockGrad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">'
     '<stop offset="0%" stop-color="#A855F7"/>'
     '<stop offset="50%" stop-color="#EC4899"/>'
     '<stop offset="100%" stop-color="#F59E0B"/>'
-    '</linearGradient>'
-    '</defs>'
+    "</linearGradient>"
+    "</defs>"
     '<rect x="6" y="6" width="52" height="52" rx="16" fill="#0B1325" stroke="url(#lockGrad)" stroke-width="2.2"/>'
     '<rect x="20" y="29" width="24" height="18" rx="4" fill="url(#lockGrad)" fill-opacity="0.18" stroke="url(#lockGrad)" stroke-width="2"/>'
     '<path d="M24 29v-5a8 8 0 0 1 16 0v5" stroke="url(#lockGrad)" stroke-width="2.2" stroke-linecap="round"/>'
@@ -743,9 +743,7 @@ class UserManagementPanel(QWidget):
             build_svg_icon(SVG_POWER_TOGGLE, color="#34D399", size=15)
         )
         self._delete_button.setObjectName("dangerButton")
-        self._delete_button.setIcon(
-            build_svg_icon(SVG_TRASH, color="#FB7185", size=15)
-        )
+        self._delete_button.setIcon(build_svg_icon(SVG_TRASH, color="#FB7185", size=15))
 
         for button in (
             self._add_button,
@@ -787,15 +785,9 @@ class UserManagementPanel(QWidget):
                 "Diperbarui Pada",
             ]
         )
-        self._table.setSelectionBehavior(
-            QAbstractItemView.SelectionBehavior.SelectRows
-        )
-        self._table.setSelectionMode(
-            QAbstractItemView.SelectionMode.SingleSelection
-        )
-        self._table.setEditTriggers(
-            QAbstractItemView.EditTrigger.NoEditTriggers
-        )
+        self._table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self._table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._table.setAlternatingRowColors(True)
         self._table.setShowGrid(False)
         self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -1251,12 +1243,8 @@ class SecuritySettingsPanel(QWidget):
 
         self._failed_attempts_value.setText(str(status.failed_attempts))
         self._lock_count_value.setText(str(status.lock_count))
-        self._locked_until_value.setText(
-            _format_unix_timestamp(status.locked_until)
-        )
-        self._last_failed_value.setText(
-            _format_unix_timestamp(status.last_failed_at)
-        )
+        self._locked_until_value.setText(_format_unix_timestamp(status.locked_until))
+        self._last_failed_value.setText(_format_unix_timestamp(status.last_failed_at))
 
         self._lock_state_badge.setText("TERKUNCI" if is_locked else "AMAN")
         self._lock_state_badge.setProperty(
@@ -1341,9 +1329,7 @@ class LoginLogsPanel(QWidget):
         self._clear_button.setObjectName("dangerButton")
         self._clear_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._clear_button.setMinimumHeight(38)
-        self._clear_button.setIcon(
-            build_svg_icon(SVG_TRASH, color="#FB7185", size=15)
-        )
+        self._clear_button.setIcon(build_svg_icon(SVG_TRASH, color="#FB7185", size=15))
         self._clear_button.setIconSize(QSize(15, 15))
 
         toolbar_layout.addWidget(self._status_filter)
@@ -1363,15 +1349,9 @@ class LoginLogsPanel(QWidget):
         self._table.setHorizontalHeaderLabels(
             ["ID Log", "Pengguna", "Status", "Waktu Percobaan"]
         )
-        self._table.setSelectionBehavior(
-            QAbstractItemView.SelectionBehavior.SelectRows
-        )
-        self._table.setSelectionMode(
-            QAbstractItemView.SelectionMode.SingleSelection
-        )
-        self._table.setEditTriggers(
-            QAbstractItemView.EditTrigger.NoEditTriggers
-        )
+        self._table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self._table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._table.setAlternatingRowColors(True)
         self._table.setShowGrid(False)
 
@@ -1410,8 +1390,7 @@ class LoginLogsPanel(QWidget):
         visible_logs = [
             entry
             for entry in self._all_logs
-            if selected_status == "ALL"
-            or entry.status.upper() == selected_status
+            if selected_status == "ALL" or entry.status.upper() == selected_status
         ]
 
         self._table.setRowCount(len(visible_logs))
@@ -1609,7 +1588,9 @@ class PengaturanUserPage(QWidget):
         header_emblem.setFixedSize(QSize(46, 46))
         header_emblem.setAlignment(Qt.AlignmentFlag.AlignCenter)
         header_emblem.setPixmap(
-            render_svg_pixmap(SVG_HEADER_SETTINGS.replace("{color}", "#FFFFFF"), size=24)
+            render_svg_pixmap(
+                SVG_HEADER_SETTINGS.replace("{color}", "#FFFFFF"), size=24
+            )
         )
         header_emblem.setStyleSheet(
             """
@@ -1722,18 +1703,12 @@ class PengaturanUserPage(QWidget):
 
         self._user_panel.add_user_requested.connect(self.add_user_requested)
         self._user_panel.edit_user_requested.connect(self.edit_user_requested)
-        self._user_panel.reset_user_key_requested.connect(
-            self.reset_user_key_requested
-        )
+        self._user_panel.reset_user_key_requested.connect(self.reset_user_key_requested)
         self._user_panel.toggle_user_status_requested.connect(
             self.toggle_user_status_requested
         )
-        self._user_panel.delete_user_requested.connect(
-            self.delete_user_requested
-        )
-        self._user_panel.refresh_users_requested.connect(
-            self.refresh_users_requested
-        )
+        self._user_panel.delete_user_requested.connect(self.delete_user_requested)
+        self._user_panel.refresh_users_requested.connect(self.refresh_users_requested)
 
         self._security_panel.save_security_settings_requested.connect(
             self.save_security_settings_requested
@@ -1742,9 +1717,7 @@ class PengaturanUserPage(QWidget):
             self.reset_lockout_requested
         )
 
-        self._logs_panel.refresh_logs_requested.connect(
-            self.refresh_logs_requested
-        )
+        self._logs_panel.refresh_logs_requested.connect(self.refresh_logs_requested)
         self._logs_panel.clear_logs_requested.connect(self.clear_logs_requested)
 
     def paintEvent(self, event: QPaintEvent) -> None:

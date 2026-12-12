@@ -251,7 +251,9 @@ class _CustomTitleBar(QFrame):
             self._close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             if not close_symbol:
                 color = QColor(close_btn_text_color).name()
-                self._close_btn.setIcon(QIcon(_svg_pixmap(_line_svg("close", color), 14)))
+                self._close_btn.setIcon(
+                    QIcon(_svg_pixmap(_line_svg("close", color), 14))
+                )
                 self._close_btn.setIconSize(QSize(14, 14))
 
         self._close_btn.clicked.connect(self._dialog.reject)
@@ -317,7 +319,8 @@ class _CustomTitleBar(QFrame):
         """Memulai proses geser jendela saat tombol kiri mouse ditekan pada title bar."""
         if event.button() == Qt.MouseButton.LeftButton:
             self._drag_offset = (
-                event.globalPosition().toPoint() - self._dialog.frameGeometry().topLeft()
+                event.globalPosition().toPoint()
+                - self._dialog.frameGeometry().topLeft()
             )
             event.accept()
             return
@@ -764,7 +767,9 @@ class CustomInputDialog(QDialog):
         ok_button = button_box.button(QDialogButtonBox.StandardButton.Ok)
         if ok_button is not None:
             ok_button.setObjectName("InputOkButton")
-            ok_button.setIcon(QIcon(_svg_pixmap(_line_svg("check", "#11111B", 3.2), 14)))
+            ok_button.setIcon(
+                QIcon(_svg_pixmap(_line_svg("check", "#11111B", 3.2), 14))
+            )
 
         cancel_button = button_box.button(QDialogButtonBox.StandardButton.Cancel)
         if cancel_button is not None:

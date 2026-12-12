@@ -16,7 +16,6 @@ def has_vault_key(vault_path: Path | None = None) -> bool:
         True jika file brankas ada dan merupakan file valid, False jika belum.
     """
 
-
 def open_encrypted_connection(
     db_path: Path,
     *,
@@ -34,7 +33,6 @@ def open_encrypted_connection(
     Returns:
         Objek koneksi database terenkripsi yang telah terverifikasi.
     """
-
 
 def export_connection_to_local_db(
     source_conn: sqlcipher.Connection,

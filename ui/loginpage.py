@@ -42,19 +42,19 @@ from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
 SVG_BRAND_SHIELD = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">'
-    '<defs>'
+    "<defs>"
     '<linearGradient id="bgGrad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">'
     '<stop offset="0%" stop-color="#06B6D4"/>'
     '<stop offset="50%" stop-color="#3B82F6"/>'
     '<stop offset="100%" stop-color="#A855F7"/>'
-    '</linearGradient>'
-    '</defs>'
+    "</linearGradient>"
+    "</defs>"
     '<rect x="6" y="6" width="52" height="52" rx="16" fill="#0B1325" stroke="url(#bgGrad)" stroke-width="2.2"/>'
     '<path d="M32 16L45 21.5V31.5C45 40 39.4 46.8 32 49.5C24.6 46.8 19 40 19 31.5V21.5L32 16Z" '
     'fill="url(#bgGrad)" fill-opacity="0.16" stroke="url(#bgGrad)" stroke-width="2" stroke-linejoin="round"/>'
     '<circle cx="32" cy="30" r="3.5" stroke="#38BDF8" stroke-width="2"/>'
     '<path d="M32 33.5V39" stroke="#A855F7" stroke-width="2.2" stroke-linecap="round"/>'
-    '</svg>'
+    "</svg>"
 )
 
 SVG_KEY_INPUT = (
@@ -63,7 +63,7 @@ SVG_KEY_INPUT = (
     '<circle cx="7.5" cy="15.5" r="4.5"/>'
     '<path d="m21 2-9.6 9.6"/>'
     '<path d="m15.5 7.5 3 3L22 7l-3-3"/>'
-    '</svg>'
+    "</svg>"
 )
 
 SVG_EYE_FALLBACK_OPEN = (
@@ -71,7 +71,7 @@ SVG_EYE_FALLBACK_OPEN = (
     'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
     '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>'
     '<circle cx="12" cy="12" r="3"/>'
-    '</svg>'
+    "</svg>"
 )
 
 SVG_EYE_FALLBACK_CLOSED = (
@@ -81,7 +81,7 @@ SVG_EYE_FALLBACK_CLOSED = (
     '<path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>'
     '<path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>'
     '<line x1="2" y1="2" x2="22" y2="22"/>'
-    '</svg>'
+    "</svg>"
 )
 
 SVG_LOGIN_ARROW = (
@@ -90,14 +90,14 @@ SVG_LOGIN_ARROW = (
     '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>'
     '<polyline points="10 17 15 12 10 7"/>'
     '<line x1="15" y1="12" x2="3" y2="12"/>'
-    '</svg>'
+    "</svg>"
 )
 
 SVG_STATUS_PULSE = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none">'
     '<circle cx="8" cy="8" r="6" fill="{color}" fill-opacity="0.28"/>'
     '<circle cx="8" cy="8" r="3" fill="{color}"/>'
-    '</svg>'
+    "</svg>"
 )
 
 SVG_FOOTER_SHIELD = (
@@ -105,7 +105,7 @@ SVG_FOOTER_SHIELD = (
     'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
     '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>'
     '<path d="m9 12 2 2 4-4"/>'
-    '</svg>'
+    "</svg>"
 )
 
 
@@ -237,7 +237,9 @@ class AccessKeyInput(QFrame):
             self.visibility_button.setIconSize(QSize(18, 18))
             self.visibility_button.setText("")
         else:
-            fallback_svg = SVG_EYE_FALLBACK_OPEN if is_pressed else SVG_EYE_FALLBACK_CLOSED
+            fallback_svg = (
+                SVG_EYE_FALLBACK_OPEN if is_pressed else SVG_EYE_FALLBACK_CLOSED
+            )
             self.visibility_button.setIcon(
                 build_svg_icon(fallback_svg, color="#94A3B8", size=17)
             )
@@ -336,8 +338,12 @@ class LoginContent(QFrame):
 
         self._layout.addWidget(self._accent_bar)
         self._layout.addSpacing(4)
-        self._layout.addWidget(self.brand_icon_label, alignment=Qt.AlignmentFlag.AlignCenter)
-        self._layout.addWidget(self._status_pill, alignment=Qt.AlignmentFlag.AlignCenter)
+        self._layout.addWidget(
+            self.brand_icon_label, alignment=Qt.AlignmentFlag.AlignCenter
+        )
+        self._layout.addWidget(
+            self._status_pill, alignment=Qt.AlignmentFlag.AlignCenter
+        )
         self._layout.addWidget(self.title_label)
         self._layout.addWidget(self.subtitle_label)
         self._layout.addSpacing(10)
@@ -529,9 +535,7 @@ class LoginFooter(QWidget):
         )
         shield_icon.setStyleSheet("background: transparent; border: none;")
 
-        self.info_label = QLabel(
-            "Point Of Sale - Gratis Tidak Diperjual Belikan", self
-        )
+        self.info_label = QLabel("Point Of Sale - Gratis Tidak Diperjual Belikan", self)
         self.info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.info_label.setStyleSheet(
             """

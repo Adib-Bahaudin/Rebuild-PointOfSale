@@ -1808,9 +1808,7 @@ class TambahStokController(QObject):
         try:
             current_supplier_id = self.page.supplier_combo.currentData()
             selected_id = (
-                current_supplier_id
-                if isinstance(current_supplier_id, int)
-                else None
+                current_supplier_id if isinstance(current_supplier_id, int) else None
             )
             self.refresh_catalog()
             self.refresh_suppliers(selected_id=selected_id)
@@ -1894,9 +1892,7 @@ class TambahStokController(QObject):
         raw_due = raw.get("due_date")
         due_date = raw_due if isinstance(raw_due, str) and raw_due else None
         raw_ref = raw.get("reference_number")
-        reference_number = (
-            raw_ref if isinstance(raw_ref, str) and raw_ref else None
-        )
+        reference_number = raw_ref if isinstance(raw_ref, str) and raw_ref else None
 
         return {
             "invoice_number": str(raw.get("invoice_number", "")),

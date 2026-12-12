@@ -948,7 +948,9 @@ class InventoryTestingSeeder:
             ).fetchone()[0]
             sku_to_id[item["sku"]] = item_id
 
-            for unit_sym, variant_name, conv_qty, sell_price, is_def in item["variants"]:
+            for unit_sym, variant_name, conv_qty, sell_price, is_def in item[
+                "variants"
+            ]:
                 conn.execute(
                     """
                     INSERT OR IGNORE INTO item_units (
@@ -972,7 +974,9 @@ class InventoryTestingSeeder:
             ).fetchone()[0]
 
             if existing_layers == 0:
-                for idx, (qty, unit_cost, received_at) in enumerate(item["layers"], start=1):
+                for idx, (qty, unit_cost, received_at) in enumerate(
+                    item["layers"], start=1
+                ):
                     conn.execute(
                         """
                         INSERT INTO inventory_layers (

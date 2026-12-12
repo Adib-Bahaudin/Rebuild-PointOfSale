@@ -67,8 +67,8 @@ _SVG_STORE = (
     '<path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/>'
     '<path d="M2 7h20"/>'
     '<path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 '
-    '2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 '
-    '12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 '
+    "2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 "
+    "12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 "
     '1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/>'
     "</svg>"
 )
@@ -99,7 +99,7 @@ _SVG_SHIELD_CHECK = (
     'stroke="#34D399" stroke-width="2" stroke-linecap="round" '
     'stroke-linejoin="round">'
     '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 '
-    '13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 '
+    "13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 "
     '3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'
     '<path d="m9 12 2 2 4-4"/>'
     "</svg>"
@@ -919,7 +919,9 @@ class _PaymentProgressBar(QWidget):
 
         fill_w = track_rect.width() * self._ratio
         if fill_w > 1.0:
-            fill_rect = QRectF(0.0, 0.0, max(fill_w, track_rect.height()), track_rect.height())
+            fill_rect = QRectF(
+                0.0, 0.0, max(fill_w, track_rect.height()), track_rect.height()
+            )
             gradient = QLinearGradient(fill_rect.topLeft(), fill_rect.topRight())
             if self._state == "invalid":
                 gradient.setColorAt(0.0, QColor("#E11D48"))
@@ -1091,7 +1093,9 @@ class PurchasePaymentDialog(CustomDialog):
             card_object_name="metricCardTotal",
             svg_markup=_SVG_RECEIPT,
             caption="Total Nota",
-            value_label=QLabel(format_rupiah(self._bundle["total"]), self.content_widget),
+            value_label=QLabel(
+                format_rupiah(self._bundle["total"]), self.content_widget
+            ),
             value_object_name="metricValueTotal",
         )
         remaining_card = self._create_metric_card(
@@ -1212,7 +1216,9 @@ class PurchasePaymentDialog(CustomDialog):
 
         amount_section = QVBoxLayout()
         amount_section.setSpacing(6)
-        amount_section.addLayout(self._build_field_label("Nominal Bayar", card, required=True))
+        amount_section.addLayout(
+            self._build_field_label("Nominal Bayar", card, required=True)
+        )
 
         amount_row = QHBoxLayout()
         amount_row.setContentsMargins(0, 0, 0, 0)
@@ -1379,7 +1385,9 @@ class PurchasePaymentDialog(CustomDialog):
         if amount <= 0 or amount > self._remaining:
             state = "invalid"
             self._after_value_label.setText(
-                "Melebihi Hutang" if amount > self._remaining else format_rupiah(self._remaining)
+                "Melebihi Hutang"
+                if amount > self._remaining
+                else format_rupiah(self._remaining)
             )
             self._progress_percent_label.setText(f"{percent}%")
             self._status_icon_label.setPixmap(render_svg_pixmap(_SVG_STATUS_WARN, 16))
@@ -1395,7 +1403,9 @@ class PurchasePaymentDialog(CustomDialog):
             after_amount = self._remaining - amount
             self._after_value_label.setText(format_rupiah(after_amount))
             self._progress_percent_label.setText(f"{percent}% dari sisa")
-            self._status_icon_label.setPixmap(render_svg_pixmap(_SVG_STATUS_PARTIAL, 16))
+            self._status_icon_label.setPixmap(
+                render_svg_pixmap(_SVG_STATUS_PARTIAL, 16)
+            )
             self._status_text_label.setText("Pembayaran Cicilan")
 
         self._progress_bar.set_progress(ratio, state)

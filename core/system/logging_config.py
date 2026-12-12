@@ -24,10 +24,21 @@ from typing import Final
 
 from config import IS_DEV, LOGS_DIR
 
-_SENSITIVE_PATTERNS: Final[frozenset[str]] = frozenset({
-    "password", "passwd", "secret", "token", "api_key", "apikey",
-    "access_key", "key_hash", "key_salt", "authorization", "credential",
-})
+_SENSITIVE_PATTERNS: Final[frozenset[str]] = frozenset(
+    {
+        "password",
+        "passwd",
+        "secret",
+        "token",
+        "api_key",
+        "apikey",
+        "access_key",
+        "key_hash",
+        "key_salt",
+        "authorization",
+        "credential",
+    }
+)
 
 _TEXT_FORMAT: Final[str] = (
     "%(asctime)s | %(levelname)-8s | %(name)s.%(funcName)s:%(lineno)d | %(message)s"
@@ -74,9 +85,7 @@ class _JSONFormatter(logging.Formatter):
             str: String JSON satu baris yang merepresentasikan record log.
         """
         log_entry = {
-            "timestamp": datetime.fromtimestamp(
-                record.created, tz=UTC
-            ).isoformat(),
+            "timestamp": datetime.fromtimestamp(record.created, tz=UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
             "module": record.module,

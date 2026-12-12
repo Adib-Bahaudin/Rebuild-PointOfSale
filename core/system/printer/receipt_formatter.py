@@ -291,7 +291,9 @@ class ReceiptFormatter:
         raw = bytearray()
         raw.extend(ESC_INIT)
 
-        def append_center(text: str, bold: bool = False, double_height: bool = False) -> None:
+        def append_center(
+            text: str, bold: bool = False, double_height: bool = False
+        ) -> None:
             self._append_center(
                 plain_lines,
                 raw,

@@ -351,7 +351,9 @@ def format_quantity(qty: int | float, unit: str) -> str:
     return f"{qty_text} {unit}"
 
 
-def compute_nice_scale(max_value: float, tick_count: int = 4) -> tuple[float, list[float]]:
+def compute_nice_scale(
+    max_value: float, tick_count: int = 4
+) -> tuple[float, list[float]]:
     """Menghitung batas atas dan daftar nilai garis bantu sumbu yang proporsional.
 
     Args:
@@ -580,7 +582,9 @@ def _draw_floating_tooltip(
     for label_text, value_text, accent_hex in rows:
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(accent_hex))
-        painter.drawEllipse(QPointF(box_x + pad_x + 4.0, cur_y + line_h / 2.0), 3.2, 3.2)
+        painter.drawEllipse(
+            QPointF(box_x + pad_x + 4.0, cur_y + line_h / 2.0), 3.2, 3.2
+        )
 
         painter.setPen(QColor("#CBD5E1"))
         painter.drawText(
@@ -724,7 +728,9 @@ class StyledDateEdit(QDateEdit):
 
         next_btn = calendar.findChild(QToolButton, "qt_calendar_nextmonth")
         if isinstance(next_btn, QToolButton):
-            next_btn.setIcon(build_svg_icon(SVG_CHEVRON_RIGHT, color="#F8FAFC", size=14))
+            next_btn.setIcon(
+                build_svg_icon(SVG_CHEVRON_RIGHT, color="#F8FAFC", size=14)
+            )
 
     def paintEvent(self, event: QPaintEvent) -> None:
         """Menggambar bidang input tanggal beserta ikon kalender SVG kustom di sisi kanan.
@@ -742,7 +748,9 @@ class StyledDateEdit(QDateEdit):
                 24.0,
                 float(self.height()),
             )
-            icon_color = "#38BDF8" if self.hasFocus() or self.underMouse() else "#94A3B8"
+            icon_color = (
+                "#38BDF8" if self.hasFocus() or self.underMouse() else "#94A3B8"
+            )
             paint_centered_svg(
                 painter,
                 icon_box,
@@ -795,7 +803,9 @@ class MetricCardWidget(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumHeight(106)
         self.setMouseTracking(True)
-        self.setStyleSheet("QFrame#MetricCard { background: transparent; border: none; }")
+        self.setStyleSheet(
+            "QFrame#MetricCard { background: transparent; border: none; }"
+        )
 
         self.title_label = QLabel(title, self)
         self.value_label = QLabel("Rp 0", self)
@@ -961,7 +971,9 @@ class MetricCardWidget(QFrame):
             glow_center = QPointF(rect.right() - 24.0, rect.top() + 24.0)
             radial = QRadialGradient(glow_center, max(rect.width() * 0.62, 110.0))
             radial.setColorAt(0.0, _color_with_alpha(self._accent_start, glow_alpha))
-            radial.setColorAt(0.55, _color_with_alpha(self._accent_end, glow_alpha // 3))
+            radial.setColorAt(
+                0.55, _color_with_alpha(self._accent_end, glow_alpha // 3)
+            )
             radial.setColorAt(1.0, _color_with_alpha(self._accent_end, 0))
             painter.fillRect(rect, QBrush(radial))
 
@@ -1179,7 +1191,9 @@ class FilterHeaderWidget(QFrame):
 
     def _setup_custom_date_controls(self) -> None:
         """Menyusun pasangan input tanggal kustom yang tampil saat preset Kustom aktif."""
-        self._custom_date_container.setStyleSheet("background: transparent; border: none;")
+        self._custom_date_container.setStyleSheet(
+            "background: transparent; border: none;"
+        )
         custom_date_layout = QHBoxLayout(self._custom_date_container)
         custom_date_layout.setContentsMargins(0, 0, 0, 0)
         custom_date_layout.setSpacing(6)
@@ -1388,7 +1402,9 @@ class BaseChartCard(QFrame):
         self._accent_color = accent_color
         self.setObjectName("ChartCard")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.setStyleSheet("QFrame#ChartCard { background: transparent; border: none; }")
+        self.setStyleSheet(
+            "QFrame#ChartCard { background: transparent; border: none; }"
+        )
 
         self._outer_layout = QVBoxLayout(self)
         self._outer_layout.setContentsMargins(16, 14, 16, 14)
@@ -2434,14 +2450,10 @@ class RevenueProfitTrendCanvas(QWidget):
                 x_pos = plot_rect.left() + (idx / (n_points - 1)) * plot_rect.width()
 
             rev_y = plot_rect.bottom() - (
-                (pt.pendapatan / nice_max) * plot_rect.height()
-                if nice_max > 0
-                else 0.0
+                (pt.pendapatan / nice_max) * plot_rect.height() if nice_max > 0 else 0.0
             )
             profit_y = plot_rect.bottom() - (
-                (pt.laba_kotor / nice_max) * plot_rect.height()
-                if nice_max > 0
-                else 0.0
+                (pt.laba_kotor / nice_max) * plot_rect.height() if nice_max > 0 else 0.0
             )
             rev_coords.append(QPointF(x_pos, rev_y))
             profit_coords.append(QPointF(x_pos, profit_y))
@@ -2859,7 +2871,9 @@ class LaporanPenjualanWidget(QWidget):
         """
         self.chart_top_selling.set_data(items)
 
-    def set_service_comparison_data(self, services: list[ServiceComparisonData]) -> None:
+    def set_service_comparison_data(
+        self, services: list[ServiceComparisonData]
+    ) -> None:
         """Memperbarui grafik perbandingan pendapatan jasa periode ini vs sebelumnya.
 
         Args:

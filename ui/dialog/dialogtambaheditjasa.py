@@ -122,12 +122,11 @@ _SVG_TEMPLATE = (
 _ICONS: dict[str, str] = {
     "tool": (
         '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77'
-        'a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91'
+        "a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91"
         'a6 6 0 0 1 7.94-7.94z"/>'
     ),
     "edit_box": (
-        '<path d="M12 20h9"/>'
-        '<path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>'
+        '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>'
     ),
     "info_card": (
         '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10"/>'
@@ -338,7 +337,11 @@ class _ToggleSwitch(QCheckBox):
 
         margin = 3
         knob_d = self._track_h - margin * 2
-        knob_x = track.left() + margin + self._progress * (self._track_w - knob_d - margin * 2)
+        knob_x = (
+            track.left()
+            + margin
+            + self._progress * (self._track_w - knob_d - margin * 2)
+        )
         painter.setBrush(QColor("#FFFFFF") if enabled else QColor("#9399B2"))
         painter.drawEllipse(QRectF(knob_x, y + margin, knob_d, knob_d))
 
@@ -377,8 +380,12 @@ class _HoverIconButton(QPushButton):
             icon_size: Ukuran ikon.
         """
         super().__init__(text, parent)
-        self._icon_normal = _svg_icon(icon_name, normal_color, icon_size, disabled_color=_C.BORDER_HI)
-        self._icon_hover = _svg_icon(icon_name, hover_color, icon_size, disabled_color=_C.BORDER_HI)
+        self._icon_normal = _svg_icon(
+            icon_name, normal_color, icon_size, disabled_color=_C.BORDER_HI
+        )
+        self._icon_hover = _svg_icon(
+            icon_name, hover_color, icon_size, disabled_color=_C.BORDER_HI
+        )
         self.setIcon(self._icon_normal)
         self.setIconSize(QSize(icon_size, icon_size))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -526,12 +533,16 @@ class ServiceFormDialog(CustomDialog):
         badge.setObjectName("HeaderBadgeEdit" if is_edit else "HeaderBadge")
         badge.setFixedSize(44, 44)
         badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        badge.setPixmap(_svg_pixmap("edit_box" if is_edit else "tool", 22, "#FFFFFF", 2.1))
+        badge.setPixmap(
+            _svg_pixmap("edit_box" if is_edit else "tool", 22, "#FFFFFF", 2.1)
+        )
 
         text_col = QVBoxLayout()
         text_col.setContentsMargins(0, 0, 0, 0)
         text_col.setSpacing(2)
-        title = QLabel("Edit Layanan / Jasa" if is_edit else "Tambah Layanan / Jasa Baru", banner)
+        title = QLabel(
+            "Edit Layanan / Jasa" if is_edit else "Tambah Layanan / Jasa Baru", banner
+        )
         title.setObjectName("HeaderTitle")
         subtitle = QLabel(
             "Perbarui identitas, harga, dan komposisi bahan baku layanan."
@@ -543,7 +554,11 @@ class ServiceFormDialog(CustomDialog):
         text_col.addWidget(title)
         text_col.addWidget(subtitle)
 
-        chip_text = f"SKU · {self._edit_data.sku}" if self._edit_data is not None else "JASA BARU"
+        chip_text = (
+            f"SKU · {self._edit_data.sku}"
+            if self._edit_data is not None
+            else "JASA BARU"
+        )
         chip = QLabel(chip_text, banner)
         chip.setObjectName("ModeChipEdit" if is_edit else "ModeChipNew")
 
@@ -552,7 +567,9 @@ class ServiceFormDialog(CustomDialog):
         layout.addWidget(chip, 0, Qt.AlignmentFlag.AlignTop)
         return banner
 
-    def _make_icon_badge(self, parent: QWidget, icon: str, accent: str, size: int = 28) -> QLabel:
+    def _make_icon_badge(
+        self, parent: QWidget, icon: str, accent: str, size: int = 28
+    ) -> QLabel:
         """Membuat lencana ikon persegi membulat dengan warna aksen.
 
         Args:
@@ -627,7 +644,11 @@ class ServiceFormDialog(CustomDialog):
         outer.setSpacing(10)
         outer.addLayout(
             self._build_section_header(
-                card, "info_card", _C.BLUE, "Informasi Layanan", "Identitas dan harga jual layanan di kasir"
+                card,
+                "info_card",
+                _C.BLUE,
+                "Informasi Layanan",
+                "Identitas dan harga jual layanan di kasir",
             )
         )
 
@@ -655,7 +676,9 @@ class ServiceFormDialog(CustomDialog):
         self._price_spin.setPrefix("Rp ")
         self._price_spin.setValue(0)
         self._price_spin.setGroupSeparatorShown(True)
-        self._price_spin.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._price_spin.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
 
         self._active_checkbox.setObjectName("FormCheckbox")
         self._active_checkbox.setChecked(True)
@@ -668,9 +691,7 @@ class ServiceFormDialog(CustomDialog):
         status_layout.addStretch(1)
 
         self._desc_input.setObjectName("FormInput")
-        self._desc_input.setPlaceholderText(
-            "Keterangan atau syarat layanan (opsional)"
-        )
+        self._desc_input.setPlaceholderText("Keterangan atau syarat layanan (opsional)")
         self._desc_input.addAction(
             _svg_icon("note", _C.MUTED), QLineEdit.ActionPosition.LeadingPosition
         )
@@ -728,7 +749,9 @@ class ServiceFormDialog(CustomDialog):
                 "Belum ada data barang fisik yang dapat dijadikan bahan baku."
             )
 
-        header_row.addWidget(self._materials_count_chip, 0, Qt.AlignmentFlag.AlignVCenter)
+        header_row.addWidget(
+            self._materials_count_chip, 0, Qt.AlignmentFlag.AlignVCenter
+        )
         header_row.addWidget(self._add_material_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self._materials_table.setObjectName("MaterialEditTable")
@@ -741,8 +764,12 @@ class ServiceFormDialog(CustomDialog):
         self._materials_table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._materials_table.setShowGrid(False)
         self._materials_table.setMinimumHeight(150)
-        self._materials_table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        self._materials_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._materials_table.setVerticalScrollMode(
+            QAbstractItemView.ScrollMode.ScrollPerPixel
+        )
+        self._materials_table.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
 
         v_header = self._materials_table.verticalHeader()
         if v_header is not None:
@@ -1370,7 +1397,9 @@ class ServiceFormDialog(CustomDialog):
         qty_spin.setDecimals(3)
         qty_spin.setSingleStep(1.0)
         qty_spin.setValue(max(0.001, float(quantity)))
-        qty_spin.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        qty_spin.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
         self._sync_qty_suffix(item_combo, qty_spin)
 
         item_combo.currentIndexChanged.connect(
@@ -1385,7 +1414,9 @@ class ServiceFormDialog(CustomDialog):
         remove_layout = QHBoxLayout(remove_wrap)
         remove_layout.setContentsMargins(2, 2, 2, 2)
         remove_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        remove_btn = _HoverIconButton("trash", _C.PINK, "#FFFFFF", remove_wrap, icon_size=14)
+        remove_btn = _HoverIconButton(
+            "trash", _C.PINK, "#FFFFFF", remove_wrap, icon_size=14
+        )
         remove_btn.setObjectName("RemoveRowBtn")
         remove_btn.setFixedSize(28, 26)
         remove_btn.setToolTip("Hapus bahan baku")
@@ -1397,9 +1428,7 @@ class ServiceFormDialog(CustomDialog):
             remove_btn=remove_btn,
         )
         remove_btn.clicked.connect(
-            lambda _checked=False, target=row_widgets: self._remove_material_row(
-                target
-            )
+            lambda _checked=False, target=row_widgets: self._remove_material_row(target)
         )
 
         self._material_rows.append(row_widgets)

@@ -105,7 +105,11 @@ class ProductSearchCompleter(QObject):
             if not isValid(self._completer):
                 return False
             popup = self._completer.popup()
-            if popup is not None and watched is popup and event.type() == QEvent.Type.Show:
+            if (
+                popup is not None
+                and watched is popup
+                and event.type() == QEvent.Type.Show
+            ):
                 self._schedule_popup_adjust()
         except RuntimeError:
             return False
@@ -155,9 +159,7 @@ class ProductSearchCompleter(QObject):
         visible_rows = min(count, max_fit_rows, self._max_items)
 
         target_h = (
-            (visible_rows * row_h)
-            + (max(0, visible_rows - 1) * spacing)
-            + chrome_h
+            (visible_rows * row_h) + (max(0, visible_rows - 1) * spacing) + chrome_h
         )
         target_w = min(
             max_avail_w,
@@ -310,9 +312,8 @@ class ProductSearchCompleter(QObject):
         cleaned = label_text.strip()
         if not cleaned:
             return None
-        return (
-            self._label_to_product.get(cleaned)
-            or self._label_lower_to_product.get(cleaned.lower())
+        return self._label_to_product.get(cleaned) or self._label_lower_to_product.get(
+            cleaned.lower()
         )
 
     def find_matching_products(

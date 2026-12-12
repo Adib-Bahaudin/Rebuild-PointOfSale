@@ -538,19 +538,23 @@ class LaporanExporter:
             f"{_format_short_date_id(snapshot.date_range.end_date)}"
         )
 
-        top_rows = "".join(
-            f"""
+        top_rows = (
+            "".join(
+                f"""
             <tr>
                 <td>{html.escape(item.nama_item)}</td>
                 <td style="text-align:right;">{html.escape(format_quantity(item.total_qty, item.satuan_dasar))}</td>
                 <td style="text-align:right;">{html.escape(format_rupiah(item.total_omzet))}</td>
             </tr>
             """
-            for item in snapshot.top_items
-        ) or '<tr><td colspan="3" style="text-align:center;color:#64748B;">Tidak ada data item</td></tr>'
+                for item in snapshot.top_items
+            )
+            or '<tr><td colspan="3" style="text-align:center;color:#64748B;">Tidak ada data item</td></tr>'
+        )
 
-        svc_rows = "".join(
-            f"""
+        svc_rows = (
+            "".join(
+                f"""
             <tr>
                 <td>{html.escape(svc.nama_jasa)}</td>
                 <td style="text-align:right;">{html.escape(format_rupiah(svc.pendapatan_periode_ini))}</td>
@@ -558,19 +562,24 @@ class LaporanExporter:
                 <td style="text-align:right;">{svc.persen_perubahan:+.0f}%</td>
             </tr>
             """
-            for svc in snapshot.service_comparisons
-        ) or '<tr><td colspan="4" style="text-align:center;color:#64748B;">Tidak ada data jasa</td></tr>'
+                for svc in snapshot.service_comparisons
+            )
+            or '<tr><td colspan="4" style="text-align:center;color:#64748B;">Tidak ada data jasa</td></tr>'
+        )
 
-        trend_rows = "".join(
-            f"""
+        trend_rows = (
+            "".join(
+                f"""
             <tr>
                 <td>{html.escape(pt.label_periode)}</td>
                 <td style="text-align:right;">{html.escape(format_rupiah(pt.pendapatan))}</td>
                 <td style="text-align:right;">{html.escape(format_rupiah(pt.laba_kotor))}</td>
             </tr>
             """
-            for pt in snapshot.trend_points
-        ) or '<tr><td colspan="3" style="text-align:center;color:#64748B;">Tidak ada data tren</td></tr>'
+                for pt in snapshot.trend_points
+            )
+            or '<tr><td colspan="3" style="text-align:center;color:#64748B;">Tidak ada data tren</td></tr>'
+        )
 
         return f"""
         <html>
@@ -650,40 +659,58 @@ class LaporanExporter:
             ["Total Penjualan", round(snapshot.summary.total_penjualan)],
             ["HPP (FIFO)", round(snapshot.summary.hpp_fifo)],
             ["Laba Kotor", round(snapshot.summary.laba_kotor)],
-            ["Nilai Item dalam Stok (FIFO Real-time)", round(snapshot.summary.nilai_stok_realtime)],
+            [
+                "Nilai Item dalam Stok (FIFO Real-time)",
+                round(snapshot.summary.nilai_stok_realtime),
+            ],
             [],
             ["ITEM PALING LARIS", "Qty Terjual", "Satuan", "Total Omzet (Rp)"],
         ]
         for item in snapshot.top_items:
-            rows.append([
-                item.nama_item,
-                item.total_qty,
-                item.satuan_dasar,
-                round(item.total_omzet),
-            ])
+            rows.append(
+                [
+                    item.nama_item,
+                    item.total_qty,
+                    item.satuan_dasar,
+                    round(item.total_omzet),
+                ]
+            )
 
-        rows.extend([
-            [],
-            ["PENDAPATAN JASA (PoP)", "Periode Ini (Rp)", "Periode Lalu (Rp)", "Perubahan (%)"],
-        ])
+        rows.extend(
+            [
+                [],
+                [
+                    "PENDAPATAN JASA (PoP)",
+                    "Periode Ini (Rp)",
+                    "Periode Lalu (Rp)",
+                    "Perubahan (%)",
+                ],
+            ]
+        )
         for svc in snapshot.service_comparisons:
-            rows.append([
-                svc.nama_jasa,
-                round(svc.pendapatan_periode_ini),
-                round(svc.pendapatan_periode_lalu),
-                round(svc.persen_perubahan, 1),
-            ])
+            rows.append(
+                [
+                    svc.nama_jasa,
+                    round(svc.pendapatan_periode_ini),
+                    round(svc.pendapatan_periode_lalu),
+                    round(svc.persen_perubahan, 1),
+                ]
+            )
 
-        rows.extend([
-            [],
-            ["TREN PENDAPATAN VS LABA KOTOR", "Pendapatan (Rp)", "Laba Kotor (Rp)"],
-        ])
+        rows.extend(
+            [
+                [],
+                ["TREN PENDAPATAN VS LABA KOTOR", "Pendapatan (Rp)", "Laba Kotor (Rp)"],
+            ]
+        )
         for pt in snapshot.trend_points:
-            rows.append([
-                pt.label_periode,
-                round(pt.pendapatan),
-                round(pt.laba_kotor),
-            ])
+            rows.append(
+                [
+                    pt.label_periode,
+                    round(pt.pendapatan),
+                    round(pt.laba_kotor),
+                ]
+            )
         return rows
 
     def _write_with_openpyxl(
@@ -725,7 +752,7 @@ class LaporanExporter:
         sheet_xml = (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            f'<sheetData>{"".join(sheet_rows_xml)}</sheetData>'
+            f"<sheetData>{''.join(sheet_rows_xml)}</sheetData>"
             "</worksheet>"
         )
         workbook_xml = (
@@ -915,7 +942,9 @@ class LaporanBackend(QObject):
             if fmt == "pdf":
                 saved_path = self._exporter.export_pdf(output_path, self._last_snapshot)
             elif fmt == "excel":
-                saved_path = self._exporter.export_excel(output_path, self._last_snapshot)
+                saved_path = self._exporter.export_excel(
+                    output_path, self._last_snapshot
+                )
             else:
                 self.error_occurred.emit(
                     "Format Tidak Didukung",

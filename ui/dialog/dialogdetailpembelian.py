@@ -80,8 +80,7 @@ _ICON_TRUCK = (
     '<circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>'
 )
 _ICON_CALENDAR = (
-    '<rect x="3" y="4" width="18" height="18" rx="2"/>'
-    '<path d="M16 2v4M8 2v4M3 10h18"/>'
+    '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'
 )
 _ICON_CLOCK = '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'
 _ICON_NOTE = (
@@ -98,9 +97,7 @@ _ICON_WALLET = (
     'a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/>'
     '<path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>'
 )
-_ICON_CARD = (
-    '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>'
-)
+_ICON_CARD = '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>'
 _ICON_INBOX = (
     '<path d="M22 12h-6l-2 3h-4l-2-3H2"/>'
     '<path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89'
@@ -490,7 +487,9 @@ class PurchaseDetailDialog(CustomDialog):
         h_head = lines_table.horizontalHeader()
         if h_head is not None:
             for col in (0, 2, 3, 4, 5):
-                h_head.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
+                h_head.setSectionResizeMode(
+                    col, QHeaderView.ResizeMode.ResizeToContents
+                )
             h_head.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
 
         sku_font = QFont("Consolas")
@@ -554,7 +553,9 @@ class PurchaseDetailDialog(CustomDialog):
         ph_head = pay_table.horizontalHeader()
         if ph_head is not None:
             for col in (0, 1, 2, 3):
-                ph_head.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
+                ph_head.setSectionResizeMode(
+                    col, QHeaderView.ResizeMode.ResizeToContents
+                )
             ph_head.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
 
         date_icon = build_svg_icon(
@@ -675,7 +676,9 @@ class PurchaseDetailDialog(CustomDialog):
         return pill
 
     @staticmethod
-    def _meta_chip(parent: QWidget, icon: str, color: str, key: str, value: str) -> QFrame:
+    def _meta_chip(
+        parent: QWidget, icon: str, color: str, key: str, value: str
+    ) -> QFrame:
         """Membuat chip informasi kecil berikon untuk header.
 
         Args:
@@ -757,10 +760,14 @@ class PurchaseDetailDialog(CustomDialog):
         meta_row = QHBoxLayout()
         meta_row.setSpacing(6)
         meta_row.addWidget(
-            self._meta_chip(header, _ICON_TRUCK, _TEAL, "Supplier", bundle["supplier_name"])
+            self._meta_chip(
+                header, _ICON_TRUCK, _TEAL, "Supplier", bundle["supplier_name"]
+            )
         )
         meta_row.addWidget(
-            self._meta_chip(header, _ICON_CALENDAR, _BLUE, "Tanggal", bundle["purchase_date"])
+            self._meta_chip(
+                header, _ICON_CALENDAR, _BLUE, "Tanggal", bundle["purchase_date"]
+            )
         )
         due_color = _PEACH if bundle["due_date"] else _OVERLAY1
         meta_row.addWidget(
@@ -776,7 +783,9 @@ class PurchaseDetailDialog(CustomDialog):
         header_layout.addLayout(text_box, 1)
         return header
 
-    def _build_amount_row(self, parent: QWidget, bundle: PurchaseDetailBundle) -> QHBoxLayout:
+    def _build_amount_row(
+        self, parent: QWidget, bundle: PurchaseDetailBundle
+    ) -> QHBoxLayout:
         """Membangun baris kartu nominal dan kartu progres pelunasan.
 
         Args:
@@ -795,7 +804,11 @@ class PurchaseDetailDialog(CustomDialog):
             ("DISKON", format_rupiah(bundle["discount"]), _MAUVE),
             ("TOTAL", format_rupiah(bundle["total"]), _LAVENDER),
             ("DIBAYAR", format_rupiah(bundle["amount_paid"]), _GREEN),
-            ("SISA HUTANG", format_rupiah(remaining), _RED if remaining > 0 else _GREEN),
+            (
+                "SISA HUTANG",
+                format_rupiah(remaining),
+                _RED if remaining > 0 else _GREEN,
+            ),
         )
         for key, value, accent in cards:
             row.addWidget(self._amount_card(parent, key, value, accent), 1)
@@ -882,7 +895,9 @@ class PurchaseDetailDialog(CustomDialog):
         text.setObjectName("noteText")
         text.setTextFormat(Qt.TextFormat.PlainText)
         text.setWordWrap(True)
-        box.addWidget(_icon_label(card, _ICON_NOTE, _YELLOW, 15), 0, Qt.AlignmentFlag.AlignTop)
+        box.addWidget(
+            _icon_label(card, _ICON_NOTE, _YELLOW, 15), 0, Qt.AlignmentFlag.AlignTop
+        )
         box.addWidget(text, 1)
         return card
 

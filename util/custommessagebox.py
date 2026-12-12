@@ -516,7 +516,9 @@ class CustomMessageBox(CustomDialog):
                flags=None, *, titlebar_config=None, fade_in=None,
                fade_duration_ms=None, sound_preset=None)``
         """
-        titlebar_config: DialogTitleBarConfig | None = kwargs.pop("titlebar_config", None)
+        titlebar_config: DialogTitleBarConfig | None = kwargs.pop(
+            "titlebar_config", None
+        )
         fade_in: bool | None = kwargs.pop("fade_in", None)
         fade_duration_ms: int | None = kwargs.pop("fade_duration_ms", None)
         sound_preset: MessageSoundPreset | None = kwargs.pop("sound_preset", None)
@@ -542,7 +544,9 @@ class CustomMessageBox(CustomDialog):
             )
 
         resolved_icon: QMessageBox.Icon = (
-            kw_icon if isinstance(kw_icon, QMessageBox.Icon) else QMessageBox.Icon.NoIcon
+            kw_icon
+            if isinstance(kw_icon, QMessageBox.Icon)
+            else QMessageBox.Icon.NoIcon
         )
         resolved_parent: QWidget | None = kw_parent
 
@@ -1122,7 +1126,10 @@ class CustomMessageBox(CustomDialog):
         Returns:
             Tombol escape yang valid, atau None jika tidak ada tombol tersedia.
         """
-        if self._escape_button is not None and self._escape_button in self._buttons_list:
+        if (
+            self._escape_button is not None
+            and self._escape_button in self._buttons_list
+        ):
             return self._escape_button
 
         preferred_std = (
@@ -1138,7 +1145,10 @@ class CustomMessageBox(CustomDialog):
 
         for btn in self._buttons_list:
             role = self._button_roles.get(btn, QMessageBox.ButtonRole.InvalidRole)
-            if role in (QMessageBox.ButtonRole.RejectRole, QMessageBox.ButtonRole.NoRole):
+            if role in (
+                QMessageBox.ButtonRole.RejectRole,
+                QMessageBox.ButtonRole.NoRole,
+            ):
                 return btn
 
         if len(self._buttons_list) == 1:
@@ -1403,7 +1413,9 @@ class CustomMessageBox(CustomDialog):
         )
         if kwargs:
             unexpected = ", ".join(sorted(kwargs))
-            raise TypeError(f"addButton() got unexpected keyword argument(s): {unexpected}")
+            raise TypeError(
+                f"addButton() got unexpected keyword argument(s): {unexpected}"
+            )
 
         if len(args) > 2:
             raise TypeError(
@@ -1429,7 +1441,9 @@ class CustomMessageBox(CustomDialog):
             existing = self._standard_to_button.get(button_or_text)
             if existing is not None:
                 return existing
-            label = _STANDARD_BUTTON_LABELS.get(button_or_text, button_or_text.name or "OK")
+            label = _STANDARD_BUTTON_LABELS.get(
+                button_or_text, button_or_text.name or "OK"
+            )
             std_role = _STANDARD_BUTTON_ROLES.get(
                 button_or_text,
                 QMessageBox.ButtonRole.AcceptRole,
@@ -1467,9 +1481,7 @@ class CustomMessageBox(CustomDialog):
         """
         if button not in self._buttons_list:
             self._buttons_list.append(button)
-            button.clicked.connect(
-                partial(self._on_action_button_clicked, button)
-            )
+            button.clicked.connect(partial(self._on_action_button_clicked, button))
         self._button_roles[button] = role
         if standard_button is not None and isinstance(button, QPushButton):
             self._button_to_standard[button] = standard_button

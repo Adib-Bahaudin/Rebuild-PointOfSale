@@ -722,7 +722,9 @@ class TransaksiDatabaseInitializer:
                 table_check_after = self.verify_tables(conn)
                 is_ready = len(table_check_after["missing"]) == 0
 
-            logger.info("Proses inisialisasi database transaksi berhasil secara keseluruhan")
+            logger.info(
+                "Proses inisialisasi database transaksi berhasil secara keseluruhan"
+            )
 
             return {
                 "db_path": str(self.db_path.resolve()),

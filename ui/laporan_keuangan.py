@@ -2645,7 +2645,9 @@ class CashFlowTrendChartWidget(BaseFinanceChartCard):
             self.add_toolbar_widget(button)
         legend_bar = QWidget(self)
         legend_bar.setObjectName("LegendBar")
-        legend_bar.setStyleSheet("QWidget#LegendBar { background: transparent; border: none; }")
+        legend_bar.setStyleSheet(
+            "QWidget#LegendBar { background: transparent; border: none; }"
+        )
         legend_bar.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         legend_layout = QHBoxLayout(legend_bar)
         legend_layout.setContentsMargins(0, 0, 0, 0)

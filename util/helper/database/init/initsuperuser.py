@@ -151,9 +151,7 @@ class SuperUserInitializer:
 
                 conn.commit()
                 print("")
-                print(
-                    f"Super User '{name}' berhasil dibuat dan disimpan dengan aman."
-                )
+                print(f"Super User '{name}' berhasil dibuat dan disimpan dengan aman.")
                 print("=============================================\n")
 
         except sqlite3.Error:
@@ -296,9 +294,7 @@ def _verify_superuser_created(resolved_db_path: Path) -> str:
         )
     ) as conn:
         cursor = conn.cursor()
-        cursor.execute(
-            "SELECT name FROM users WHERE role = 'SUPERUSER' LIMIT 1"
-        )
+        cursor.execute("SELECT name FROM users WHERE role = 'SUPERUSER' LIMIT 1")
         row = cursor.fetchone()
 
     if not row or not row[0]:
@@ -419,9 +415,7 @@ def run_superuser_in_cmd(db_path: str | Path | None = None) -> None:
 
         verified_username = _verify_superuser_created(resolved_db_path)
         if not verified_username:
-            logger.error(
-                "Verifikasi gagal: Super User tidak ditemukan di basis data."
-            )
+            logger.error("Verifikasi gagal: Super User tidak ditemukan di basis data.")
             sys.exit(1)
 
         logger.info(

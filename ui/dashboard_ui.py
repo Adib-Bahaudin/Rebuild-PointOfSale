@@ -406,7 +406,9 @@ class ModernToggleCheckBox(QCheckBox):
         track_rect = QRectF(1.0, track_y, track_width, track_height)
 
         if self.isChecked():
-            track_grad = QLinearGradient(0.0, track_y, track_width, track_y + track_height)
+            track_grad = QLinearGradient(
+                0.0, track_y, track_width, track_y + track_height
+            )
             track_grad.setColorAt(0.0, QColor("#10B981"))
             track_grad.setColorAt(1.0, QColor("#06B6D4"))
             painter.setBrush(QBrush(track_grad))
@@ -426,7 +428,11 @@ class ModernToggleCheckBox(QCheckBox):
         painter.setBrush(QBrush(QColor("#F8FAFC")))
         painter.drawEllipse(QRectF(knob_x, knob_y, knob_diameter, knob_diameter))
 
-        text_color = QColor("#34D399") if (self.isChecked() or self.hasFocus()) else QColor("#CBD5E1")
+        text_color = (
+            QColor("#34D399")
+            if (self.isChecked() or self.hasFocus())
+            else QColor("#CBD5E1")
+        )
         painter.setPen(text_color)
         text_rect = QRectF(
             track_width + 10.0,
@@ -434,7 +440,9 @@ class ModernToggleCheckBox(QCheckBox):
             float(self.width()) - (track_width + 10.0),
             float(self.height()),
         )
-        text_option = QTextOption(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        text_option = QTextOption(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         painter.drawText(text_rect, self.text(), text_option)
         painter.end()
 
@@ -521,9 +529,7 @@ class TransactionHeader(QWidget):
         layout.addWidget(pos_icon)
 
         header_title = (
-            "SISIPKAN TRANSAKSI"
-            if self._allow_custom_date
-            else "TRANSAKSI PENJUALAN"
+            "SISIPKAN TRANSAKSI" if self._allow_custom_date else "TRANSAKSI PENJUALAN"
         )
         self.title_label = QLabel(header_title)
         self.title_label.setStyleSheet(
@@ -913,7 +919,9 @@ class ProductSearchPanel(CardWidget):
         )
 
         self.category_combo = ModernComboBox()
-        self.category_combo.addItems(["Semua Produk", "Produk Satuan", "Produk Paket", "Jasa"])
+        self.category_combo.addItems(
+            ["Semua Produk", "Produk Satuan", "Produk Paket", "Jasa"]
+        )
         self.category_combo.setFixedWidth(200)
         self.category_combo.setMinimumHeight(40)
         self.category_combo.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
@@ -1299,7 +1307,9 @@ class CartPanel(CardWidget):
             horizontal_header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
             horizontal_header.setSectionsClickable(False)
             horizontal_header.setHighlightSections(False)
-            horizontal_header.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            horizontal_header.setAttribute(
+                Qt.WidgetAttribute.WA_TransparentForMouseEvents, True
+            )
 
         self.table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
@@ -1356,7 +1366,9 @@ class CartPanel(CardWidget):
             "color: #E2E8F0; font-size: 15px; font-weight: 700; background-color: transparent;"
         )
 
-        empty_hint = QLabel("Ketik nama produk atau scan SKU di atas untuk memulai transaksi.")
+        empty_hint = QLabel(
+            "Ketik nama produk atau scan SKU di atas untuk memulai transaksi."
+        )
         empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         empty_hint.setStyleSheet(
             "color: #64748B; font-size: 12px; background-color: transparent;"
@@ -1412,7 +1424,8 @@ class CartPanel(CardWidget):
     def _create_selectable_label(
         self,
         text: str,
-        alignment: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+        alignment: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignLeft
+        | Qt.AlignmentFlag.AlignVCenter,
         color: str = "#F1F5F9",
         bold: bool = False,
     ) -> QLabel:
@@ -1844,9 +1857,7 @@ class PaymentPanel(CardWidget):
         layout.setSpacing(8)
 
         common_input_style = self._build_input_style()
-        field_label_style = (
-            "color: #CBD5E1; font-size: 12px; font-weight: 600; background-color: transparent;"
-        )
+        field_label_style = "color: #CBD5E1; font-size: 12px; font-weight: 600; background-color: transparent;"
 
         amount_layout = QHBoxLayout()
         amount_layout.setSpacing(8)

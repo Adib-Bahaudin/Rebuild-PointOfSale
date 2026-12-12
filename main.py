@@ -169,9 +169,7 @@ def main() -> int:
     GlobalScrollBarManager(app)
 
     auto_restore_manager = AutoUpdateBackupManager(db_path=DEFAULT_DB_PATH)
-    auto_restore_result = auto_restore_manager.process_post_update_restore(
-        APP_VERSION
-    )
+    auto_restore_result = auto_restore_manager.process_post_update_restore(APP_VERSION)
     if auto_restore_result is not None and not auto_restore_result.is_success:
         CustomMessageBox.critical(
             None,
@@ -262,9 +260,7 @@ def main() -> int:
         result = auth_service.authenticate(key)
 
         if result.is_success and result.user_data is not None:
-            logger.info(
-                "Login berhasil untuk user: %s", result.user_data["name"]
-            )
+            logger.info("Login berhasil untuk user: %s", result.user_data["name"])
 
             user_id = int(result.user_data["id"])
             user_name = result.user_data["name"]

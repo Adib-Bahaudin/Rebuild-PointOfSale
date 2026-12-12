@@ -48,9 +48,7 @@ def create_sqlite_connection(
         db_path.parent.mkdir(parents=True, exist_ok=True)
 
     db_already_has_data = (
-        db_path.exists()
-        and db_path.is_file()
-        and db_path.stat().st_size > 0
+        db_path.exists() and db_path.is_file() and db_path.stat().st_size > 0
     )
     allow_create_key = not require_exists and not db_already_has_data
 

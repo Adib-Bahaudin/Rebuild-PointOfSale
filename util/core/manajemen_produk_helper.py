@@ -200,9 +200,7 @@ class ManajemenProdukHelper(QObject):
         self.backend.open_add_item_dialog.connect(self._handle_open_add_item)
         self.backend.open_edit_item_dialog.connect(self._handle_open_edit_item)
         self.backend.open_add_service_dialog.connect(self._handle_open_add_service)
-        self.backend.open_edit_service_dialog.connect(
-            self._handle_open_edit_service
-        )
+        self.backend.open_edit_service_dialog.connect(self._handle_open_edit_service)
         self.backend.open_stock_adjustment_dialog.connect(
             self._handle_open_stock_adjustment
         )
@@ -373,9 +371,7 @@ class ManajemenProdukHelper(QObject):
             item_id: Primary key barang target.
             records: Daftar catatan StockMovementRecord dari backend.
         """
-        typed_records = [
-            rec for rec in records if isinstance(rec, StockMovementRecord)
-        ]
+        typed_records = [rec for rec in records if isinstance(rec, StockMovementRecord)]
         self.open_stock_card_dialog.emit(item_id, typed_records)
         if self._stock_card_handler is None:
             self._notify_dialog_unregistered("Dialog Kartu Stok")

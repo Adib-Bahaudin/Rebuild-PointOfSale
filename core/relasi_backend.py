@@ -398,9 +398,7 @@ SORT_ORDER_CLAUSES: Final[dict[str, str]] = {
         "LOWER(r.name) ASC"
     ),
     "transaction_desc": (
-        "COALESCE(t.tx_count, 0) DESC, "
-        "COALESCE(t.tx_total, 0) DESC, "
-        "LOWER(r.name) ASC"
+        "COALESCE(t.tx_count, 0) DESC, COALESCE(t.tx_total, 0) DESC, LOWER(r.name) ASC"
     ),
 }
 
@@ -457,11 +455,7 @@ class RelasiBackend:
         Returns:
             Pola LIKE terbungkus wildcard persen dengan karakter khusus ter-escape.
         """
-        escaped = (
-            raw_text.replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
-        )
+        escaped = raw_text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         return f"%{escaped.lower()}%"
 
     @staticmethod
@@ -1181,7 +1175,9 @@ class RelasiBackend:
             RelationNotFoundError: Jika relasi tidak ditemukan.
         """
         if invoice_limit <= 0 or payment_limit <= 0:
-            raise RelationValidationError("Batas jumlah data detail harus lebih dari 0.")
+            raise RelationValidationError(
+                "Batas jumlah data detail harus lebih dari 0."
+            )
 
         spec = self._resolve_spec(relation_type)
         with self._open_connection(write=False) as conn:
@@ -1661,10 +1657,7 @@ class RelasiBackend:
             payment_status_before = str(invoice_row[4])
             tx_status = str(invoice_row[5]).upper()
 
-            if (
-                expected_relation_id is not None
-                and owner_id != expected_relation_id
-            ):
+            if expected_relation_id is not None and owner_id != expected_relation_id:
                 raise RelationConflictError(
                     f"Nota '{invoice_number}' bukan milik {spec.entity_label.lower()} "
                     "yang dipilih."

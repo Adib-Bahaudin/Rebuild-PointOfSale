@@ -71,7 +71,9 @@ class LaporanKeuanganHelper(QObject):
         self.page: LaporanKeuanganPage = page
         self.db_path: Path = Path(db_path) if db_path is not None else DEFAULT_DB_PATH
         self.enable_notifications: bool = enable_notifications
-        self.backend: KeuanganBackend = KeuanganBackend(db_path=self.db_path, parent=self)
+        self.backend: KeuanganBackend = KeuanganBackend(
+            db_path=self.db_path, parent=self
+        )
 
         self.page.filter_changed.connect(self._on_filter_changed)
         self.page.refresh_requested.connect(self.refresh)
@@ -191,8 +193,14 @@ class LaporanKeuanganHelper(QObject):
         self.row_detail_opened.emit(row_data)
 
         direction = row_data["direction"]
-        amount = row_data["amount_in"] if direction == DIRECTION_IN else row_data["amount_out"]
-        source_label = SOURCE_LABELS.get(row_data["source_type"], row_data["source_type"])
+        amount = (
+            row_data["amount_in"]
+            if direction == DIRECTION_IN
+            else row_data["amount_out"]
+        )
+        source_label = SOURCE_LABELS.get(
+            row_data["source_type"], row_data["source_type"]
+        )
         direction_label = DIRECTION_LABELS.get(direction, direction)
         activity_label = ACTIVITY_LABELS.get(
             row_data["activity_type"],

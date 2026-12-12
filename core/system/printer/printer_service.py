@@ -141,12 +141,16 @@ class Win32RawPrinterBackend:
                 try:
                     win32print.EndPagePrinter(handle)
                 except Exception:
-                    logger.debug("Gagal memanggil EndPagePrinter pada %s", cleaned_printer)
+                    logger.debug(
+                        "Gagal memanggil EndPagePrinter pada %s", cleaned_printer
+                    )
             if doc_started:
                 try:
                     win32print.EndDocPrinter(handle)
                 except Exception:
-                    logger.debug("Gagal memanggil EndDocPrinter pada %s", cleaned_printer)
+                    logger.debug(
+                        "Gagal memanggil EndDocPrinter pada %s", cleaned_printer
+                    )
             try:
                 win32print.ClosePrinter(handle)
             except Exception:

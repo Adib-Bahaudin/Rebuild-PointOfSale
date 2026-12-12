@@ -288,15 +288,9 @@ class _FullRowGradientDelegate(QStyledItemDelegate):
         style_option = cast(_ProductStyleOption, option)
         if style_option.state & QStyle.StateFlag.State_Selected:
             view = style_option.widget
-            viewport = (
-                view.viewport()
-                if isinstance(view, QAbstractItemView)
-                else None
-            )
+            viewport = view.viewport() if isinstance(view, QAbstractItemView) else None
             total_width = (
-                viewport.width()
-                if viewport is not None
-                else style_option.rect.right()
+                viewport.width() if viewport is not None else style_option.rect.right()
             )
             grad = QLinearGradient(
                 0,
@@ -992,7 +986,9 @@ class ProductDetailPanel(QFrame):
             f"{detail.category_name} · Satuan dasar: {detail.base_unit_name}"
         )
         desc_text = detail.description.strip()
-        self._item_desc_label.setText(desc_text if desc_text else "Tidak ada deskripsi.")
+        self._item_desc_label.setText(
+            desc_text if desc_text else "Tidak ada deskripsi."
+        )
         self._item_stock_val.setText(detail.total_stock_text)
         self._item_asset_val.setText(detail.total_value_text)
 
@@ -1427,9 +1423,7 @@ class ManajemenProdukPage(QWidget):
         if viewport is None:
             return
         available = viewport.width()
-        other_width = sum(
-            self._items_table.columnWidth(col) for col in (0, 3, 4, 5, 6)
-        )
+        other_width = sum(self._items_table.columnWidth(col) for col in (0, 3, 4, 5, 6))
         remaining = available - other_width
         if remaining > 0:
             name_width = int(remaining * 3 / 5)
@@ -1439,9 +1433,9 @@ class ManajemenProdukPage(QWidget):
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         """Menyesuaikan ulang lebar kolom tabel saat viewport berubah ukuran atau tampil."""
-        if (
-            watched is self._items_table.viewport()
-            and event.type() in (QEvent.Type.Resize, QEvent.Type.Show)
+        if watched is self._items_table.viewport() and event.type() in (
+            QEvent.Type.Resize,
+            QEvent.Type.Show,
         ):
             self._update_items_table_column_widths()
         return super().eventFilter(watched, event)
@@ -1676,9 +1670,7 @@ class ManajemenProdukPage(QWidget):
             lambda _checked=False: self._switch_tab("services")
         )
         self._primary_add_btn.clicked.connect(self._handle_primary_add_clicked)
-        self._stock_opname_btn.clicked.connect(
-            self.adjust_stock_global_requested.emit
-        )
+        self._stock_opname_btn.clicked.connect(self.adjust_stock_global_requested.emit)
         self._master_data_btn.clicked.connect(self.manage_master_requested.emit)
         self._refresh_btn.clicked.connect(self.refresh_requested.emit)
 
@@ -1688,9 +1680,7 @@ class ManajemenProdukPage(QWidget):
         self._status_combo.currentIndexChanged.connect(self._emit_filter_state)
         self._reset_filter_btn.clicked.connect(self._reset_filters)
 
-        self._items_table.itemSelectionChanged.connect(
-            self._handle_item_row_selected
-        )
+        self._items_table.itemSelectionChanged.connect(self._handle_item_row_selected)
         self._services_table.itemSelectionChanged.connect(
             self._handle_service_row_selected
         )
@@ -1698,12 +1688,8 @@ class ManajemenProdukPage(QWidget):
         self._prev_page_btn.clicked.connect(self._go_prev_page)
         self._next_page_btn.clicked.connect(self._go_next_page)
 
-        self._detail_panel.edit_item_requested.connect(
-            self.edit_item_requested.emit
-        )
-        self._detail_panel.stock_card_requested.connect(
-            self.stock_card_requested.emit
-        )
+        self._detail_panel.edit_item_requested.connect(self.edit_item_requested.emit)
+        self._detail_panel.stock_card_requested.connect(self.stock_card_requested.emit)
         self._detail_panel.adjust_stock_requested.connect(
             self.adjust_item_stock_requested.emit
         )
@@ -1736,9 +1722,7 @@ class ManajemenProdukPage(QWidget):
         self._category_combo.setVisible(is_items)
         self._stock_combo.setVisible(is_items)
         self._search_input.setPlaceholderText(
-            "Cari SKU atau nama barang..."
-            if is_items
-            else "Cari SKU atau nama jasa..."
+            "Cari SKU atau nama barang..." if is_items else "Cari SKU atau nama jasa..."
         )
 
         self._detail_panel.clear_detail()
@@ -2044,7 +2028,9 @@ class ManajemenProdukPage(QWidget):
             if " · " in unit_summary:
                 unit_part, variant_part = unit_summary.split(" · ", 1)
                 variant_text = variant_part.lstrip("+").strip()
-                price_text = f"{row.default_price_text}/{unit_part.strip()} ({variant_text})"
+                price_text = (
+                    f"{row.default_price_text}/{unit_part.strip()} ({variant_text})"
+                )
             elif unit_summary:
                 price_text = f"{row.default_price_text}/{unit_summary}"
             else:

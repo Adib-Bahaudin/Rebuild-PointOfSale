@@ -125,7 +125,7 @@ def _build_folder_svg(color: str) -> str:
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
         'fill="none">'
         '<path d="M3 6.5C3 5.4 3.9 4.5 5 4.5H9.4L11.4 6.8H19C20.1 6.8 21 '
-        '7.7 21 8.8V17.5C21 18.6 20.1 19.5 19 19.5H5C3.9 19.5 3 18.6 3 '
+        "7.7 21 8.8V17.5C21 18.6 20.1 19.5 19 19.5H5C3.9 19.5 3 18.6 3 "
         f'17.5V6.5Z" stroke="{color}" stroke-width="1.9" '
         'stroke-linejoin="round"/>'
         "</svg>"
@@ -484,11 +484,7 @@ class DialogBackupRestore(CustomDialog):
         path_header = _create_field_header(
             form_card,
             _build_folder_svg(accent_hex),
-            (
-                "Lokasi File Backup (.bak)"
-                if is_backup
-                else "File Backup Sumber (.bak)"
-            ),
+            ("Lokasi File Backup (.bak)" if is_backup else "File Backup Sumber (.bak)"),
             "ARSIP .BAK",
         )
 
@@ -507,7 +503,9 @@ class DialogBackupRestore(CustomDialog):
 
         self._browse_button.setObjectName("browseButton")
         self._browse_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._browse_button.setIcon(build_svg_icon(_build_folder_svg("#E2E8F0"), size=15))
+        self._browse_button.setIcon(
+            build_svg_icon(_build_folder_svg("#E2E8F0"), size=15)
+        )
         self._browse_button.setIconSize(QSize(15, 15))
         self._browse_button.setMinimumHeight(38)
         self._browse_button.setMinimumWidth(122)
@@ -622,25 +620,13 @@ class DialogBackupRestore(CustomDialog):
         accent_start = "#00F5A0" if is_backup else "#FFB800"
         accent_end = "#00D9F5" if is_backup else "#FF5E62"
         accent_focus = "#00D9F5" if is_backup else "#FFB800"
-        pill_bg = (
-            "rgba(0, 245, 160, 0.14)"
-            if is_backup
-            else "rgba(255, 184, 0, 0.15)"
-        )
+        pill_bg = "rgba(0, 245, 160, 0.14)" if is_backup else "rgba(255, 184, 0, 0.15)"
         pill_border = (
-            "rgba(0, 245, 160, 0.42)"
-            if is_backup
-            else "rgba(255, 184, 0, 0.45)"
+            "rgba(0, 245, 160, 0.42)" if is_backup else "rgba(255, 184, 0, 0.45)"
         )
-        badge_bg = (
-            "rgba(0, 217, 245, 0.12)"
-            if is_backup
-            else "rgba(255, 184, 0, 0.12)"
-        )
+        badge_bg = "rgba(0, 217, 245, 0.12)" if is_backup else "rgba(255, 184, 0, 0.12)"
         badge_border = (
-            "rgba(0, 217, 245, 0.30)"
-            if is_backup
-            else "rgba(255, 184, 0, 0.32)"
+            "rgba(0, 217, 245, 0.30)" if is_backup else "rgba(255, 184, 0, 0.32)"
         )
 
         self.content_widget.setStyleSheet(

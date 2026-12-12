@@ -111,13 +111,16 @@ class DatabaseInitializer:
 
         default_settings = [
             ("max_failed_attempts", "3"),
-            ("base_lockout_seconds", "60")
+            ("base_lockout_seconds", "60"),
         ]
 
-        cursor.executemany("""
+        cursor.executemany(
+            """
             INSERT OR IGNORE INTO settings (key, value)
             VALUES (?, ?)
-        """, default_settings)
+        """,
+            default_settings,
+        )
 
         conn.commit()
         logger.info("Inisialisasi data default selesai")
@@ -133,9 +136,7 @@ class DatabaseInitializer:
         """
         required_tables = {"users", "system_lockout", "login_logs", "settings"}
         cursor = conn.cursor()
-        cursor.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'"
-        )
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
         existing_tables = {row[0] for row in cursor.fetchall()}
         missing = required_tables - existing_tables
 
@@ -157,9 +158,7 @@ class DatabaseInitializer:
         """
         cursor = conn.cursor()
 
-        cursor.execute(
-            "SELECT COUNT(*) FROM system_lockout WHERE id = 1"
-        )
+        cursor.execute("SELECT COUNT(*) FROM system_lockout WHERE id = 1")
         if cursor.fetchone()[0] == 0:
             logger.debug("Data default system_lockout belum ada")
             return False
@@ -170,7 +169,9 @@ class DatabaseInitializer:
         missing_keys = required_keys - existing_keys
 
         if missing_keys:
-            logger.debug("Data default settings belum lengkap. Key belum ada: %s", missing_keys)
+            logger.debug(
+                "Data default settings belum lengkap. Key belum ada: %s", missing_keys
+            )
             return False
 
         logger.debug("Semua data default sudah ada di database")
@@ -178,7 +179,7 @@ class DatabaseInitializer:
 
     def initialize(self) -> None:
         """Mengeksekusi seluruh proses inisialisasi database.
-        
+
         Meliputi verifikasi file, pembuatan tabel, dan pengisian data default.
         Jika tabel sudah ada, pembuatan tabel dilewati.
         Jika data default sudah ada, pengisian data default dilewati.
@@ -194,7 +195,6 @@ class DatabaseInitializer:
                     foreign_keys=True,
                 )
             ) as conn:
-
                 if not self._tables_exist(conn):
                     self._create_tables(conn)
                 else:
@@ -203,7 +203,9 @@ class DatabaseInitializer:
                 if not self._default_data_exists(conn):
                     self._initialize_default_data(conn)
                 else:
-                    logger.debug("Pengisian data default dilewati — semua data sudah ada")
+                    logger.debug(
+                        "Pengisian data default dilewati — semua data sudah ada"
+                    )
 
             logger.info("Proses inisialisasi database berhasil secara keseluruhan")
 

@@ -69,8 +69,7 @@ _ICON_LAYERS = (
     '<path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>'
 )
 _ICON_INFO = (
-    '<circle cx="12" cy="12" r="10"/>'
-    '<path d="M12 16v-4"/><path d="M12 8h.01"/>'
+    '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
 )
 _ICON_CHECK = '<path d="M20 6 9 17l-5-5"/>'
 _ICON_CLOSE = '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>'

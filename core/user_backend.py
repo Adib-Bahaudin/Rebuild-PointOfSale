@@ -208,9 +208,7 @@ class UserBackendService:
             True jika kunci sudah terdaftar pada akun lain, False jika belum.
         """
         if exclude_user_id is None:
-            cursor = conn.execute(
-                "SELECT key_hash, key_salt FROM users"
-            )
+            cursor = conn.execute("SELECT key_hash, key_salt FROM users")
         else:
             cursor = conn.execute(
                 "SELECT key_hash, key_salt FROM users WHERE id != ?",
@@ -218,7 +216,9 @@ class UserBackendService:
             )
 
         for row in cursor.fetchall():
-            if _verify_key_hash(raw_key, bytes(row["key_hash"]), bytes(row["key_salt"])):
+            if _verify_key_hash(
+                raw_key, bytes(row["key_hash"]), bytes(row["key_salt"])
+            ):
                 return True
         return False
 
@@ -390,7 +390,9 @@ class UserBackendService:
                 )
                 conn.commit()
                 new_id = cursor.lastrowid if cursor.lastrowid is not None else None
-                logger.info("Pengguna baru '%s' (%s) berhasil dibuat.", clean_name, clean_role)
+                logger.info(
+                    "Pengguna baru '%s' (%s) berhasil dibuat.", clean_name, clean_role
+                )
                 return UserOperationResult(
                     True,
                     f"Pengguna '{clean_name}' berhasil ditambahkan.",
@@ -433,10 +435,9 @@ class UserBackendService:
                 if existing is None:
                     return UserOperationResult(False, "Pengguna tidak ditemukan.")
 
-                was_active_superuser = (
-                    str(existing["role"]).upper() == "SUPERUSER"
-                    and bool(existing["is_active"])
-                )
+                was_active_superuser = str(
+                    existing["role"]
+                ).upper() == "SUPERUSER" and bool(existing["is_active"])
                 if was_active_superuser and clean_role != "SUPERUSER":
                     remaining = self._count_active_superusers(
                         conn,
@@ -457,7 +458,9 @@ class UserBackendService:
                     (clean_name, clean_role, user_id),
                 )
                 conn.commit()
-                logger.info("Data pengguna ID %d diperbarui menjadi '%s'.", user_id, clean_name)
+                logger.info(
+                    "Data pengguna ID %d diperbarui menjadi '%s'.", user_id, clean_name
+                )
                 return UserOperationResult(
                     True,
                     f"Data pengguna '{clean_name}' berhasil diperbarui.",
@@ -626,9 +629,8 @@ class UserBackendService:
                 if existing is None:
                     return UserOperationResult(False, "Pengguna tidak ditemukan.")
 
-                if (
-                    str(existing["role"]).upper() == "SUPERUSER"
-                    and bool(existing["is_active"])
+                if str(existing["role"]).upper() == "SUPERUSER" and bool(
+                    existing["is_active"]
                 ):
                     remaining = self._count_active_superusers(
                         conn,
@@ -899,9 +901,7 @@ class UserBackendService:
                     LoginLogData(
                         log_id=int(row["id"]),
                         user_id=(
-                            int(row["user_id"])
-                            if row["user_id"] is not None
-                            else None
+                            int(row["user_id"]) if row["user_id"] is not None else None
                         ),
                         user_name=str(row["user_name"]),
                         status=str(row["status"]).upper(),

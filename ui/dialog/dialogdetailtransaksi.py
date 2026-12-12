@@ -561,7 +561,8 @@ class TransactionDetailDialog(CustomDialog):
         self,
         detail: TransactionFullDetail,
         parent: QWidget | None = None,
-        payment_handler: Callable[[str, int, str, str], TransactionFullDetail | None] | None = None,
+        payment_handler: Callable[[str, int, str, str], TransactionFullDetail | None]
+        | None = None,
         async_printer: AsyncReceiptPrinter | None = None,
         print_handler: Callable[[TransactionFullDetail], object] | None = None,
         enable_notifications: bool = True,
@@ -661,7 +662,9 @@ class TransactionDetailDialog(CustomDialog):
         footer_layout.addWidget(close_btn)
         self._main_layout.addLayout(footer_layout)
 
-    def _make_icon_badge(self, parent: QWidget, icon: str, accent: str, size: int = 28) -> QLabel:
+    def _make_icon_badge(
+        self, parent: QWidget, icon: str, accent: str, size: int = 28
+    ) -> QLabel:
         """Membuat lencana ikon persegi membulat dengan warna aksen.
 
         Args:
@@ -684,7 +687,9 @@ class TransactionDetailDialog(CustomDialog):
         )
         return badge
 
-    def _make_meta_tile(self, parent: QWidget, icon: str, accent: str, caption: str, value: str) -> QFrame:
+    def _make_meta_tile(
+        self, parent: QWidget, icon: str, accent: str, caption: str, value: str
+    ) -> QFrame:
         """Membuat ubin metadata kecil berisi ikon, keterangan, dan nilai.
 
         Args:
@@ -744,7 +749,9 @@ class TransactionDetailDialog(CustomDialog):
         caption.setObjectName("InvoiceCaption")
         invoice_label = QLabel(meta.invoice_number, card)
         invoice_label.setObjectName("InvoiceNumber")
-        invoice_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        invoice_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
         title_col.addWidget(caption)
         title_col.addWidget(invoice_label)
 
@@ -774,14 +781,34 @@ class TransactionDetailDialog(CustomDialog):
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(8)
         grid.setVerticalSpacing(6)
-        grid.addWidget(self._make_meta_tile(card, "calendar", _C.BLUE, "Waktu", str(meta.sale_date)), 0, 0)
-        grid.addWidget(self._make_meta_tile(card, "user", _C.MAUVE, "Kasir", str(meta.cashier_name)), 0, 1)
         grid.addWidget(
-            self._make_meta_tile(card, "users", _C.PEACH, "Pelanggan", str(meta.customer_name)), 1, 0
+            self._make_meta_tile(
+                card, "calendar", _C.BLUE, "Waktu", str(meta.sale_date)
+            ),
+            0,
+            0,
         )
         grid.addWidget(
             self._make_meta_tile(
-                card, "card", _C.TEAL, "Metode Bayar", str(self.detail.payment.payment_method)
+                card, "user", _C.MAUVE, "Kasir", str(meta.cashier_name)
+            ),
+            0,
+            1,
+        )
+        grid.addWidget(
+            self._make_meta_tile(
+                card, "users", _C.PEACH, "Pelanggan", str(meta.customer_name)
+            ),
+            1,
+            0,
+        )
+        grid.addWidget(
+            self._make_meta_tile(
+                card,
+                "card",
+                _C.TEAL,
+                "Metode Bayar",
+                str(self.detail.payment.payment_method),
             ),
             1,
             1,
@@ -858,7 +885,9 @@ class TransactionDetailDialog(CustomDialog):
         table = QTableWidget(self.content_widget)
         table.setObjectName("DetailItemsTable")
         table.setColumnCount(5)
-        table.setHorizontalHeaderLabels(["NO", "BARANG / JASA", "QTY", "HARGA", "SUBTOTAL"])
+        table.setHorizontalHeaderLabels(
+            ["NO", "BARANG / JASA", "QTY", "HARGA", "SUBTOTAL"]
+        )
         table.verticalHeader().setVisible(False)
         table.setShowGrid(False)
         table.setAlternatingRowColors(True)
@@ -918,7 +947,9 @@ class TransactionDetailDialog(CustomDialog):
             col_no.setForeground(QColor(_C.MUTED))
 
             col_desc = QTableWidgetItem(it.description)
-            col_desc.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            col_desc.setTextAlignment(
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+            )
             col_desc.setToolTip(it.description)
 
             col_qty = QTableWidgetItem(qty_str)
@@ -942,7 +973,9 @@ class TransactionDetailDialog(CustomDialog):
 
         return table
 
-    def _make_amount_row(self, parent: QWidget, caption: str, value: str, value_name: str = "RowValue") -> QHBoxLayout:
+    def _make_amount_row(
+        self, parent: QWidget, caption: str, value: str, value_name: str = "RowValue"
+    ) -> QHBoxLayout:
         """Membuat baris label-nilai rata kiri-kanan untuk ringkasan nominal.
 
         Args:
@@ -967,7 +1000,9 @@ class TransactionDetailDialog(CustomDialog):
         row.addWidget(val)
         return row
 
-    def _make_icon_row(self, parent: QWidget, icon: str, accent: str, caption: str, value: str) -> QHBoxLayout:
+    def _make_icon_row(
+        self, parent: QWidget, icon: str, accent: str, caption: str, value: str
+    ) -> QHBoxLayout:
         """Membuat baris berikon untuk panel informasi pembayaran.
 
         Args:
@@ -1014,8 +1049,16 @@ class TransactionDetailDialog(CustomDialog):
         paid_str = format_rupiah(self.detail.payment.amount_paid)
         change_str = format_rupiah(self.detail.payment.change_amount)
 
-        left_layout.addLayout(self._make_icon_row(left_panel, "cash", _C.GREEN, "Jumlah Diterima", paid_str))
-        left_layout.addLayout(self._make_icon_row(left_panel, "coins_back", _C.PEACH, "Kembalian", change_str))
+        left_layout.addLayout(
+            self._make_icon_row(
+                left_panel, "cash", _C.GREEN, "Jumlah Diterima", paid_str
+            )
+        )
+        left_layout.addLayout(
+            self._make_icon_row(
+                left_panel, "coins_back", _C.PEACH, "Kembalian", change_str
+            )
+        )
 
         if self.detail.payment.payment_status.strip().upper() != "PAID":
             remaining_str = format_rupiah(self.detail.payment.remaining_amount)
@@ -1072,14 +1115,20 @@ class TransactionDetailDialog(CustomDialog):
 
         if self.detail.amounts.discount > 0:
             right_layout.addLayout(
-                self._make_amount_row(card, "Diskon", f"-{discount_str}", "RowValueDiscount")
+                self._make_amount_row(
+                    card, "Diskon", f"-{discount_str}", "RowValueDiscount"
+                )
             )
 
         if self.detail.amounts.tip > 0:
-            right_layout.addLayout(self._make_amount_row(card, "Tip", f"+{tip_str}", "RowValueTip"))
+            right_layout.addLayout(
+                self._make_amount_row(card, "Tip", f"+{tip_str}", "RowValueTip")
+            )
 
         if self.detail.amounts.rounding != 0:
-            right_layout.addLayout(self._make_amount_row(card, "Pembulatan", rounding_str))
+            right_layout.addLayout(
+                self._make_amount_row(card, "Pembulatan", rounding_str)
+            )
 
         right_layout.addStretch(1)
 
@@ -1095,7 +1144,9 @@ class TransactionDetailDialog(CustomDialog):
         total_caption.setObjectName("TotalCaption")
         total_label = QLabel(total_str, total_box)
         total_label.setObjectName("TotalValue")
-        total_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        total_label.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
         total_layout.addWidget(total_icon)
         total_layout.addWidget(total_caption)
         total_layout.addStretch(1)
@@ -1112,8 +1163,9 @@ class TransactionDetailDialog(CustomDialog):
     def _can_view_payments(self) -> bool:
         """Memeriksa apakah transaksi Hutang/Cicilan sudah berstatus PAID."""
         is_paid = not self._is_unpaid()
-        is_debt_method = (
-            self.detail.payment.payment_method.strip().lower() in ("hutang", "cicilan")
+        is_debt_method = self.detail.payment.payment_method.strip().lower() in (
+            "hutang",
+            "cicilan",
         )
         return is_paid and is_debt_method
 
@@ -1232,8 +1284,12 @@ class TransactionDetailDialog(CustomDialog):
         self._awaiting_print = False
         if self._print_signals_connected and self.async_printer is not None:
             try:
-                self.async_printer.print_succeeded.disconnect(self._handle_receipt_printed)
-                self.async_printer.print_failed.disconnect(self._handle_receipt_print_failed)
+                self.async_printer.print_succeeded.disconnect(
+                    self._handle_receipt_printed
+                )
+                self.async_printer.print_failed.disconnect(
+                    self._handle_receipt_print_failed
+                )
             except (RuntimeError, TypeError):
                 pass
             self._print_signals_connected = False

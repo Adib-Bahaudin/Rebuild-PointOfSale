@@ -60,13 +60,13 @@ SVG_APP_SETTINGS = (
     'stroke-linejoin="round">'
     '<circle cx="12" cy="12" r="3"/>'
     '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06'
-    'a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09'
-    'A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83'
-    'l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09'
-    'A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83'
-    'l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09'
-    'a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83'
-    'l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09'
+    "a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09"
+    "A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83"
+    "l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09"
+    "A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83"
+    "l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09"
+    "a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83"
+    "l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09"
     'a1.65 1.65 0 0 0-1.51 1Z"/>'
     "</svg>"
 )
@@ -143,9 +143,9 @@ SVG_GITHUB = (
     'stroke="{color}" stroke-width="2" stroke-linecap="round" '
     'stroke-linejoin="round">'
     '<path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61'
-    'c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1'
-    'S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1'
-    'A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7'
+    "c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1"
+    "S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1"
+    "A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7"
     'A3.37 3.37 0 0 0 9 18.13V22"/>'
     "</svg>"
 )
@@ -209,7 +209,7 @@ class PengaturanAplikasiPage(QWidget):
             "Centang agar opsi 'Cetak Nota Transaksi' di kasir aktif secara bawaan setiap transaksi. "
             "Hilangkan centang untuk mode bawaan tanpa nota.",
             position=TooltipPosition.TOP_LEFT,
-            style=TooltipStyle(max_width=1000)
+            style=TooltipStyle(max_width=1000),
         )
         self._auto_cut_check = QCheckBox(
             "Potong kertas otomatis (Auto-Cut ESC/POS)",
@@ -501,9 +501,7 @@ class PengaturanAplikasiPage(QWidget):
         self._save_button.setObjectName("primaryButton")
         self._save_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._save_button.setFixedHeight(38)
-        self._save_button.setIcon(
-            build_svg_icon(SVG_SAVE, color="#FFFFFF", size=16)
-        )
+        self._save_button.setIcon(build_svg_icon(SVG_SAVE, color="#FFFFFF", size=16))
         self._save_button.setIconSize(QSize(16, 16))
 
         action_row.addStretch(1)
@@ -818,9 +816,7 @@ class PengaturanAplikasiPage(QWidget):
         label = QLabel(text, parent)
         label.setObjectName("infoValue")
         label.setWordWrap(True)
-        label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse
-        )
+        label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         return label
 
     def _create_info_link(self, url: str, text: str, parent: QWidget) -> QLabel:
@@ -842,8 +838,7 @@ class PengaturanAplikasiPage(QWidget):
         label.setOpenExternalLinks(True)
         label.setCursor(Qt.CursorShape.PointingHandCursor)
         label.setText(
-            f'<a href="{url}" style="color:#38BDF8; text-decoration:none;">'
-            f"{text}</a>"
+            f'<a href="{url}" style="color:#38BDF8; text-decoration:none;">{text}</a>'
         )
         return label
 
@@ -1293,9 +1288,7 @@ class PengaturanAplikasiPage(QWidget):
             is_busy: True ketika proses uji cetak sedang berlangsung.
         """
         self._test_print_button.setEnabled(not is_busy)
-        self._test_print_button.setText(
-            "  Mencetak..." if is_busy else "  Test Cetak"
-        )
+        self._test_print_button.setText("  Mencetak..." if is_busy else "  Test Cetak")
 
     def _get_selected_printer_name(self) -> str:
         """Mengambil nama printer yang sedang dipilih pada dropdown.
@@ -1309,7 +1302,9 @@ class PengaturanAplikasiPage(QWidget):
         """Memperbarui keterangan driver, port, dan lebar kertas printer yang dipilih."""
         selected = self._get_selected_printer_name()
         if not selected:
-            thermal_count = sum(1 for item in self._detected_printers if item.is_thermal)
+            thermal_count = sum(
+                1 for item in self._detected_printers if item.is_thermal
+            )
             total_count = len(self._detected_printers)
             self._printer_meta_label.setText(
                 f"Terdeteksi {total_count} printer fisik ({thermal_count} thermal)."
@@ -1347,9 +1342,7 @@ class PengaturanAplikasiPage(QWidget):
         Args:
             config: Objek SystemConfig yang dimuat dari penyimpanan.
         """
-        self._auto_backup_restore_check.setChecked(
-            config.auto_backup_restore_on_update
-        )
+        self._auto_backup_restore_check.setChecked(config.auto_backup_restore_on_update)
 
     def get_system_config(self) -> SystemConfig:
         """Membaca input pengaturan sistem saat ini dan membentuk objek SystemConfig.

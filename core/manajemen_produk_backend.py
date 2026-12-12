@@ -482,10 +482,10 @@ class ManajemenProdukRepository:
         )
         empty_count = int(stock_summary["empty_count"] or 0) if stock_summary else 0
         low_count = int(stock_summary["low_count"] or 0) if stock_summary else 0
-        active_layers = (
-            int(asset_summary["active_layers"] or 0) if asset_summary else 0
+        active_layers = int(asset_summary["active_layers"] or 0) if asset_summary else 0
+        total_value = (
+            float(asset_summary["total_value"] or 0.0) if asset_summary else 0.0
         )
-        total_value = float(asset_summary["total_value"] or 0.0) if asset_summary else 0.0
 
         return ProductMetricsData(
             active_catalog_count=active_items + active_services,
@@ -620,7 +620,9 @@ class ManajemenProdukRepository:
         if not clean_name:
             raise ValidationError("Nama kategori tidak boleh kosong.")
         if category_id is not None and parent_id == category_id:
-            raise ValidationError("Kategori induk tidak boleh menunjuk dirinya sendiri.")
+            raise ValidationError(
+                "Kategori induk tidak boleh menunjuk dirinya sendiri."
+            )
 
         active_flag = 1 if is_active else 0
         try:
@@ -730,9 +732,7 @@ class ManajemenProdukRepository:
             params.extend([pattern, pattern])
 
         if filter_state.category_id is not None:
-            conditions.append(
-                "(base.category_id = ? OR base.parent_category_id = ?)"
-            )
+            conditions.append("(base.category_id = ? OR base.parent_category_id = ?)")
             params.extend([filter_state.category_id, filter_state.category_id])
 
         status = filter_state.status_filter.upper()
@@ -949,9 +949,7 @@ class ManajemenProdukRepository:
         mapped: list[ServiceRowData] = []
         for row in db_rows:
             mat_count = int(row["material_count"] or 0)
-            mat_summary = (
-                f"{mat_count} bahan baku" if mat_count > 0 else "Tanpa bahan"
-            )
+            mat_summary = f"{mat_count} bahan baku" if mat_count > 0 else "Tanpa bahan"
             mapped.append(
                 ServiceRowData(
                     service_id=int(row["service_id"]),
@@ -1357,11 +1355,15 @@ class ManajemenProdukRepository:
         if not payload.units:
             raise ValidationError("Minimal harus terdapat satu variasi satuan jual.")
         if payload.opening_stock_qty < 0 or payload.opening_stock_cost < 0:
-            raise ValidationError("Stok awal dan harga modal tidak boleh bernilai negatif.")
+            raise ValidationError(
+                "Stok awal dan harga modal tidak boleh bernilai negatif."
+            )
 
         active_units = [unit for unit in payload.units if unit.is_active]
         if not active_units:
-            raise ValidationError("Minimal satu variasi satuan jual harus berstatus aktif.")
+            raise ValidationError(
+                "Minimal satu variasi satuan jual harus berstatus aktif."
+            )
 
         seen_variants: set[str] = set()
         default_count = 0
@@ -1513,7 +1515,9 @@ class ManajemenProdukRepository:
                         """,
                         (item_id, item_id, item_id),
                     ).fetchone()
-                    is_locked = bool(int(usage_row["is_used"] or 0)) if usage_row else False
+                    is_locked = (
+                        bool(int(usage_row["is_used"] or 0)) if usage_row else False
+                    )
                     effective_base_unit_id = (
                         int(existing["base_unit_id"])
                         if is_locked
@@ -1552,7 +1556,10 @@ class ManajemenProdukRepository:
                     kept_unit_ids: set[int] = set()
 
                     for unit in payload.units:
-                        if unit.item_unit_id is not None and unit.item_unit_id in existing_unit_ids:
+                        if (
+                            unit.item_unit_id is not None
+                            and unit.item_unit_id in existing_unit_ids
+                        ):
                             kept_unit_ids.add(unit.item_unit_id)
                             conn.execute(
                                 """
@@ -2150,9 +2157,7 @@ class ManajemenProdukBackend(QObject):
             self.open_stock_adjustment_dialog.emit
         )
         self._page.stock_card_requested.connect(self._on_stock_card_requested)
-        self._page.toggle_item_status_requested.connect(
-            self._on_toggle_item_status
-        )
+        self._page.toggle_item_status_requested.connect(self._on_toggle_item_status)
         self._page.toggle_service_status_requested.connect(
             self._on_toggle_service_status
         )
@@ -2196,9 +2201,7 @@ class ManajemenProdukBackend(QObject):
             Objek PaginatedProductsResult apabila sukses, atau None jika gagal.
         """
         state = (
-            filter_state
-            if filter_state is not None
-            else self._page.get_filter_state()
+            filter_state if filter_state is not None else self._page.get_filter_state()
         )
         try:
             metrics = self._repository.fetch_metrics()

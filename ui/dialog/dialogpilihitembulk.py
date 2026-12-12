@@ -971,9 +971,7 @@ class _BulkItemDelegate(QStyledItemDelegate):
             Qt.CheckState.Checked,
             Qt.CheckState.Checked.value,
         )
-        next_state = (
-            Qt.CheckState.Unchecked if is_checked else Qt.CheckState.Checked
-        )
+        next_state = Qt.CheckState.Unchecked if is_checked else Qt.CheckState.Checked
         return model.setData(index, next_state, Qt.ItemDataRole.CheckStateRole)
 
     def _paint_sku_cell(

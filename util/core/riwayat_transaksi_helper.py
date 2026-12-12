@@ -138,7 +138,9 @@ class RiwayatTransaksiHelper(QObject):
             else AsyncReceiptPrinter(parent=self)
         )
 
-        self._on_data_loaded_callbacks: list[Callable[[PaginatedTransactionsResult], None]] = []
+        self._on_data_loaded_callbacks: list[
+            Callable[[PaginatedTransactionsResult], None]
+        ] = []
         self._on_detail_callbacks: list[Callable[[TransactionFullDetail], None]] = []
         self._on_print_callbacks: list[Callable[[TransactionFullDetail], None]] = []
         self._on_export_callbacks: list[Callable[[str, str], None]] = []
@@ -486,7 +488,9 @@ class RiwayatTransaksiHelper(QObject):
         """
         return self.backend.load_transactions(criteria=criteria, page=page)
 
-    def get_transaction_detail(self, invoice_number: str) -> TransactionFullDetail | None:
+    def get_transaction_detail(
+        self, invoice_number: str
+    ) -> TransactionFullDetail | None:
         """Mengambil detail transaksi lengkap berdasarkan nomor faktur.
 
         Args:

@@ -54,9 +54,9 @@ _ICON_BUILDING = (
 )
 _ICON_PHONE = (
     '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 '
-    '19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3'
-    'a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11'
-    'L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 '
+    "19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3"
+    "a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11"
+    "L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 "
     '12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>'
 )
 _ICON_MAP_PIN = (
@@ -656,7 +656,9 @@ class RelationDetailDialog(CustomDialog):
         )
         icon_box.setPixmap(
             render_svg_pixmap(
-                _SVG_TEMPLATE.format(color=spec.accent, stroke=2.0, body=spec.icon_body),
+                _SVG_TEMPLATE.format(
+                    color=spec.accent, stroke=2.0, body=spec.icon_body
+                ),
                 size=18,
                 dpr=3.0,
             )
@@ -721,7 +723,9 @@ class RelationDetailDialog(CustomDialog):
         header = table.horizontalHeader()
         if header is not None:
             for col in (0, 1, 2, 3, 4, 5):
-                header.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
+                header.setSectionResizeMode(
+                    col, QHeaderView.ResizeMode.ResizeToContents
+                )
             header.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
 
         self._populate_invoice_table(table)
@@ -818,7 +822,9 @@ class RelationDetailDialog(CustomDialog):
         header = table.horizontalHeader()
         if header is not None:
             for col in (0, 1, 2, 3, 4):
-                header.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
+                header.setSectionResizeMode(
+                    col, QHeaderView.ResizeMode.ResizeToContents
+                )
             header.setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
 
         self._populate_payment_table(table)
@@ -925,7 +931,9 @@ class RelationDetailDialog(CustomDialog):
             pay_btn.setObjectName("primaryBtn")
             pay_btn.setIcon(
                 build_svg_icon(
-                    _SVG_TEMPLATE.format(color="#06131A", stroke=2.2, body=_ICON_WALLET),
+                    _SVG_TEMPLATE.format(
+                        color="#06131A", stroke=2.2, body=_ICON_WALLET
+                    ),
                     size=15,
                     dpr=3.0,
                 )
@@ -1159,9 +1167,7 @@ class RelationDetailDialog(CustomDialog):
         frame = QFrame(parent)
         frame.setMinimumHeight(110)
         frame.setStyleSheet(
-            "background-color: #0D101E;"
-            "border: 1px dashed #2E3760;"
-            "border-radius: 10px;"
+            "background-color: #0D101E;border: 1px dashed #2E3760;border-radius: 10px;"
         )
         layout = QVBoxLayout(frame)
         layout.setAlignment(_CENTER)
@@ -1302,7 +1308,9 @@ class RelationDetailDialog(CustomDialog):
         h_head = table.horizontalHeader()
         if h_head is not None:
             h_head.setHighlightSections(False)
-            h_head.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            h_head.setDefaultAlignment(
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+            )
 
         v_head = table.verticalHeader()
         if v_head is not None:
