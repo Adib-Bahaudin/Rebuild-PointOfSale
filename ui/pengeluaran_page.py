@@ -581,19 +581,19 @@ class NominalInput(QLineEdit):
         Args:
             text: Teks mentah dari kotak input.
         """
-        cursor_pos = self.cursorPosition()
         digits = "".join(char for char in text if char.isdigit())
         if digits:
             expected = f"Rp {format_ribuan(int(digits))}"
         else:
             expected = ""
 
-        if text != expected:
-            self.blockSignals(True)
-            self.setText(expected)
-            self.blockSignals(False)
-            new_pos = min(cursor_pos, len(expected))
-            self.setCursorPosition(new_pos)
+        if text == expected:
+            return
+
+        self.blockSignals(True)
+        self.setText(expected)
+        self.blockSignals(False)
+        self.setCursorPosition(len(expected))
 
     def get_amount(self) -> int | None:
         """Mengambil nilai nominal bulat dari teks input.
