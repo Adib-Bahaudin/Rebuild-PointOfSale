@@ -233,7 +233,8 @@ class TransactionRepository:
         """Menginisialisasi repository dengan lokasi database target.
 
         Args:
-            db_path: Lokasi file database SQLite. Default menggunakan konfigurasi default.
+            db_path: Lokasi file database SQLite. Nilai default diambil dari
+                konfigurasi sistem.
         """
         self.db_path: Path = Path(db_path) if db_path is not None else DEFAULT_DB_PATH
 
@@ -330,7 +331,7 @@ class TransactionRepository:
         return lastrowid
 
     def fetch_active_catalog(self) -> list[CatalogProduct]:
-        """Mengambil seluruh daftar produk barang dan jasa aktif dalam satu query koneksi.
+        """Mengambil seluruh produk barang dan jasa aktif dalam satu query koneksi.
 
         Digunakan untuk mengisi cache autocomplete in-memory agar pencarian kasir
         berjalan instan tanpa membuka ulang koneksi SQLCipher pada setiap ketikan.
@@ -425,7 +426,7 @@ class TransactionRepository:
         query: str,
         category_filter: str = "Semua Produk",
     ) -> list[CatalogProduct]:
-        """Mencari produk barang dan jasa aktif berdasarkan SKU, nama, dan filter kategori.
+        """Mencari produk aktif berdasarkan SKU, nama, dan filter kategori.
 
         Args:
             query: Kata kunci pencarian berupa SKU atau sebagian nama produk/jasa.
@@ -694,11 +695,12 @@ class TransactionRepository:
         self,
         user_note: str,
     ) -> str | None:
-        """Menyusun catatan transaksi murni untuk disimpan pada kolom sales.notes.
+        """Menyusun catatan transaksi murni untuk kolom sales.notes.
 
-        Dengan tersedianya kolom dedicated pada tabel sales (payment_method, amount_paid,
-        change_amount, rounding, tip, dan cashier_name), kolom notes kini berfungsi
-        secara murni untuk menyimpan catatan atau memo transaksi dari kasir/pelanggan.
+        Dengan tersedianya kolom dedicated pada tabel sales (payment_method,
+        amount_paid, change_amount, rounding, tip, dan cashier_name), kolom notes
+        kini berfungsi secara murni untuk menyimpan catatan atau memo transaksi
+        dari kasir/pelanggan.
 
         Args:
             user_note: Catatan bebas yang ditulis kasir pada form pembayaran.
@@ -711,7 +713,16 @@ class TransactionRepository:
 
     @staticmethod
     def _parse_movement_datetime(raw_value: str) -> datetime:
-        """Mengurai string timestamp database menjadi objek datetime naive untuk pembandingan."""
+        """Mengurai string timestamp database menjadi objek datetime naive.
+
+        Args:
+            raw_value: Nilai tanggal dari kolom database dalam format ISO atau
+                format tanggal umum SQLite.
+
+        Returns:
+            Objek datetime tanpa zona waktu untuk pembandingan kronologis.
+            String yang tidak terbaca menghasilkan datetime.min.
+        """
         cleaned = raw_value.strip()
         try:
             parsed = datetime.fromisoformat(cleaned)
@@ -726,7 +737,16 @@ class TransactionRepository:
 
     @staticmethod
     def _get_item_label(conn: sqlite3.Connection, item_id: int) -> str:
-        """Mengambil label nama dan SKU barang untuk pesan error stok."""
+        """Mengambil label nama dan SKU barang untuk pesan error stok.
+
+        Args:
+            conn: Koneksi aktif database SQLite.
+            item_id: ID barang pada tabel items.
+
+        Returns:
+            Label berisi nama dan SKU jika barang ditemukan, atau label ID
+            barang jika tidak ditemukan.
+        """
         item_row = conn.execute(
             "SELECT sku, name FROM items WHERE id = ?;",
             (item_id,),
@@ -741,7 +761,17 @@ class TransactionRepository:
         item_id: int,
         target_dt: datetime,
     ) -> bool:
-        """Memeriksa apakah ada layer masuk atau mutasi keluar setelah target_dt."""
+        """Memeriksa apakah ada layer masuk atau mutasi keluar setelah target_dt.
+
+        Args:
+            conn: Koneksi aktif database SQLite.
+            item_id: ID barang pada tabel items.
+            target_dt: Batas waktu pembanding untuk mendeteksi peristiwa FIFO
+                yang lebih baru.
+
+        Returns:
+            True jika terdapat layer atau mutasi keluar setelah target_dt.
+        """
         layer_rows = conn.execute(
             "SELECT received_at FROM inventory_layers WHERE item_id = ?;",
             (item_id,),
@@ -775,7 +805,25 @@ class TransactionRepository:
         sale_detail_id: int | None = None,
         sale_detail_material_id: int | None = None,
     ) -> int:
-        """Menyisipkan baris mutasi stok keluar dan mengembalikan ID barunya."""
+        """Menyisipkan baris mutasi stok keluar dan mengembalikan ID barunya.
+
+        Args:
+            conn: Koneksi aktif database SQLite dalam transaksi berjalan.
+            item_id: ID barang yang mengalami pengurangan stok.
+            required_qty: Jumlah kuantitas keluar dalam satuan dasar.
+            movement_type: Jenis pergerakan stok, misalnya 'SALE'.
+            movement_date: Tanggal dan waktu pergerakan stok.
+            notes: Catatan referensi pergerakan stok.
+            sale_detail_id: ID referensi sale_details jika berasal dari penjualan.
+            sale_detail_material_id: ID referensi sale_detail_materials jika
+                berasal dari pemakaian bahan jasa.
+
+        Returns:
+            ID baris baru pada tabel stock_movements.
+
+        Raises:
+            TransactionError: Jika SQLite tidak mengembalikan lastrowid.
+        """
         movement_cursor = conn.execute(
             """
             INSERT INTO stock_movements (
@@ -810,7 +858,18 @@ class TransactionRepository:
         new_movement_id: int,
         new_movement_date: str,
     ) -> None:
-        """Menghitung ulang seluruh alokasi FIFO item berdasarkan urutan kronologis."""
+        """Menghitung ulang seluruh alokasi FIFO item secara kronologis.
+
+        Args:
+            conn: Koneksi aktif database SQLite dalam transaksi berjalan.
+            item_id: ID barang yang alokasi FIFO-nya dihitung ulang.
+            new_movement_id: ID mutasi keluar baru yang memicu perhitungan ulang.
+            new_movement_date: Tanggal mutasi baru untuk pesan kesalahan stok.
+
+        Raises:
+            InsufficientStockError: Jika stok layer tidak mencukupi pada salah
+                satu titik waktu mutasi keluar.
+        """
         raw_layers = conn.execute(
             """
             SELECT id, received_qty, remaining_qty, unit_cost, received_at
@@ -839,7 +898,9 @@ class TransactionRepository:
 
         allocated_rows = conn.execute(
             """
-            SELECT sia.inventory_layer_id, COALESCE(SUM(sia.quantity), 0) AS allocated_qty
+            SELECT
+                sia.inventory_layer_id,
+                COALESCE(SUM(sia.quantity), 0) AS allocated_qty
             FROM stock_issue_allocations sia
             JOIN stock_movements sm ON sm.id = sia.stock_movement_id
             WHERE sm.item_id = ? AND sm.quantity_out > 0
@@ -907,13 +968,15 @@ class TransactionRepository:
                 item_label = self._get_item_label(conn, item_id)
                 if mov_id == new_movement_id:
                     raise InsufficientStockError(
-                        f"Stok '{item_label}' pada {new_movement_date} tidak mencukupi. "
-                        f"Dibutuhkan: {needed:g}, tersedia hingga tanggal tersebut: {total_available:g}."
+                        f"Stok '{item_label}' pada {new_movement_date} "
+                        f"tidak mencukupi. Dibutuhkan: {needed:g}, "
+                        f"tersedia hingga tanggal tersebut: {total_available:g}."
                     )
                 raise InsufficientStockError(
-                    f"Transaksi historis menyebabkan stok '{item_label}' tidak mencukupi "
-                    f"untuk mutasi keluar pada {mov.movement_date} "
-                    f"(dibutuhkan: {needed:g}, tersedia: {total_available:g})."
+                    f"Transaksi historis menyebabkan stok '{item_label}' "
+                    f"tidak mencukupi untuk mutasi keluar pada "
+                    f"{mov.movement_date} (dibutuhkan: {needed:g}, "
+                    f"tersedia: {total_available:g})."
                 )
 
             remaining_to_issue = needed
@@ -978,7 +1041,7 @@ class TransactionRepository:
         sale_detail_id: int | None = None,
         sale_detail_material_id: int | None = None,
     ) -> None:
-        """Memotong stok berdasarkan prinsip FIFO dan mencatat pergerakan serta alokasi biaya.
+        """Memotong stok FIFO dan mencatat pergerakan serta alokasi biaya.
 
         Jika transaksi dimasukkan dengan tanggal historis sebelum layer stok atau mutasi
         keluar lain yang sudah tercatat, seluruh alokasi FIFO untuk item tersebut akan
@@ -988,15 +1051,18 @@ class TransactionRepository:
             conn: Koneksi aktif database SQLite dalam transaksi berjalan.
             item_id: ID barang yang stoknya akan dikurangi.
             required_qty: Jumlah pengurangan stok dalam satuan dasar.
-            movement_type: Jenis pergerakan stok, misalnya 'SALE' atau 'SERVICE_MATERIAL'.
+            movement_type: Jenis pergerakan stok, misalnya 'SALE' atau
+                'SERVICE_MATERIAL'.
             movement_date: Tanggal dan waktu pergerakan stok.
             notes: Catatan referensi pergerakan stok.
-            sale_detail_id: ID referensi sale_details jika pengurangan berasal dari penjualan barang.
-            sale_detail_material_id: ID referensi sale_detail_materials jika berasal dari bahan jasa.
+            sale_detail_id: ID referensi sale_details jika pengurangan berasal
+                dari penjualan barang.
+            sale_detail_material_id: ID referensi sale_detail_materials jika
+                berasal dari bahan jasa.
 
         Raises:
-            InsufficientStockError: Jika total sisa stok di seluruh layer FIFO yang tersedia
-                secara kronologis tidak mencukupi.
+            InsufficientStockError: Jika total sisa stok pada layer FIFO yang
+                tersedia secara kronologis tidak mencukupi.
         """
         target_dt = self._parse_movement_datetime(movement_date)
         if self._has_subsequent_fifo_events(conn, item_id, target_dt):
@@ -1108,13 +1174,14 @@ class TransactionRepository:
         dp_payment_method: str | None = None,
         sale_datetime: datetime | None = None,
     ) -> TransactionResult:
-        """Memvalidasi dan menyimpan satu transaksi penjualan lengkap secara atomik.
+        """Memvalidasi dan menyimpan satu transaksi penjualan secara atomik.
 
-        Mendukung skenario pelunasan penuh (PAID), transaksi belum lunas (UNPAID / Tempo),
-        serta transaksi dengan uang muka / DP (PARTIAL). Alur penyimpanan mencakup insert
-        header sales, pencatatan pembayaran lunas atau DP ke sale_payments sesuai status,
-        insert sale_details, ekspansi bahan baku jasa ke sale_detail_materials,
-        pencatatan stock_movements, serta pemotongan layer FIFO dan stock_issue_allocations.
+        Mendukung skenario pelunasan penuh (PAID), transaksi belum lunas
+        (UNPAID / Tempo), serta transaksi dengan uang muka / DP (PARTIAL).
+        Alur penyimpanan mencakup insert header sales, pencatatan pembayaran
+        lunas atau DP ke sale_payments sesuai status, insert sale_details,
+        ekspansi bahan baku jasa ke sale_detail_materials, pencatatan
+        stock_movements, serta pemotongan layer FIFO dan stock_issue_allocations.
 
         Args:
             cart_items: Daftar objek CartLineItem yang akan dibayar.
@@ -1127,10 +1194,12 @@ class TransactionRepository:
             cashier_name: Nama kasir yang bertugas.
             note: Catatan transaksi tambahan dari kasir.
             print_receipt: Penanda apakah nota perlu dicetak.
-            due_date: Tanggal jatuh tempo pelunasan piutang (YYYY-MM-DD). Default 12 hari ke depan.
-            payment_status: Status pembayaran eksplisit ('PAID', 'PARTIAL', 'UNPAID') jika ada.
-            dp_payment_method: Metode pembayaran uang muka (DP) untuk kolom payment_method
-                pada tabel sale_payments saat status bernilai PARTIAL.
+            due_date: Tanggal jatuh tempo pelunasan piutang (YYYY-MM-DD).
+                Nilai default adalah 12 hari setelah tanggal transaksi.
+            payment_status: Status pembayaran eksplisit ('PAID', 'PARTIAL',
+                'UNPAID') jika ada.
+            dp_payment_method: Metode pembayaran uang muka (DP) untuk kolom
+                payment_method pada tabel sale_payments saat status PARTIAL.
             sale_datetime: Tanggal dan waktu transaksi kustom opsional. Jika None,
                 menggunakan waktu saat transaksi diproses.
 
@@ -1139,8 +1208,10 @@ class TransactionRepository:
 
         Raises:
             EmptyCartError: Jika keranjang belanja kosong.
-            InsufficientPaymentError: Jika nominal bayar lebih kecil dari total tagihan pada transaksi PAID.
-            TransactionError: Jika validasi pembayaran DP, customer tempo, atau produk gagal.
+            InsufficientPaymentError: Jika nominal bayar lebih kecil dari total
+                tagihan pada transaksi PAID.
+            TransactionError: Jika validasi pembayaran DP, customer tempo, atau
+                produk gagal.
             InsufficientStockError: Jika stok barang atau bahan baku jasa tidak cukup.
             sqlite3.Error: Jika terjadi kegagalan pada tingkat database SQLite.
         """
@@ -1160,8 +1231,9 @@ class TransactionRepository:
                 effective_payment_status = "UNPAID"
             else:
                 raise TransactionError(
-                    "Untuk metode 'Belum Lunas', nominal pembayaran harus Rp 0 (tempo/UNPAID) "
-                    "atau lebih dari Rp 1.000 (uang muka / DP)."
+                    "Untuk metode 'Belum Lunas', nominal pembayaran harus "
+                    "Rp 0 (tempo/UNPAID) atau lebih dari Rp 1.000 "
+                    "(uang muka / DP)."
                 )
         else:
             effective_payment_status = "PAID"
@@ -1169,12 +1241,12 @@ class TransactionRepository:
         sale_dt = sale_datetime if sale_datetime is not None else datetime.now()
         sale_date_str = sale_dt.strftime("%Y-%m-%d %H:%M:%S")
 
-        if effective_payment_status != "PAID":
-            if not customer_name.strip():
-                raise TransactionError(
-                    "Nama Customer wajib diisi untuk transaksi belum lunas (UNPAID atau PARTIAL) "
-                    "agar piutang jelas tertagih ke pelanggan tertentu."
-                )
+        if effective_payment_status != "PAID" and not customer_name.strip():
+            raise TransactionError(
+                "Nama Customer wajib diisi untuk transaksi belum lunas "
+                "(UNPAID atau PARTIAL) agar piutang jelas tertagih ke "
+                "pelanggan tertentu."
+            )
 
         dp_amount = 0
         if effective_payment_status == "UNPAID":
@@ -1196,8 +1268,9 @@ class TransactionRepository:
                 )
             if total > 0 and amount_paid >= total:
                 raise TransactionError(
-                    f"Nominal DP ({format_rupiah(amount_paid)}) tidak boleh melebihi atau sama dengan "
-                    f"total tagihan ({format_rupiah(total)}). Silakan gunakan metode bayar lunas."
+                    f"Nominal DP ({format_rupiah(amount_paid)}) tidak boleh "
+                    f"melebihi atau sama dengan total tagihan "
+                    f"({format_rupiah(total)}). Silakan gunakan metode bayar lunas."
                 )
             dp_amount = amount_paid
             change_amount = 0
@@ -1348,7 +1421,8 @@ class TransactionRepository:
                     item_unit_id = product.item_unit_id
                     if item_id is None or item_unit_id is None:
                         raise TransactionError(
-                            f"Produk '{product.display_name}' tidak memiliki ID barang atau satuan yang valid."
+                            f"Produk '{product.display_name}' tidak memiliki "
+                            f"ID barang atau satuan yang valid."
                         )
 
                     base_qty = line.base_quantity or float(line.quantity)
@@ -1470,7 +1544,9 @@ class TransactionRepository:
                             required_qty=total_mat_qty,
                             movement_type="SERVICE_MATERIAL",
                             movement_date=sale_date_str,
-                            notes=f"Bahan Jasa {invoice_number} - {product.display_name}",
+                            notes=(
+                                f"Bahan Jasa {invoice_number} - {product.display_name}"
+                            ),
                             sale_detail_material_id=sale_detail_material_id,
                         )
 
@@ -1478,7 +1554,12 @@ class TransactionRepository:
 
             sale_record = conn.execute(
                 """
-                SELECT amount_paid, remaining_amount, payment_status, due_date, payment_method
+                SELECT
+                    amount_paid,
+                    remaining_amount,
+                    payment_status,
+                    due_date,
+                    payment_method
                 FROM sales
                 WHERE id = ?;
                 """,
@@ -1500,7 +1581,8 @@ class TransactionRepository:
         )
 
         logger.info(
-            "Transaksi %s berhasil disimpan dengan total Rp %s (status: %s, dibayar: Rp %s, sisa: Rp %s)",
+            "Transaksi %s berhasil disimpan dengan total Rp %s "
+            "(status: %s, dibayar: Rp %s, sisa: Rp %s)",
             invoice_number,
             f"{total:,}",
             final_status,
@@ -1536,19 +1618,23 @@ def auto_fill_digital_payment_amount(
     method: str | None = None,
     total: int | None = None,
 ) -> bool:
-    """Secara otomatis mengisi nominal pembayaran pada form dashboard jika metode adalah QRIS atau Transfer.
+    """Mengisi nominal pembayaran otomatis untuk metode QRIS atau Transfer.
 
     Memeriksa nilai metode pembayaran. Apabila metode adalah 'QRIS' atau 'Transfer'
     (tidak sensitif huruf besar/kecil), kolom nominal pembayaran (amount_input)
     akan diisi dengan nilai total tagihan transaksi.
 
     Args:
-        dashboard: Instance antarmuka DashboardPOS atau objek yang memiliki payment_panel.
-        method: Nama metode pembayaran opsional. Jika None, membaca dari method_combo pada payment_panel.
-        total: Nominal total tagihan opsional. Jika None, membaca dari ringkasan atau bernilai 0.
+        dashboard: Instance antarmuka DashboardPOS atau objek yang memiliki
+            payment_panel.
+        method: Nama metode pembayaran opsional. Jika None, membaca dari
+            method_combo pada payment_panel.
+        total: Nominal total tagihan opsional. Jika None, membaca dari ringkasan
+            atau bernilai 0.
 
     Returns:
-        bool: True jika metode adalah QRIS/Transfer dan form berhasil diisi, False jika sebaliknya.
+        True jika metode adalah QRIS/Transfer dan form berhasil diisi, False
+        jika sebaliknya.
     """
     if dashboard is None:
         return False
@@ -1593,18 +1679,20 @@ def calculate_auto_rounding(base_total: int) -> int:
     Logika pembulatan:
         - Jika sisa total tagihan terhadap kelipatan 500 lebih dari 250:
           dibulatkan ke atas menjadi 500 (penyesuaian bernilai positif).
-        - Jika sisa total tagihan terhadap kelipatan 500 kurang dari atau sama dengan 250:
-          dibulatkan ke bawah menjadi 0 (penyesuaian bernilai negatif atau nol).
+        - Jika sisa total tagihan terhadap kelipatan 500 kurang dari atau sama
+          dengan 250: dibulatkan ke bawah menjadi 0 (penyesuaian bernilai
+          negatif atau nol).
 
-    Contoh:
+    Examples:
         - Total 2300 -> sisa 300 (> 250) -> rounding +200 -> total menjadi 2500.
         - Total 2250 -> sisa 250 (<= 250) -> rounding -250 -> total menjadi 2000.
 
     Args:
-        base_total: Nominal total tagihan sebelum pembulatan (subtotal - diskon + tip).
+        base_total: Nominal total tagihan sebelum pembulatan
+            (subtotal - diskon + tip).
 
     Returns:
-        int: Nilai pembulatan yang ditambahkan ke total (positif, negatif, atau 0).
+        Nilai pembulatan yang ditambahkan ke total (positif, negatif, atau 0).
     """
     if base_total <= 0:
         return 0
@@ -1642,11 +1730,12 @@ class TransactionController(QObject):
 
         Args:
             dashboard: Instance DashboardPOS yang akan dikendalikan.
-            db_path: Lokasi file database SQLite transaksi. Default konfigurasi sistem.
+            db_path: Lokasi file database SQLite transaksi. Nilai default
+                mengikuti konfigurasi sistem.
             cashier_name: Nama kasir aktif untuk pencatatan transaksi.
             parent: Objek QObject induk opsional.
-            auto_connect_checkout: Jika True, langsung menghubungkan sinyal checkout_requested
-                ke slot _handle_checkout milik controller.
+            auto_connect_checkout: Jika True, langsung menghubungkan sinyal
+                checkout_requested ke slot _handle_checkout milik controller.
         """
         super().__init__(parent or dashboard)
         self.dashboard = dashboard
@@ -1721,7 +1810,11 @@ class TransactionController(QObject):
         self.execute_checkout()
 
     def _handle_autocomplete_selected(self, product: CatalogProduct) -> None:
-        """Menambahkan produk terpilih dari dropdown autocomplete langsung ke keranjang."""
+        """Menambahkan produk terpilih dari autocomplete langsung ke keranjang.
+
+        Args:
+            product: Produk yang dipilih dari dropdown autocomplete.
+        """
         self._add_product_to_cart(product)
         QTimer.singleShot(0, self.dashboard.search_panel.clear_search)
         QTimer.singleShot(
@@ -1751,7 +1844,7 @@ class TransactionController(QObject):
         return max(0, subtotal - self._discount + self._rounding + self._tip)
 
     def _refresh_ui_state(self) -> None:
-        """Menyelaraskan tampilan keranjang, ringkasan nominal, kembalian, dan tombol Bayar."""
+        """Menyelaraskan keranjang, ringkasan nominal, kembalian, dan tombol Bayar."""
         ui_items = [line.to_ui_dict() for line in self._cart_items]
         self.dashboard.set_cart_items(ui_items)
 
@@ -1784,7 +1877,7 @@ class TransactionController(QObject):
         self.dashboard.set_change_amount(change)
 
     def _handle_add_button_clicked(self) -> None:
-        """Memproses klik tombol Tambah ke Keranjang berdasarkan input pencarian saat ini."""
+        """Memproses klik tombol Tambah ke Keranjang dari input pencarian saat ini."""
         query = self.dashboard.search_panel.get_search_query()
         category = self.dashboard.search_panel.get_selected_category()
         self._handle_search_and_add(query, category)
@@ -1936,11 +2029,12 @@ class TransactionController(QObject):
         self._refresh_ui_state()
 
     def _handle_quantity_changed(self, line_id: int, new_qty: int) -> None:
-        """Memperbarui kuantitas item di keranjang jika sinyal perubahan qty dipancarkan.
+        """Memperbarui kuantitas item di keranjang saat sinyal qty dipancarkan.
 
         Args:
             line_id: Pengenal baris item pada keranjang.
-            new_qty: Kuantitas baru; jika kurang dari atau sama dengan nol, item dihapus.
+            new_qty: Kuantitas baru; jika kurang dari atau sama dengan nol,
+                item dihapus dari keranjang.
         """
         if new_qty <= 0:
             self._handle_remove_item(line_id)
@@ -1964,7 +2058,12 @@ class TransactionController(QObject):
         self._refresh_ui_state()
 
     def _get_dialog_parent(self) -> QWidget:
-        """Mengembalikan widget induk yang aman untuk modal dialog."""
+        """Mengembalikan widget induk yang aman untuk modal dialog.
+
+        Returns:
+            Widget jendela utama dashboard, atau dashboard itu sendiri jika
+            jendela utama tidak tersedia.
+        """
         try:
             return self.dashboard.window() or self.dashboard
         except Exception:
@@ -2011,15 +2110,20 @@ class TransactionController(QObject):
             self._refresh_ui_state()
 
     def _handle_rounding_clicked(self) -> None:
-        """Menerapkan pembulatan otomatis ke kelipatan 500 terdekat atau membatalkannya jika sudah aktif.
+        """Menerapkan atau membatalkan pembulatan otomatis ke kelipatan 500.
 
-        Logika:
-            - Jika sisa total tagihan terhadap kelipatan 500 > 250: rounding ke atas menjadi 500.
-            - Jika sisa total tagihan terhadap kelipatan 500 <= 250: rounding ke bawah menjadi 0.
-            Contoh:
-                - Total tagihan 2300 -> sisa 300 (> 250) -> rounding +200 -> total menjadi 2500.
-                - Total tagihan 2250 -> sisa 250 (<= 250) -> rounding -250 -> total menjadi 2000.
-            Jika tombol ditekan kembali saat pembulatan otomatis sudah aktif, pembulatan di-reset ke 0.
+        Aturan pembulatan:
+            - Jika sisa total tagihan terhadap kelipatan 500 > 250: dibulatkan
+              ke atas menjadi 500.
+            - Jika sisa total tagihan terhadap kelipatan 500 <= 250: dibulatkan
+              ke bawah menjadi 0.
+
+        Examples:
+            - Total tagihan 2300 -> sisa 300 (> 250) -> pembulatan +200 -> 2500.
+            - Total tagihan 2250 -> sisa 250 (<= 250) -> pembulatan -250 -> 2000.
+
+        Jika tombol ditekan kembali saat pembulatan otomatis sudah aktif,
+        pembulatan di-reset ke 0.
         """
         subtotal = self._calculate_subtotal()
         if subtotal <= 0:
@@ -2043,7 +2147,7 @@ class TransactionController(QObject):
     calculate_auto_rounding = staticmethod(calculate_auto_rounding)
 
     def _handle_tip_clicked(self) -> None:
-        """Membuka dialog input nominal tip atau bonus kasir dengan opsi nilai cepat dan kembalian."""
+        """Membuka dialog input tip atau bonus kasir dengan opsi nilai cepat."""
         subtotal = self._calculate_subtotal()
         if subtotal <= 0:
             CustomMessageBox.information(
@@ -2076,16 +2180,19 @@ class TransactionController(QObject):
         self._update_change_display()
 
     def auto_fill_payment_amount(self, method: str | None = None) -> bool:
-        """Secara otomatis mengisi nominal pembayaran jika metode adalah QRIS atau Transfer.
+        """Mengisi nominal pembayaran otomatis untuk metode QRIS atau Transfer.
 
-        Jika metode pembayaran yang aktif adalah QRIS atau Transfer, kolom nominal bayar
-        (amount_input) pada panel pembayaran dashboard akan diisi sebesar total tagihan transaksi.
+        Jika metode pembayaran yang aktif adalah QRIS atau Transfer, kolom nominal
+        bayar (amount_input) pada panel pembayaran dashboard akan diisi sebesar
+        total tagihan transaksi.
 
         Args:
-            method: Nama metode pembayaran opsional. Jika None, membaca metode terpilih dari dashboard.
+            method: Nama metode pembayaran opsional. Jika None, membaca metode
+                terpilih dari dashboard.
 
         Returns:
-            bool: True jika metode adalah QRIS atau Transfer dan pengisian berhasil, False sebaliknya.
+            True jika metode adalah QRIS atau Transfer dan pengisian berhasil,
+            False jika sebaliknya.
         """
         total = self._calculate_total()
         return auto_fill_digital_payment_amount(
@@ -2095,9 +2202,10 @@ class TransactionController(QObject):
     def _handle_payment_method_changed(self, method: str) -> None:
         """Menangani pergantian metode pembayaran dari antarmuka pengguna.
 
-        Secara otomatis mengisi nominal pembayaran jika metode yang dipilih adalah QRIS atau Transfer.
-        Jika metode yang dipilih adalah 'Belum Lunas', mengosongkan nominal agar kasir dapat
-        menentukan pembayaran tempo (Rp 0) atau uang muka / DP (> Rp 1.000).
+        Secara otomatis mengisi nominal pembayaran jika metode yang dipilih adalah
+        QRIS atau Transfer. Jika metode yang dipilih adalah 'Belum Lunas',
+        mengosongkan nominal agar kasir dapat menentukan pembayaran tempo (Rp 0)
+        atau uang muka / DP (> Rp 1.000).
 
         Args:
             method: Nama metode pembayaran yang baru dipilih kasir.
