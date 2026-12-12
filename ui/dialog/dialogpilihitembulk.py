@@ -48,8 +48,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from util.customdialog import CustomDialog, DialogTitleBarConfig
 from ui.tambahstok import CatalogItemData
+from util.customdialog import CustomDialog, DialogTitleBarConfig
 from util.helper.formatrupiah import format_qty as format_quantity
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
@@ -1409,7 +1409,7 @@ class BulkItemPickerDialog(CustomDialog):
         self.table.setHorizontalHeaderLabels(
             ["Pilih", "SKU", "Nama Barang", "Kategori", "Sisa Stok"]
         )
-        
+
         pilih_header = self.table.horizontalHeaderItem(0)
         if pilih_header is not None:
             pilih_header.setTextAlignment(Qt.AlignmentFlag.AlignCenter)

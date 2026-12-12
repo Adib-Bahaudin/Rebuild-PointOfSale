@@ -253,7 +253,7 @@ def run_superuser_cli_process(db_path: str | Path | None = None) -> int:
     con_in: TextIO | None = None
     con_out: TextIO | None = None
     try:
-        con_in = open("CONIN$", "r", encoding="utf-8", errors="replace")
+        con_in = open("CONIN$", encoding="utf-8", errors="replace")
         con_out = open("CONOUT$", "w", encoding="utf-8", errors="replace", buffering=1)
 
         sys.stdin = con_in

@@ -22,7 +22,8 @@ from PySide6.QtWidgets import (
 )
 
 from util.customdialog import CustomDialog, DialogTitleBarConfig
-from util.helper.formatrupiah import format_qty as format_quantity, format_rupiah
+from util.helper.formatrupiah import format_qty as format_quantity
+from util.helper.formatrupiah import format_rupiah
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
 if TYPE_CHECKING:

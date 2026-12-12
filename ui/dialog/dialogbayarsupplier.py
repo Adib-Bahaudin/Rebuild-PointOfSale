@@ -39,8 +39,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from util.customdialog import CustomDialog, DialogTitleBarConfig
 from ui.tambahstok import CurrencySpinBox, TambahStokPage
+from util.customdialog import CustomDialog, DialogTitleBarConfig
 from util.helper.formatrupiah import format_rupiah
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 

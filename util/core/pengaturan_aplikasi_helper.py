@@ -84,7 +84,7 @@ class PengaturanAplikasiHelper(QObject):
             )
             self.async_printer = AsyncReceiptPrinter(service=service, parent=self)
 
-        setattr(self.page, "_pengaturan_aplikasi_helper", self)
+        self.page._pengaturan_aplikasi_helper = self
         self._connect_signals()
         self.reload_state()
 

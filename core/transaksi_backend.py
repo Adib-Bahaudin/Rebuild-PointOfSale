@@ -8,14 +8,15 @@ skema transaksi dan inventaris FIFO pada inittransaksidatabase.
 from __future__ import annotations
 
 import logging
-from sqlcipher3 import dbapi2 as sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QObject, Signal, QTimer
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QWidget
+from sqlcipher3 import dbapi2 as sqlite3
+
 from ui.dialog.dialogbonus import DialogBonus
 from ui.dialog.dialogtip import DialogTip
 from util.custominputdialog import CustomInputDialog
@@ -71,9 +72,9 @@ class CatalogProduct:
     name: str
     category_name: str
     selling_price: int
-    item_id: Optional[int] = None
-    service_id: Optional[int] = None
-    item_unit_id: Optional[int] = None
+    item_id: int | None = None
+    service_id: int | None = None
+    item_unit_id: int | None = None
     variant_name: str = ""
     conversion_qty: float = 1.0
     available_stock: float = 0.0
@@ -127,7 +128,7 @@ class CartLineItem:
         return self.product.selling_price * self.quantity
 
     @property
-    def base_quantity(self) -> Optional[float]:
+    def base_quantity(self) -> float | None:
         """Menghitung kebutuhan kuantitas dalam satuan dasar untuk produk barang.
 
         Returns:
@@ -196,7 +197,7 @@ class TransactionResult:
     items: list[dict[str, Any]]
     payment_status: str = "PAID"
     remaining_amount: int = 0
-    due_date: Optional[str] = None
+    due_date: str | None = None
     note: str = ""
 
 
@@ -228,7 +229,7 @@ class TransactionRepository:
         db_path: Path menuju file database SQLite transaksi.
     """
 
-    def __init__(self, db_path: Optional[str | Path] = None) -> None:
+    def __init__(self, db_path: str | Path | None = None) -> None:
         """Menginisialisasi repository dengan lokasi database target.
 
         Args:
@@ -616,7 +617,7 @@ class TransactionRepository:
         self,
         conn: sqlite3.Connection,
         customer_name: str,
-    ) -> Optional[int]:
+    ) -> int | None:
         """Mencari ID pelanggan berdasarkan nama atau membuat entri pelanggan baru.
 
         Args:
@@ -692,7 +693,7 @@ class TransactionRepository:
     def _build_sale_notes(
         self,
         user_note: str,
-    ) -> Optional[str]:
+    ) -> str | None:
         """Menyusun catatan transaksi murni untuk disimpan pada kolom sales.notes.
 
         Dengan tersedianya kolom dedicated pada tabel sales (payment_method, amount_paid,
@@ -771,8 +772,8 @@ class TransactionRepository:
         movement_type: str,
         movement_date: str,
         notes: str,
-        sale_detail_id: Optional[int] = None,
-        sale_detail_material_id: Optional[int] = None,
+        sale_detail_id: int | None = None,
+        sale_detail_material_id: int | None = None,
     ) -> int:
         """Menyisipkan baris mutasi stok keluar dan mengembalikan ID barunya."""
         movement_cursor = conn.execute(
@@ -974,8 +975,8 @@ class TransactionRepository:
         movement_type: str,
         movement_date: str,
         notes: str,
-        sale_detail_id: Optional[int] = None,
-        sale_detail_material_id: Optional[int] = None,
+        sale_detail_id: int | None = None,
+        sale_detail_material_id: int | None = None,
     ) -> None:
         """Memotong stok berdasarkan prinsip FIFO dan mencatat pergerakan serta alokasi biaya.
 
@@ -1532,8 +1533,8 @@ class TransactionRepository:
 
 def auto_fill_digital_payment_amount(
     dashboard: Any,
-    method: Optional[str] = None,
-    total: Optional[int] = None,
+    method: str | None = None,
+    total: int | None = None,
 ) -> bool:
     """Secara otomatis mengisi nominal pembayaran pada form dashboard jika metode adalah QRIS atau Transfer.
 
@@ -1845,7 +1846,7 @@ class TransactionController(QObject):
         self,
         matches: list[CatalogProduct],
         query: str,
-    ) -> Optional[CatalogProduct]:
+    ) -> CatalogProduct | None:
         """Menentukan produk terpilih jika hasil pencarian lebih dari satu entri.
 
         Args:
@@ -2074,7 +2075,7 @@ class TransactionController(QObject):
         """
         self._update_change_display()
 
-    def auto_fill_payment_amount(self, method: Optional[str] = None) -> bool:
+    def auto_fill_payment_amount(self, method: str | None = None) -> bool:
         """Secara otomatis mengisi nominal pembayaran jika metode adalah QRIS atau Transfer.
 
         Jika metode pembayaran yang aktif adalah QRIS atau Transfer, kolom nominal bayar

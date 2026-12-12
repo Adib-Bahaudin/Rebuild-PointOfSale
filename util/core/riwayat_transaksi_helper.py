@@ -15,8 +15,8 @@ Fasilitas yang disediakan meliputi:
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QLineEdit, QWidget
@@ -154,8 +154,8 @@ class RiwayatTransaksiHelper(QObject):
 
     def _attach_references(self) -> None:
         """Menyimpan referensi helper dan backend pada atribut instance page."""
-        setattr(self.page, "_riwayat_helper", self)
-        setattr(self.page, "_riwayat_backend", self.backend)
+        self.page._riwayat_helper = self
+        self.page._riwayat_backend = self.backend
 
     def _setup_connections(self) -> None:
         """Menghubungkan sinyal-sinyal RiwayatBackend, halaman, dan printer asinkron ke handler."""

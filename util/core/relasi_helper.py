@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Optional, cast
+from typing import cast
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import (
@@ -372,10 +372,10 @@ class RelasiHelper(QObject):
     def __init__(
         self,
         page: RelationManagementPage,
-        db_path: Optional[str | Path] = None,
-        cashier_name: Optional[str] = None,
+        db_path: str | Path | None = None,
+        cashier_name: str | None = None,
         enable_notifications: bool = True,
-        parent: Optional[QObject] = None,
+        parent: QObject | None = None,
     ) -> None:
         """Menginisialisasi RelasiHelper dan memuat data awal ke halaman relasi.
 
@@ -393,8 +393,8 @@ class RelasiHelper(QObject):
         self.enable_notifications: bool = enable_notifications
         self.backend: RelasiBackend = RelasiBackend(db_path=self.db_path)
 
-        setattr(self.page, "_relasi_helper", self)
-        setattr(self.page, "_relasi_backend", self.backend)
+        self.page._relasi_helper = self
+        self.page._relasi_backend = self.backend
 
         self._connect_signals()
         self.refresh(self.page.get_active_mode())
@@ -436,9 +436,9 @@ class RelasiHelper(QObject):
 
     def refresh(
         self,
-        relation_type: Optional[RelationType] = None,
-        filter_state: Optional[RelationFilterState] = None,
-    ) -> Optional[RelationPageBundleDTO]:
+        relation_type: RelationType | None = None,
+        filter_state: RelationFilterState | None = None,
+    ) -> RelationPageBundleDTO | None:
         """Memuat ulang KPI, daftar relasi terfilter, dan badge untuk mode target.
 
         Args:
@@ -787,8 +787,8 @@ class RelasiHelper(QObject):
 
 def bind_relasi_to_backend(
     page: RelationManagementPage,
-    db_path: Optional[str | Path] = None,
-    cashier_name: Optional[str] = None,
+    db_path: str | Path | None = None,
+    cashier_name: str | None = None,
     enable_notifications: bool = True,
 ) -> RelasiHelper:
     """Menghubungkan instance RelationManagementPage dengan RelasiBackend SQLCipher.
@@ -811,10 +811,10 @@ def bind_relasi_to_backend(
 
 
 def create_connected_relasi_page(
-    db_path: Optional[str | Path] = None,
-    cashier_name: Optional[str] = None,
+    db_path: str | Path | None = None,
+    cashier_name: str | None = None,
     enable_notifications: bool = True,
-    parent: Optional[QWidget] = None,
+    parent: QWidget | None = None,
 ) -> RelationManagementPage:
     """Membuat RelationManagementPage baru yang langsung terhubung ke backend relasi.
 
@@ -838,11 +838,11 @@ def create_connected_relasi_page(
 
 
 def create_connected_relasi_window(
-    db_path: Optional[str | Path] = None,
-    cashier_name: Optional[str] = None,
+    db_path: str | Path | None = None,
+    cashier_name: str | None = None,
     enable_notifications: bool = True,
-    icon_config: Optional[TitleBarIconConfig] = None,
-    parent: Optional[QWidget] = None,
+    icon_config: TitleBarIconConfig | None = None,
+    parent: QWidget | None = None,
 ) -> RelationManagementWindow:
     """Membuat jendela mandiri RelationManagementWindow yang terhubung ke backend relasi.
 

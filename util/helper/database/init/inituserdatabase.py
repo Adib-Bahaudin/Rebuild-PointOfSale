@@ -4,10 +4,9 @@ Modul ini bertanggung jawab untuk membuat dan memverifikasi eksistensi
 database serta tabel-tabel yang diperlukan untuk sistem autentikasi.
 """
 
-from contextlib import closing
 import logging
+from contextlib import closing
 from pathlib import Path
-from typing import Optional
 
 from sqlcipher3 import dbapi2 as sqlite3
 
@@ -24,7 +23,7 @@ class DatabaseInitializer:
         db_path (Path): Lokasi path file database SQLite.
     """
 
-    def __init__(self, db_path: Optional[str | Path] = None) -> None:
+    def __init__(self, db_path: str | Path | None = None) -> None:
         """Inisialisasi instance DatabaseInitializer.
 
         Args:
@@ -185,7 +184,7 @@ class DatabaseInitializer:
         Jika data default sudah ada, pengisian data default dilewati.
         """
         self._check_db_exists()
-        
+
         try:
             with closing(
                 create_sqlite_connection(
@@ -195,7 +194,7 @@ class DatabaseInitializer:
                     foreign_keys=True,
                 )
             ) as conn:
-                
+
                 if not self._tables_exist(conn):
                     self._create_tables(conn)
                 else:
@@ -205,9 +204,9 @@ class DatabaseInitializer:
                     self._initialize_default_data(conn)
                 else:
                     logger.debug("Pengisian data default dilewati — semua data sudah ada")
-                
+
             logger.info("Proses inisialisasi database berhasil secara keseluruhan")
-            
+
         except sqlite3.Error:
             logger.exception("Terjadi kesalahan pada database SQLite")
         except Exception:

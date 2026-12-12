@@ -15,8 +15,8 @@ Fasilitas yang disediakan meliputi:
 
 from __future__ import annotations
 
-from collections.abc import Callable
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
@@ -38,19 +38,19 @@ from core.manajemen_produk_backend import (
     UnitRecord,
 )
 from ui.customwindowtitlebar import ICON_PATHS, TitleBarIconConfig
+from ui.dialog.dialogeditkategoriunit import MasterCategoryUnitDialog
+from ui.dialog.dialogkartustok import StockCardDialog, StockCardItemInfo
+from ui.dialog.dialogopname import (
+    StockAdjustmentDialog,
+    StockItemOption,
+)
 from ui.dialog.dialogtambahedititem import ItemFormDialog
 from ui.dialog.dialogtambaheditjasa import MaterialItemOption, ServiceFormDialog
-from ui.dialog.dialogkartustok import StockCardDialog, StockCardItemInfo
-from ui.dialog.dialogeditkategoriunit import MasterCategoryUnitDialog
 from ui.manajemenproduk import (
     CategoryOption,
     ManajemenProdukPage,
     ManajemenProdukWindow,
     ProductFilterState,
-)
-from ui.dialog.dialogopname import (
-    StockAdjustmentDialog,
-    StockItemOption,
 )
 from util.helper.toast_helper import show_toast as display_toast
 
@@ -149,7 +149,7 @@ class ManajemenProdukHelper(QObject):
         self.set_item_dialog_handler(ItemFormDialog.get_item_payload)
         self.set_stock_card_dialog_handler(self._open_stock_card_dialog)
         self.set_master_dialog_handler(MasterCategoryUnitDialog.show_dialog)
-        
+
         self.set_service_dialog_handler(
             lambda parent, edit_data: ServiceFormDialog.get_service_payload(
                 parent=parent,
@@ -191,8 +191,8 @@ class ManajemenProdukHelper(QObject):
 
     def _attach_references(self) -> None:
         """Menyimpan referensi helper dan backend pada atribut instance halaman."""
-        setattr(self.page, "_produk_helper", self)
-        setattr(self.page, "_produk_backend", self.backend)
+        self.page._produk_helper = self
+        self.page._produk_backend = self.backend
 
     def _setup_connections(self) -> None:
         """Menghubungkan seluruh sinyal ManajemenProdukBackend ke handler helper."""

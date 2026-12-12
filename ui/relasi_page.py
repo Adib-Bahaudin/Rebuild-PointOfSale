@@ -57,8 +57,8 @@ from PySide6.QtWidgets import (
 )
 
 from ui.customwindowtitlebar import (
-    FramelessMainWindow,
     ICON_PATHS,
+    FramelessMainWindow,
     TitleBarIconConfig,
 )
 from util.helper.formatrupiah import format_rupiah

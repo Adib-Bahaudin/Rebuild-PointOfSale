@@ -15,10 +15,10 @@ import re
 import sys
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Callable
 from urllib.parse import urlparse
 
 from PySide6.QtCore import QObject, QThread, Signal

@@ -9,10 +9,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
-
-from config import get_asset_path
-from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
@@ -41,6 +37,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from config import get_asset_path
+from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
 SVG_BRAND_SHIELD = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">'
@@ -132,7 +130,7 @@ class AccessKeyInput(QFrame):
     """
 
     def __init__(
-        self, icon_config: VisibilityIconConfig, parent: Optional[QWidget] = None
+        self, icon_config: VisibilityIconConfig, parent: QWidget | None = None
     ) -> None:
         """Menginisialisasi komponen input Access Key beserta interaksi visibilitasnya.
 
@@ -279,7 +277,7 @@ class LoginContent(QFrame):
     login_requested = Signal(str)
 
     def __init__(
-        self, icon_config: VisibilityIconConfig, parent: Optional[QWidget] = None
+        self, icon_config: VisibilityIconConfig, parent: QWidget | None = None
     ) -> None:
         """Menginisialisasi layout dan komponen form login.
 
@@ -507,7 +505,7 @@ class LoginContent(QFrame):
 class LoginFooter(QWidget):
     """Menampilkan informasi ringkas dan lencana keamanan pada bagian bawah halaman login."""
 
-    def __init__(self, parent: Optional[QWidget] = None) -> None:
+    def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi layout footer berisi ikon keamanan dan dua baris teks.
 
         Args:
@@ -579,7 +577,7 @@ class LoginPage(QWidget):
 
     login_requested = Signal(str)
 
-    def __init__(self, parent: Optional[QWidget] = None) -> None:
+    def __init__(self, parent: QWidget | None = None) -> None:
         """Mengonfigurasi hierarki visual halaman login secara keseluruhan.
 
         Args:

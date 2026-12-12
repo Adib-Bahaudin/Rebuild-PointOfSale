@@ -8,8 +8,9 @@ dan layanan pencetakan nota thermal asinkron (core/system/printer).
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QWidget
@@ -124,8 +125,8 @@ class DashboardTransaksiHelper(QObject):
 
     def _attach_references(self) -> None:
         """Menyimpan referensi helper dan controller pada atribut instance dashboard."""
-        setattr(self.dashboard, "_transaksi_helper", self)
-        setattr(self.dashboard, "_transaksi_controller", self.controller)
+        self.dashboard._transaksi_helper = self
+        self.dashboard._transaksi_controller = self.controller
 
     def _setup_connections(self) -> None:
         """Menghubungkan sinyal controller, printer asinkron, dan navigasi dashboard."""

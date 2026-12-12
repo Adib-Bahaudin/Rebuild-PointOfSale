@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Callable
+from collections.abc import Callable
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent
@@ -212,7 +212,7 @@ class MainShell(FramelessMainWindow):
             widget: Objek QWidget halaman yang akan ditambahkan.
         """
         if hasattr(widget, "sidebar"):
-            sidebar_attr = getattr(widget, "sidebar")
+            sidebar_attr = widget.sidebar
             if isinstance(sidebar_attr, QWidget):
                 sidebar_attr.hide()
 
@@ -252,7 +252,7 @@ class MainShell(FramelessMainWindow):
         self.sidebar.set_active_nav(key)
 
         if hasattr(target_widget, "on_page_entered"):
-            hook = getattr(target_widget, "on_page_entered")
+            hook = target_widget.on_page_entered
             if callable(hook):
                 try:
                     hook()

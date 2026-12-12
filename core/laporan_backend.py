@@ -7,16 +7,16 @@ serta ekspor laporan ke format PDF dan Excel (.xlsx).
 
 from __future__ import annotations
 
-from contextlib import closing
-from dataclasses import dataclass
-from datetime import date, datetime, timedelta
 import html
 import importlib
 import logging
-from pathlib import Path
-from typing import Any, Optional
 import xml.sax.saxutils as xml_utils
 import zipfile
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
 
 from PySide6.QtCore import QMarginsF, QObject, Signal
 from PySide6.QtGui import QPageLayout, QPageSize, QTextDocument
@@ -24,6 +24,7 @@ from PySide6.QtPrintSupport import QPrinter
 from sqlcipher3 import dbapi2 as sqlite3
 
 from config import DEFAULT_DB_PATH
+from database.db_connection import create_sqlite_connection
 from ui.laporan_penjualan import (
     ServiceComparisonData,
     SummaryReportData,
@@ -32,7 +33,6 @@ from ui.laporan_penjualan import (
     format_quantity,
     format_rupiah,
 )
-from database.db_connection import create_sqlite_connection
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +127,7 @@ class LaporanRepository:
         "UPPER(COALESCE(s.status, 'COMPLETED')) NOT IN ('CANCELLED', 'VOID')"
     )
 
-    def __init__(self, db_path: Optional[str | Path] = None) -> None:
+    def __init__(self, db_path: str | Path | None = None) -> None:
         """Menginisialisasi repositori dengan lokasi file database target.
 
         Args:
@@ -797,8 +797,8 @@ class LaporanBackend(QObject):
 
     def __init__(
         self,
-        db_path: Optional[str | Path] = None,
-        parent: Optional[QObject] = None,
+        db_path: str | Path | None = None,
+        parent: QObject | None = None,
     ) -> None:
         """Menginisialisasi layanan backend laporan penjualan dan FIFO.
 
@@ -810,13 +810,13 @@ class LaporanBackend(QObject):
         self.db_path: Path = Path(db_path) if db_path is not None else DEFAULT_DB_PATH
         self._repository = LaporanRepository(self.db_path)
         self._exporter = LaporanExporter()
-        self._last_snapshot: Optional[LaporanSnapshot] = None
+        self._last_snapshot: LaporanSnapshot | None = None
 
     @staticmethod
     def resolve_date_range(
         preset_key: str,
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
     ) -> LaporanDateRange:
         """Menghitung rentang tanggal periode aktif dan pembanding berdurasi setara.
 
@@ -857,9 +857,9 @@ class LaporanBackend(QObject):
     def load_report(
         self,
         preset_key: str = "7d",
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
-    ) -> Optional[LaporanSnapshot]:
+        start_date: date | None = None,
+        end_date: date | None = None,
+    ) -> LaporanSnapshot | None:
         """Memuat snapshot laporan dari database sesuai filter periode yang dipilih.
 
         Args:
@@ -893,7 +893,7 @@ class LaporanBackend(QObject):
         self.report_loaded.emit(snapshot)
         return snapshot
 
-    def export_report(self, export_format: str, output_path: Path) -> Optional[Path]:
+    def export_report(self, export_format: str, output_path: Path) -> Path | None:
         """Mengekspor snapshot laporan terakhir ke berkas PDF atau Excel.
 
         Args:

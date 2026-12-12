@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
 from util.customdialog import CustomDialog
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
-
 SVG_DANGER_EMBLEM = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">'
     '<defs>'

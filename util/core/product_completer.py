@@ -3,9 +3,18 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QStringListModel, Qt, QTimer, Signal
+from PySide6.QtCore import (
+    QEvent,
+    QObject,
+    QPoint,
+    QRect,
+    QStringListModel,
+    Qt,
+    QTimer,
+    Signal,
+)
 from PySide6.QtWidgets import QApplication, QComboBox, QCompleter, QLineEdit, QListView
 from shiboken6 import isValid
 
@@ -37,7 +46,7 @@ class ProductSearchCompleter(QObject):
         category_combo: QComboBox,
         repository: TransactionRepository,
         max_items: int = 20,
-        parent: Optional[QObject] = None,
+        parent: QObject | None = None,
     ) -> None:
         """Menginisialisasi completer pencarian produk berbasis katalog in-memory.
 
@@ -296,7 +305,7 @@ class ProductSearchCompleter(QObject):
             self._model.setStringList([])
             self._hide_popup()
 
-    def resolve_by_label(self, label_text: str) -> Optional[CatalogProduct]:
+    def resolve_by_label(self, label_text: str) -> CatalogProduct | None:
         """Mencari produk berdasarkan teks label dropdown persis."""
         cleaned = label_text.strip()
         if not cleaned:

@@ -2,9 +2,6 @@
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional
-
-from config import get_asset_path
 
 from PySide6.QtCore import (
     Property,
@@ -19,8 +16,8 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QEnterEvent,
     QIcon,
-    QPaintEvent,
     QPainter,
+    QPaintEvent,
 )
 from PySide6.QtWidgets import (
     QFrame,
@@ -29,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from config import get_asset_path
 from util.customtooltip import TooltipPosition, attach_tooltip
 
 
@@ -45,7 +43,7 @@ class SidebarIconPaths:
     hover: Path
 
 
-SIDEBAR_ICONS_CONFIG: Dict[str, Dict[str, str]] = {
+SIDEBAR_ICONS_CONFIG: dict[str, dict[str, str]] = {
     "dashboard": {"normal": "assets/icons/Dash_Normal.png", "hover": "assets/icons/Dash_Hover.png"},
     "history": {"normal": "assets/icons/hist_normal.png", "hover": "assets/icons/hist_hover.png"},
     "restock": {"normal": "assets/icons/restock_normal.png", "hover": "assets/icons/restock_hover.png"},
@@ -71,7 +69,7 @@ SIDEBAR_TOOLTIPS: dict[str, str] = {
     "app_settings": "Pengaturan Aplikasi",
 }
 
-LOGOUT_ICON_CONFIG: Dict[str, Dict[str, str]] = {
+LOGOUT_ICON_CONFIG: dict[str, dict[str, str]] = {
     "logout": {
         "normal": "assets/icons/logout_normal.png",
         "hover": "assets/icons/logout_hover.png",
@@ -79,7 +77,7 @@ LOGOUT_ICON_CONFIG: Dict[str, Dict[str, str]] = {
 }
 LOGOUT_TOOLTIP: str = "Keluar"
 
-def validate_sidebar_icons(config: Dict[str, Dict[str, str]]) -> List[SidebarIconPaths]:
+def validate_sidebar_icons(config: dict[str, dict[str, str]]) -> list[SidebarIconPaths]:
     """Memeriksa keberadaan file fisik ikon sebelum aplikasi dimuat.
 
     Args:
@@ -91,7 +89,7 @@ def validate_sidebar_icons(config: Dict[str, Dict[str, str]]) -> List[SidebarIco
     Raises:
         FileNotFoundError: Jika ada path ikon yang tidak ditemukan di disk.
     """
-    validated_paths: List[SidebarIconPaths] = []
+    validated_paths: list[SidebarIconPaths] = []
     for key, paths in config.items():
         normal_path = get_asset_path(paths["normal"])
         hover_path = get_asset_path(paths["hover"])
@@ -121,7 +119,7 @@ class SidebarButton(QPushButton):
         self,
         icon_paths: SidebarIconPaths | tuple[QIcon, QIcon],
         is_active: bool = False,
-        parent: Optional[QWidget] = None,
+        parent: QWidget | None = None,
     ) -> None:
         """Menginisialisasi tombol sidebar dengan konfigurasi ikon dan animasi hover.
 
@@ -221,7 +219,7 @@ class Sidebar(QFrame):
     nav_changed = Signal(str)
     logout_requested = Signal()
 
-    def __init__(self, parent: Optional[QWidget] = None) -> None:
+    def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi sidebar dan menyusun ikon navigasi.
 
         Args:
@@ -257,7 +255,7 @@ class Sidebar(QFrame):
         layout.setSpacing(6)
 
         validated_icons = validate_sidebar_icons(SIDEBAR_ICONS_CONFIG)
-        self.nav_buttons: Dict[str, SidebarButton] = {}
+        self.nav_buttons: dict[str, SidebarButton] = {}
 
         for i, key in enumerate(SIDEBAR_ICONS_CONFIG):
             icon_paths = validated_icons[i]

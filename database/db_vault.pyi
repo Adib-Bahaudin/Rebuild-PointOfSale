@@ -6,7 +6,6 @@ from pathlib import Path
 
 from sqlcipher3 import dbapi2 as sqlcipher
 
-
 def has_vault_key(vault_path: Path | None = None) -> bool:
     """Memeriksa apakah file brankas kunci lokal sudah tersedia di disk.
 

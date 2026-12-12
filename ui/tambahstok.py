@@ -56,9 +56,9 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSizePolicy,
     QSpinBox,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
-    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -1696,9 +1696,9 @@ class TambahStokPage(QWidget):
         self.reset_form_btn.setFixedHeight(34)
         self.reset_form_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         attach_tooltip(
-            self.reset_form_btn, 
-            "Reset Form (Ctrl+R", 
-            position=TooltipPosition.TOP 
+            self.reset_form_btn,
+            "Reset Form (Ctrl+R",
+            position=TooltipPosition.TOP
             )
 
         self.save_draft_btn = QPushButton("Simpan Draft (F9)", footer)
@@ -2687,7 +2687,6 @@ class TambahStokPage(QWidget):
 
     def _connect_signals(self) -> None:
         """Menghubungkan seluruh sinyal interaksi UI ke handler internal dan sinyal keluar."""
-
         self.add_supplier_btn.clicked.connect(self.add_supplier_requested.emit)
         self.auto_invoice_btn.clicked.connect(self._handle_auto_invoice_click)
 

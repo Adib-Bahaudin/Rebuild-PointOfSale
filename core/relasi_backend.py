@@ -8,12 +8,13 @@ atau cicilan tanpa ketergantungan pada lapisan antarmuka (Qt/PySide6).
 
 from __future__ import annotations
 
+import logging
+import re
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-import logging
 from pathlib import Path
-import re
-from typing import Final, Iterator, Literal
+from typing import Final, Literal
 
 from sqlcipher3 import dbapi2 as sqlite3
 

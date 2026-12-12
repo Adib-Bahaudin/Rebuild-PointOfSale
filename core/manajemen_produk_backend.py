@@ -8,25 +8,19 @@ langsung.
 
 from __future__ import annotations
 
+import logging
+import math
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime
-import logging
-import math
 from pathlib import Path
-from sqlcipher3 import dbapi2 as sqlite3
 from typing import Any, Literal
 
 from PySide6.QtCore import QObject, QTimer, Signal
+from sqlcipher3 import dbapi2 as sqlite3
 
 from config import DEFAULT_DB_PATH
-from util.custommessagebox import CustomMessageBox
 from database.db_connection import create_sqlite_connection
-from util.helper.formatrupiah import (
-    format_qty as _format_qty,
-    format_ribuan,
-    format_rupiah as _format_rupiah,
-)
 from ui.manajemenproduk import (
     CategoryOption,
     InventoryLayerDetail,
@@ -39,6 +33,16 @@ from ui.manajemenproduk import (
     ServiceFullDetail,
     ServiceMaterialDetail,
     ServiceRowData,
+)
+from util.custommessagebox import CustomMessageBox
+from util.helper.formatrupiah import (
+    format_qty as _format_qty,
+)
+from util.helper.formatrupiah import (
+    format_ribuan,
+)
+from util.helper.formatrupiah import (
+    format_rupiah as _format_rupiah,
 )
 
 logger = logging.getLogger(__name__)
@@ -620,31 +624,30 @@ class ManajemenProdukRepository:
 
         active_flag = 1 if is_active else 0
         try:
-            with closing(self._connect()) as conn:
-                with conn:
-                    if category_id is None:
-                        cursor = conn.execute(
-                            """
+            with closing(self._connect()) as conn, conn:
+                if category_id is None:
+                    cursor = conn.execute(
+                        """
                             INSERT INTO categories (name, parent_id, is_active)
                             VALUES (?, ?, ?);
                             """,
-                            (clean_name, parent_id, active_flag),
-                        )
-                        return self._require_lastrowid(cursor, "categories")
+                        (clean_name, parent_id, active_flag),
+                    )
+                    return self._require_lastrowid(cursor, "categories")
 
-                    cursor = conn.execute(
-                        """
+                cursor = conn.execute(
+                    """
                         UPDATE categories
                         SET name = ?, parent_id = ?, is_active = ?
                         WHERE id = ?;
                         """,
-                        (clean_name, parent_id, active_flag, category_id),
+                    (clean_name, parent_id, active_flag, category_id),
+                )
+                if cursor.rowcount == 0:
+                    raise EntityNotFoundError(
+                        f"Kategori dengan ID {category_id} tidak ditemukan."
                     )
-                    if cursor.rowcount == 0:
-                        raise EntityNotFoundError(
-                            f"Kategori dengan ID {category_id} tidak ditemukan."
-                        )
-                    return category_id
+                return category_id
         except sqlite3.IntegrityError as exc:
             raise ValidationError(
                 f"Nama kategori '{clean_name}' sudah terdaftar atau induk tidak valid."
@@ -675,31 +678,30 @@ class ManajemenProdukRepository:
             raise ValidationError("Nama dan simbol satuan wajib diisi.")
 
         try:
-            with closing(self._connect()) as conn:
-                with conn:
-                    if unit_id is None:
-                        cursor = conn.execute(
-                            """
+            with closing(self._connect()) as conn, conn:
+                if unit_id is None:
+                    cursor = conn.execute(
+                        """
                             INSERT INTO units (name, symbol)
                             VALUES (?, ?);
                             """,
-                            (clean_name, clean_symbol),
-                        )
-                        return self._require_lastrowid(cursor, "units")
+                        (clean_name, clean_symbol),
+                    )
+                    return self._require_lastrowid(cursor, "units")
 
-                    cursor = conn.execute(
-                        """
+                cursor = conn.execute(
+                    """
                         UPDATE units
                         SET name = ?, symbol = ?
                         WHERE id = ?;
                         """,
-                        (clean_name, clean_symbol, unit_id),
+                    (clean_name, clean_symbol, unit_id),
+                )
+                if cursor.rowcount == 0:
+                    raise EntityNotFoundError(
+                        f"Satuan dengan ID {unit_id} tidak ditemukan."
                     )
-                    if cursor.rowcount == 0:
-                        raise EntityNotFoundError(
-                            f"Satuan dengan ID {unit_id} tidak ditemukan."
-                        )
-                    return unit_id
+                return unit_id
         except sqlite3.IntegrityError as exc:
             raise ValidationError(
                 f"Nama satuan '{clean_name}' atau simbol '{clean_symbol}' sudah digunakan."
@@ -1404,61 +1406,60 @@ class ManajemenProdukRepository:
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
         try:
-            with closing(self._connect()) as conn:
-                with conn:
-                    item_cursor = conn.execute(
-                        """
+            with closing(self._connect()) as conn, conn:
+                item_cursor = conn.execute(
+                    """
                         INSERT INTO items (
                             sku, name, category_id, base_unit_id,
                             description, is_active, created_at, updated_at
                         )
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?);
                         """,
-                        (
-                            clean_sku,
-                            clean_name,
-                            payload.category_id,
-                            payload.base_unit_id,
-                            clean_desc,
-                            1 if payload.is_active else 0,
-                            now_str,
-                            now_str,
-                        ),
-                    )
-                    item_id = self._require_lastrowid(item_cursor, "items")
+                    (
+                        clean_sku,
+                        clean_name,
+                        payload.category_id,
+                        payload.base_unit_id,
+                        clean_desc,
+                        1 if payload.is_active else 0,
+                        now_str,
+                        now_str,
+                    ),
+                )
+                item_id = self._require_lastrowid(item_cursor, "items")
 
-                    for unit in payload.units:
-                        conn.execute(
-                            """
+                for unit in payload.units:
+                    conn.execute(
+                        """
                             INSERT INTO item_units (
                                 item_id, unit_id, variant_name,
                                 conversion_qty, selling_price, is_default, is_active
                             )
                             VALUES (?, ?, ?, ?, ?, ?, ?);
                             """,
-                            (
-                                item_id,
-                                unit.unit_id,
-                                unit.variant_name.strip(),
-                                float(unit.conversion_qty),
-                                int(unit.selling_price),
-                                1 if unit.is_default else 0,
-                                1 if unit.is_active else 0,
-                            ),
-                        )
+                        (
+                            item_id,
+                            unit.unit_id,
+                            unit.variant_name.strip(),
+                            float(unit.conversion_qty),
+                            int(unit.selling_price),
+                            1 if unit.is_default else 0,
+                            1 if unit.is_active else 0,
+                        ),
+                    )
 
-                    if payload.opening_stock_qty > 0:
-                        self._insert_stock_in(
-                            conn=conn,
-                            item_id=item_id,
-                            source_type="OPENING_STOCK",
-                            quantity=float(payload.opening_stock_qty),
-                            unit_cost=float(payload.opening_stock_cost),
-                            movement_date=now_str,
-                            notes=f"Stok awal pembuatan barang {clean_sku}",
-                        )
+                if payload.opening_stock_qty > 0:
+                    self._insert_stock_in(
+                        conn=conn,
+                        item_id=item_id,
+                        source_type="OPENING_STOCK",
+                        quantity=float(payload.opening_stock_qty),
+                        unit_cost=float(payload.opening_stock_cost),
+                        movement_date=now_str,
+                        notes=f"Stok awal pembuatan barang {clean_sku}",
+                    )
 
-                    return item_id
+                return item_id
         except sqlite3.IntegrityError as exc:
             if "items.sku" in str(exc):
                 raise DuplicateSkuError(
@@ -1645,20 +1646,19 @@ class ManajemenProdukRepository:
             EntityNotFoundError: Jika barang tidak ditemukan.
         """
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        with closing(self._connect()) as conn:
-            with conn:
-                cursor = conn.execute(
-                    """
+        with closing(self._connect()) as conn, conn:
+            cursor = conn.execute(
+                """
                     UPDATE items
                     SET is_active = ?, updated_at = ?
                     WHERE id = ?;
                     """,
-                    (1 if is_active else 0, now_str, item_id),
+                (1 if is_active else 0, now_str, item_id),
+            )
+            if cursor.rowcount == 0:
+                raise EntityNotFoundError(
+                    f"Barang dengan ID {item_id} tidak ditemukan."
                 )
-                if cursor.rowcount == 0:
-                    raise EntityNotFoundError(
-                        f"Barang dengan ID {item_id} tidak ditemukan."
-                    )
 
     @staticmethod
     def _validate_service_payload(payload: ServiceFormPayload) -> None:
@@ -1706,36 +1706,35 @@ class ManajemenProdukRepository:
         clean_desc = payload.description.strip() or None
 
         try:
-            with closing(self._connect()) as conn:
-                with conn:
-                    cursor = conn.execute(
-                        """
+            with closing(self._connect()) as conn, conn:
+                cursor = conn.execute(
+                    """
                         INSERT INTO services (
                             sku, name, description, selling_price, is_active
                         )
                         VALUES (?, ?, ?, ?, ?);
                         """,
-                        (
-                            clean_sku,
-                            clean_name,
-                            clean_desc,
-                            int(payload.selling_price),
-                            1 if payload.is_active else 0,
-                        ),
-                    )
-                    service_id = self._require_lastrowid(cursor, "services")
+                    (
+                        clean_sku,
+                        clean_name,
+                        clean_desc,
+                        int(payload.selling_price),
+                        1 if payload.is_active else 0,
+                    ),
+                )
+                service_id = self._require_lastrowid(cursor, "services")
 
-                    for mat in payload.materials:
-                        conn.execute(
-                            """
+                for mat in payload.materials:
+                    conn.execute(
+                        """
                             INSERT INTO service_materials (
                                 service_id, item_id, quantity
                             )
                             VALUES (?, ?, ?);
                             """,
-                            (service_id, mat.item_id, float(mat.quantity)),
-                        )
-                    return service_id
+                        (service_id, mat.item_id, float(mat.quantity)),
+                    )
+                return service_id
         except sqlite3.IntegrityError as exc:
             if "services.sku" in str(exc):
                 raise DuplicateSkuError(
@@ -1763,43 +1762,42 @@ class ManajemenProdukRepository:
         clean_desc = payload.description.strip() or None
 
         try:
-            with closing(self._connect()) as conn:
-                with conn:
-                    cursor = conn.execute(
-                        """
+            with closing(self._connect()) as conn, conn:
+                cursor = conn.execute(
+                    """
                         UPDATE services
                         SET sku = ?, name = ?, description = ?,
                             selling_price = ?, is_active = ?
                         WHERE id = ?;
                         """,
-                        (
-                            clean_sku,
-                            clean_name,
-                            clean_desc,
-                            int(payload.selling_price),
-                            1 if payload.is_active else 0,
-                            service_id,
-                        ),
+                    (
+                        clean_sku,
+                        clean_name,
+                        clean_desc,
+                        int(payload.selling_price),
+                        1 if payload.is_active else 0,
+                        service_id,
+                    ),
+                )
+                if cursor.rowcount == 0:
+                    raise EntityNotFoundError(
+                        f"Jasa dengan ID {service_id} tidak ditemukan."
                     )
-                    if cursor.rowcount == 0:
-                        raise EntityNotFoundError(
-                            f"Jasa dengan ID {service_id} tidak ditemukan."
-                        )
 
+                conn.execute(
+                    "DELETE FROM service_materials WHERE service_id = ?;",
+                    (service_id,),
+                )
+                for mat in payload.materials:
                     conn.execute(
-                        "DELETE FROM service_materials WHERE service_id = ?;",
-                        (service_id,),
-                    )
-                    for mat in payload.materials:
-                        conn.execute(
-                            """
+                        """
                             INSERT INTO service_materials (
                                 service_id, item_id, quantity
                             )
                             VALUES (?, ?, ?);
                             """,
-                            (service_id, mat.item_id, float(mat.quantity)),
-                        )
+                        (service_id, mat.item_id, float(mat.quantity)),
+                    )
         except sqlite3.IntegrityError as exc:
             if "services.sku" in str(exc):
                 raise DuplicateSkuError(
@@ -1819,16 +1817,15 @@ class ManajemenProdukRepository:
         Raises:
             EntityNotFoundError: Jika layanan jasa tidak ditemukan.
         """
-        with closing(self._connect()) as conn:
-            with conn:
-                cursor = conn.execute(
-                    "UPDATE services SET is_active = ? WHERE id = ?;",
-                    (1 if is_active else 0, service_id),
+        with closing(self._connect()) as conn, conn:
+            cursor = conn.execute(
+                "UPDATE services SET is_active = ? WHERE id = ?;",
+                (1 if is_active else 0, service_id),
+            )
+            if cursor.rowcount == 0:
+                raise EntityNotFoundError(
+                    f"Jasa dengan ID {service_id} tidak ditemukan."
                 )
-                if cursor.rowcount == 0:
-                    raise EntityNotFoundError(
-                        f"Jasa dengan ID {service_id} tidak ditemukan."
-                    )
 
     @staticmethod
     def _insert_stock_in(
@@ -1982,35 +1979,34 @@ class ManajemenProdukRepository:
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         clean_notes = payload.notes.strip() or f"Penyesuaian {payload.adjustment_type}"
 
-        with closing(self._connect()) as conn:
-            with conn:
-                exists = conn.execute(
-                    "SELECT 1 FROM items WHERE id = ?;",
-                    (payload.item_id,),
-                ).fetchone()
-                if exists is None:
-                    raise EntityNotFoundError(
-                        f"Barang dengan ID {payload.item_id} tidak ditemukan."
-                    )
+        with closing(self._connect()) as conn, conn:
+            exists = conn.execute(
+                "SELECT 1 FROM items WHERE id = ?;",
+                (payload.item_id,),
+            ).fetchone()
+            if exists is None:
+                raise EntityNotFoundError(
+                    f"Barang dengan ID {payload.item_id} tidak ditemukan."
+                )
 
-                if payload.adjustment_type == "ADJUSTMENT_OUT":
-                    self._allocate_fifo_adjustment_out(
-                        conn=conn,
-                        item_id=payload.item_id,
-                        required_qty=float(payload.quantity),
-                        movement_date=now_str,
-                        notes=clean_notes,
-                    )
-                else:
-                    self._insert_stock_in(
-                        conn=conn,
-                        item_id=payload.item_id,
-                        source_type=payload.adjustment_type,
-                        quantity=float(payload.quantity),
-                        unit_cost=float(payload.unit_cost),
-                        movement_date=now_str,
-                        notes=clean_notes,
-                    )
+            if payload.adjustment_type == "ADJUSTMENT_OUT":
+                self._allocate_fifo_adjustment_out(
+                    conn=conn,
+                    item_id=payload.item_id,
+                    required_qty=float(payload.quantity),
+                    movement_date=now_str,
+                    notes=clean_notes,
+                )
+            else:
+                self._insert_stock_in(
+                    conn=conn,
+                    item_id=payload.item_id,
+                    source_type=payload.adjustment_type,
+                    quantity=float(payload.quantity),
+                    unit_cost=float(payload.unit_cost),
+                    movement_date=now_str,
+                    notes=clean_notes,
+                )
 
     def fetch_stock_card(
         self,

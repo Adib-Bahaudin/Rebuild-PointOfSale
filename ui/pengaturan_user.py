@@ -44,7 +44,6 @@ from PySide6.QtWidgets import (
 from config import get_asset_path
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
-
 SVG_HEADER_SETTINGS = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
     'stroke="{color}" stroke-width="2" stroke-linecap="round" '

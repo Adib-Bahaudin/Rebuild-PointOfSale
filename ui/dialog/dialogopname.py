@@ -37,15 +37,15 @@ from core.manajemen_produk_backend import (
     format_qty,
 )
 from util.customdialog import CustomDialog
-from util.helper.svg_helper import (
-    build_svg_icon,
-    paint_centered_svg,
-    render_svg_pixmap,
-)
 from util.helper.dialog_form_helper import (
     build_footer_actions,
     make_field_label,
     show_inline_error,
+)
+from util.helper.svg_helper import (
+    build_svg_icon,
+    paint_centered_svg,
+    render_svg_pixmap,
 )
 
 AdjustmentType = Literal["OPENING_STOCK", "ADJUSTMENT_IN", "ADJUSTMENT_OUT"]

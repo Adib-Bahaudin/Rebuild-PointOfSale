@@ -239,7 +239,7 @@ def main() -> int:
 
         fade_out.finished.connect(finish_transition)
 
-        setattr(show_win, "transition_anim", fade_out)
+        show_win.transition_anim = fade_out
         fade_out.start()
 
     def on_logout_requested() -> None:
@@ -287,7 +287,7 @@ def main() -> int:
             )
             dashboard_window.setWindowIcon(app_icon)
             dashboard_window.logout_requested.connect(on_logout_requested)
-            setattr(app, "active_dashboard_window", dashboard_window)
+            app.active_dashboard_window = dashboard_window
 
             dashboard_window.register_page(
                 "dashboard",

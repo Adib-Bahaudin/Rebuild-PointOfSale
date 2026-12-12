@@ -117,8 +117,7 @@ _qss_icon_dir: QTemporaryDir | None = None
 
 
 def _qss_icon(name: str, color: str) -> str:
-    """
-    Menulis ikon SVG ke folder sementara dan mengembalikan path-nya.
+    """Menulis ikon SVG ke folder sementara dan mengembalikan path-nya.
     Diperlukan karena properti `image` pada stylesheet Qt hanya menerima file.
     """
     global _qss_icon_dir
@@ -341,8 +340,7 @@ class _CustomTitleBar(QFrame):
 
 
 class CustomInputDialog(QDialog):
-    """
-    Pengganti drop-in QInputDialog (PySide6) dengan title bar dan tombol close kustom.
+    """Pengganti drop-in QInputDialog (PySide6) dengan title bar dan tombol close kustom.
     Signature pemanggilan dan return value sama persis dengan QInputDialog.
     """
 

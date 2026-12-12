@@ -7,10 +7,9 @@ mencampurkan logika basis data ke dalam lapisan UI.
 
 from __future__ import annotations
 
-from datetime import date
 import logging
+from datetime import date
 from pathlib import Path
-from typing import Optional
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QFileDialog, QWidget
@@ -40,10 +39,10 @@ class LaporanHelper(QObject):
     def __init__(
         self,
         page: LaporanPenjualanWidget,
-        db_path: Optional[str | Path] = None,
+        db_path: str | Path | None = None,
         enable_notifications: bool = True,
         auto_load: bool = True,
-        parent: Optional[QObject] = None,
+        parent: QObject | None = None,
     ) -> None:
         """Menginisialisasi helper dan mengikat seluruh sinyal UI ke backend laporan.
 
@@ -69,15 +68,15 @@ class LaporanHelper(QObject):
         if auto_load:
             self.refresh()
 
-    def refresh(self) -> Optional[LaporanSnapshot]:
+    def refresh(self) -> LaporanSnapshot | None:
         """Memuat ulang data laporan sesuai preset dan tanggal yang aktif pada UI.
 
         Returns:
             Objek LaporanSnapshot hasil pemuatan, atau None jika gagal.
         """
         preset_key = self.page.header_widget.current_preset()
-        start_py: Optional[date] = None
-        end_py: Optional[date] = None
+        start_py: date | None = None
+        end_py: date | None = None
         if preset_key == "custom":
             start_qdate = self.page.header_widget.start_date_edit.date()
             end_qdate = self.page.header_widget.end_date_edit.date()
@@ -159,7 +158,7 @@ class LaporanHelper(QObject):
 
 def bind_laporan_backend(
     page: LaporanPenjualanWidget,
-    db_path: Optional[str | Path] = None,
+    db_path: str | Path | None = None,
     enable_notifications: bool = True,
     auto_load: bool = True,
 ) -> LaporanHelper:
@@ -181,15 +180,15 @@ def bind_laporan_backend(
         auto_load=auto_load,
         parent=page,
     )
-    setattr(page, "_laporan_helper", helper)
+    page._laporan_helper = helper
     logger.info("LaporanHelper terhubung ke database: %s", helper.db_path)
     return helper
 
 
 def create_connected_laporan_page(
-    db_path: Optional[str | Path] = None,
+    db_path: str | Path | None = None,
     enable_notifications: bool = True,
-    parent: Optional[QWidget] = None,
+    parent: QWidget | None = None,
 ) -> LaporanPenjualanWidget:
     """Membuat LaporanPenjualanWidget baru sekaligus menghubungkannya ke backend.
 
@@ -212,10 +211,10 @@ def create_connected_laporan_page(
 
 
 def create_connected_laporan_window(
-    db_path: Optional[str | Path] = None,
-    icon_config: Optional[TitleBarIconConfig] = None,
+    db_path: str | Path | None = None,
+    icon_config: TitleBarIconConfig | None = None,
     enable_notifications: bool = True,
-    parent: Optional[QWidget] = None,
+    parent: QWidget | None = None,
 ) -> LaporanPenjualanWindow:
     """Membuat jendela mandiri LaporanPenjualanWindow yang terhubung ke backend.
 

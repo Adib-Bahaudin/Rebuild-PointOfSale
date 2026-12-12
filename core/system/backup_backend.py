@@ -7,18 +7,18 @@ dengan password superuser, serta pemulihan (restore) secara atomik lintas mesin.
 
 from __future__ import annotations
 
-from contextlib import closing
-from dataclasses import dataclass
-from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
 import logging
 import os
-from pathlib import Path
 import secrets
 import sqlite3
 import tempfile
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Final
 
 from sqlcipher3 import dbapi2 as sqlcipher
@@ -829,7 +829,7 @@ class AutoUpdateBackupManager:
                     "backup_path": str(self.backup_path),
                     "from_version": current_version.strip(),
                     "target_version": target_version.strip(),
-                    "created_at": datetime.now(timezone.utc).isoformat(),
+                    "created_at": datetime.now(UTC).isoformat(),
                 },
             )
         except OSError as exc:

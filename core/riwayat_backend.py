@@ -12,7 +12,6 @@ import calendar
 import importlib
 import logging
 import math
-from sqlcipher3 import dbapi2 as sqlite3
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -21,16 +20,17 @@ from typing import Any
 
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QFileDialog
+from sqlcipher3 import dbapi2 as sqlite3
 
 from config import DEFAULT_DB_PATH
-from util.custommessagebox import CustomMessageBox
+from database.db_connection import create_sqlite_connection
 from ui.riwayat_transaksi import (
     FilterCriteria,
     RiwayatTransaksiPage,
     TransactionRowData,
     TrendStatus,
 )
-from database.db_connection import create_sqlite_connection
+from util.custommessagebox import CustomMessageBox
 from util.helper.file_dialog_helper import get_default_downloads_dir
 from util.helper.formatrupiah import format_ribuan, format_rupiah
 
@@ -988,10 +988,9 @@ class RiwayatRepository:
             clean_notes = f"Pembayaran hutang - {manual_notes}"
         payment_date_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-        with closing(self._connect()) as conn:
-            with conn:
-                sale_row = conn.execute(
-                    """
+        with closing(self._connect()) as conn, conn:
+            sale_row = conn.execute(
+                """
                     SELECT
                         id,
                         total,
@@ -1002,27 +1001,27 @@ class RiwayatRepository:
                     WHERE invoice_number = ?
                     LIMIT 1;
                     """,
-                    (clean_invoice,),
-                ).fetchone()
+                (clean_invoice,),
+            ).fetchone()
 
-                if sale_row is None:
-                    raise ValueError(
-                        f"Transaksi dengan nomor invoice '{clean_invoice}' tidak ditemukan."
-                    )
+            if sale_row is None:
+                raise ValueError(
+                    f"Transaksi dengan nomor invoice '{clean_invoice}' tidak ditemukan."
+                )
 
-                current_status = str(sale_row["payment_status"] or "").strip().upper()
-                remaining_amount = int(sale_row["remaining_amount"] or 0)
-                if current_status == "PAID" or remaining_amount <= 0:
-                    raise ValueError(
-                        f"Transaksi '{clean_invoice}' sudah berstatus lunas."
-                    )
+            current_status = str(sale_row["payment_status"] or "").strip().upper()
+            remaining_amount = int(sale_row["remaining_amount"] or 0)
+            if current_status == "PAID" or remaining_amount <= 0:
+                raise ValueError(
+                    f"Transaksi '{clean_invoice}' sudah berstatus lunas."
+                )
 
-                sale_id = int(sale_row["id"])
-                applied_amount = min(int(tendered_amount), remaining_amount)
-                change_given = max(0, int(tendered_amount) - remaining_amount)
+            sale_id = int(sale_row["id"])
+            applied_amount = min(int(tendered_amount), remaining_amount)
+            change_given = max(0, int(tendered_amount) - remaining_amount)
 
-                conn.execute(
-                    """
+            conn.execute(
+                """
                     INSERT INTO sale_payments (
                         sale_id,
                         payment_date,
@@ -1036,27 +1035,27 @@ class RiwayatRepository:
                     )
                     VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?);
                     """,
-                    (
-                        sale_id,
-                        payment_date_str,
-                        applied_amount,
-                        int(tendered_amount),
-                        change_given,
-                        clean_method,
-                        clean_cashier,
-                        clean_notes,
-                    ),
-                )
+                (
+                    sale_id,
+                    payment_date_str,
+                    applied_amount,
+                    int(tendered_amount),
+                    change_given,
+                    clean_method,
+                    clean_cashier,
+                    clean_notes,
+                ),
+            )
 
-                if change_given > 0:
-                    conn.execute(
-                        """
+            if change_given > 0:
+                conn.execute(
+                    """
                         UPDATE sales
                         SET change_amount = change_amount + ?
                         WHERE id = ?;
                         """,
-                        (change_given, sale_id),
-                    )
+                    (change_given, sale_id),
+                )
 
         return self.fetch_transaction_detail(clean_invoice)
 

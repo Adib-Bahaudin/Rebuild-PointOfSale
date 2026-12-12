@@ -8,14 +8,14 @@ stok awal pada tabel inventory_layers dan stock_movements untuk pengujian FIFO.
 
 from __future__ import annotations
 
-from sqlcipher3 import dbapi2 as sqlite3
 import sys
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
+
+from sqlcipher3 import dbapi2 as sqlite3
 
 from config import DEFAULT_DB_PATH
 from database.db_connection import create_sqlite_connection
-
 
 CATEGORIES_DATA: list[str] = [
     "Kertas & Media Cetak",
@@ -834,7 +834,7 @@ class InventoryTestingSeeder:
         db_path (Path): Lokasi file database SQLite target.
     """
 
-    def __init__(self, db_path: Optional[str | Path] = None) -> None:
+    def __init__(self, db_path: str | Path | None = None) -> None:
         """Menginisialisasi seeder dengan path database target.
 
         Args:
@@ -1045,7 +1045,6 @@ class InventoryTestingSeeder:
         Returns:
             Dictionary berisi jumlah total baris yang tersimpan di tiap tabel utama.
         """
-
         with self._connect() as conn:
             category_map = self._seed_categories(conn)
             unit_map = self._seed_units(conn)

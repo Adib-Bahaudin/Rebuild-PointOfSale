@@ -41,7 +41,7 @@ from core.system.printer.models import (
     PrinterMode,
 )
 from core.system.system_config import SystemConfig
-from util.customtooltip import TooltipPosition, attach_tooltip, TooltipStyle
+from util.customtooltip import TooltipPosition, TooltipStyle, attach_tooltip
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
 SVG_PRINTER = (
