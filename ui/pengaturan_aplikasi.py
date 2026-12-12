@@ -53,7 +53,8 @@ SVG_PRINTER = (
     'stroke="{color}" stroke-width="2" stroke-linecap="round" '
     'stroke-linejoin="round">'
     '<polyline points="6 9 6 2 18 2 18 9"/>'
-    '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>'
+    '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16'
+    'a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>'
     '<rect x="6" y="14" width="12" height="8"/>'
     "</svg>"
 )
@@ -118,7 +119,8 @@ SVG_DANGER_ALERT = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
     'stroke="{color}" stroke-width="2.1" stroke-linecap="round" '
     'stroke-linejoin="round">'
-    '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>'
+    '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94'
+    'a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>'
     '<line x1="12" y1="9" x2="12" y2="13"/>'
     '<line x1="12" y1="17" x2="12.01" y2="17"/>'
     "</svg>"
@@ -166,13 +168,17 @@ SVG_DOWNLOAD = (
 
 
 class PengaturanAplikasiPage(QWidget):
-    """Halaman Pengaturan Aplikasi untuk konfigurasi printer thermal, sistem, dan informasi.
+    """Halaman pengaturan printer thermal, sistem, dan informasi aplikasi.
 
     Signals:
-        save_config_requested: Dipancarkan membawa objek PrinterConfig saat tombol Simpan ditekan.
-        save_system_config_requested: Dipancarkan membawa objek SystemConfig saat pengaturan sistem disimpan.
-        test_print_requested: Dipancarkan membawa objek PrinterConfig saat tombol Test Cetak ditekan.
-        refresh_printers_requested: Dipancarkan saat pengguna meminta pemindaian ulang printer.
+        save_config_requested: Dipancarkan membawa objek PrinterConfig saat tombol
+            Simpan ditekan.
+        save_system_config_requested: Dipancarkan membawa objek SystemConfig saat
+            pengaturan sistem disimpan.
+        test_print_requested: Dipancarkan membawa objek PrinterConfig saat tombol
+            Test Cetak ditekan.
+        refresh_printers_requested: Dipancarkan saat pengguna meminta pemindaian
+            ulang printer.
         page_entered: Dipancarkan saat halaman dibuka melalui navigasi MainShell.
     """
 
@@ -212,8 +218,8 @@ class PengaturanAplikasiPage(QWidget):
         )
         self._default_print_receipt_tooltip = attach_tooltip(
             self._default_print_receipt_check,
-            "Centang agar opsi 'Cetak Nota Transaksi' di kasir aktif secara bawaan setiap transaksi. "
-            "Hilangkan centang untuk mode bawaan tanpa nota.",
+            "Centang agar opsi 'Cetak Nota Transaksi' di kasir aktif secara bawaan "
+            "setiap transaksi. Hilangkan centang untuk mode bawaan tanpa nota.",
             position=TooltipPosition.TOP_LEFT,
             style=TooltipStyle(max_width=1000),
         )
@@ -242,10 +248,11 @@ class PengaturanAplikasiPage(QWidget):
         )
         self._auto_backup_restore_tooltip = attach_tooltip(
             self._auto_backup_restore_check,
-            "KEPUTUSAN FATAL: Jika aktif, aplikasi membuat backup database tanpa enkripsi "
-            "sebelum proses update, memulihkan & mengunci kembali database sebelum login, "
-            "lalu menghapus file backup sementara setelah restore sukses. Jika dinonaktifkan, "
-            "update berjalan tanpa pemulihan database otomatis.",
+            "KEPUTUSAN FATAL: Jika aktif, aplikasi membuat backup database tanpa "
+            "enkripsi sebelum proses update, memulihkan & mengunci kembali database "
+            "sebelum login, lalu menghapus file backup sementara setelah restore "
+            "sukses. Jika dinonaktifkan, update berjalan tanpa pemulihan database "
+            "otomatis.",
             position=TooltipPosition.TOP_LEFT,
             style=TooltipStyle(max_width=520),
         )
@@ -342,7 +349,8 @@ class PengaturanAplikasiPage(QWidget):
         title_label.setObjectName("pageTitle")
 
         subtitle_label = QLabel(
-            "Kelola konfigurasi printer thermal kasir, sistem aplikasi, dan informasi versi.",
+            "Kelola konfigurasi printer thermal kasir, sistem aplikasi, dan informasi "
+            "versi.",
             header,
         )
         subtitle_label.setObjectName("pageSubtitle")
@@ -358,7 +366,8 @@ class PengaturanAplikasiPage(QWidget):
         """Membangun kartu konfigurasi perangkat printer thermal dan perilaku cetak.
 
         Returns:
-            Widget QFrame berisi kontrol mode cetak, pilihan printer, kertas, dan opsi ESC/POS.
+            Widget QFrame berisi kontrol mode cetak, pilihan printer, kertas, dan
+            opsi ESC/POS.
         """
         card = QFrame(self)
         card.setObjectName("surfaceCard")
@@ -444,7 +453,8 @@ class PengaturanAplikasiPage(QWidget):
         """Membangun kartu identitas toko pada nota, pratinjau struk, dan tombol aksi.
 
         Returns:
-            Widget QFrame berisi input header/footer nota, pratinjau, dan tombol aksi kanan.
+            Widget QFrame berisi input header/footer nota, pratinjau, dan tombol aksi
+            kanan.
         """
         card = QFrame(self)
         card.setObjectName("surfaceCard")
@@ -573,13 +583,15 @@ class PengaturanAplikasiPage(QWidget):
         self._auto_backup_restore_check.setCursor(Qt.CursorShape.PointingHandCursor)
 
         danger_desc = QLabel(
-            "Mengaktifkan opsi ini akan membuat salinan backup database sementara TANPA ENKRIPSI "
-            "tepat sebelum prosedur update berjalan, kemudian memulihkan, mengunci kembali database "
-            "dengan enkripsi lokal sebelum halaman login ditampilkan, dan menghapus file backup sementara "
-            "setelah restore berhasil.\n\n"
-            "Perhatian: Mengubah pengaturan ini adalah keputusan fatal. Jika dinonaktifkan, pembaruan "
-            "berjalan tanpa pemulihan database otomatis bila terjadi perubahan struktur atau kunci enkripsi; "
-            "pastikan Anda selalu memiliki backup terenkripsi manual sebelum melakukan update.",
+            "Mengaktifkan opsi ini akan membuat salinan backup database sementara "
+            "TANPA ENKRIPSI tepat sebelum prosedur update berjalan, kemudian "
+            "memulihkan, mengunci kembali database dengan enkripsi lokal sebelum "
+            "halaman login ditampilkan, dan menghapus file backup sementara setelah "
+            "restore berhasil.\n\n"
+            "Perhatian: Mengubah pengaturan ini adalah keputusan fatal. Jika "
+            "dinonaktifkan, pembaruan berjalan tanpa pemulihan database otomatis bila "
+            "terjadi perubahan struktur atau kunci enkripsi; pastikan Anda selalu "
+            "memiliki backup terenkripsi manual sebelum melakukan update.",
             danger_box,
         )
         danger_desc.setObjectName("dangerDescription")
@@ -882,7 +894,7 @@ class PengaturanAplikasiPage(QWidget):
         )
 
     def _apply_styles(self) -> None:
-        """Menerapkan lembar gaya QSS tema gelap selaras dengan halaman aplikasi lain."""
+        """Menerapkan lembar gaya QSS tema gelap selaras halaman lain."""
         down_icon_path = get_asset_path("icons/icon_down.svg").as_posix()
         self.setStyleSheet(
             f"""
@@ -1182,7 +1194,7 @@ class PengaturanAplikasiPage(QWidget):
         printers: list[PrinterInfo],
         selected_name: str = "",
     ) -> None:
-        """Mengisi dropdown daftar printer dengan prioritas printer thermal di urutan atas.
+        """Mengisi dropdown printer dengan prioritas printer thermal di atas.
 
         Args:
             printers: Daftar PrinterInfo hasil deteksi sistem.
@@ -1305,7 +1317,7 @@ class PengaturanAplikasiPage(QWidget):
         return str(self._printer_combo.currentData() or "").strip()
 
     def _update_selected_printer_meta(self) -> None:
-        """Memperbarui keterangan driver, port, dan lebar kertas printer yang dipilih."""
+        """Memperbarui keterangan driver, port, dan lebar kertas printer."""
         selected = self._get_selected_printer_name()
         if not selected:
             thermal_count = sum(
@@ -1361,5 +1373,5 @@ class PengaturanAplikasiPage(QWidget):
         )
 
     def _emit_test_print(self) -> None:
-        """Memancarkan sinyal permintaan uji cetak menggunakan konfigurasi form saat ini."""
+        """Memancarkan sinyal permintaan uji cetak dari konfigurasi form."""
         self.test_print_requested.emit(self.get_config())
