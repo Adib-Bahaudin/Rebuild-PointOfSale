@@ -581,19 +581,19 @@ class NominalInput(QLineEdit):
         Args:
             text: Teks mentah dari kotak input.
         """
-        cursor_pos = self.cursorPosition()
         digits = "".join(char for char in text if char.isdigit())
         if digits:
             expected = f"Rp {format_ribuan(int(digits))}"
         else:
             expected = ""
 
-        if text != expected:
-            self.blockSignals(True)
-            self.setText(expected)
-            self.blockSignals(False)
-            new_pos = min(cursor_pos, len(expected))
-            self.setCursorPosition(new_pos)
+        if text == expected:
+            return
+
+        self.blockSignals(True)
+        self.setText(expected)
+        self.blockSignals(False)
+        self.setCursorPosition(len(expected))
 
     def get_amount(self) -> int | None:
         """Mengambil nilai nominal bulat dari teks input.
@@ -2041,12 +2041,14 @@ class PengeluaranPage(QWidget):
         filter_changed: Dipancarkan saat parameter filter berubah.
         save_requested: Dipancarkan saat data pengeluaran baru disimpan.
         void_requested: Dipancarkan saat transaksi aktif dibatalkan.
+        add_income_requested: Dipancarkan saat pengguna meminta halaman pemasukan.
     """
 
     refresh_requested = Signal()
     filter_changed = Signal(object)
     save_requested = Signal(object)
     void_requested = Signal(int, str)
+    add_income_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi halaman Pengeluaran Kas dan seluruh komponen anak.
@@ -2058,6 +2060,10 @@ class PengeluaranPage(QWidget):
         self.setObjectName("PengeluaranPage")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._is_busy: bool = False
+        self._status_timer = QTimer(self)
+        self._status_timer.setSingleShot(True)
+        self._status_timer.setInterval(10000)
+        self._status_timer.timeout.connect(self._hide_status)
 
         self._setup_ui()
         self._apply_styles()
@@ -2076,6 +2082,18 @@ class PengeluaranPage(QWidget):
 
         self.title_label = QLabel("Pengeluaran Kas", self)
         self.title_label.setObjectName("PageTitle")
+
+        self.add_income_btn = QPushButton("Tambah Pemasukan", self)
+        self.add_income_btn.setObjectName("AddIncomeButton")
+        self.add_income_btn.setFixedHeight(36)
+        self.add_income_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.add_income_btn.setIcon(build_svg_icon(SVG_WALLET, "#D1FAE5", 14))
+        self.add_income_btn.setIconSize(QSize(14, 14))
+        attach_tooltip(
+            self.add_income_btn,
+            "Buka halaman untuk mencatat pemasukan kas",
+            position=TooltipPosition.TOP,
+        )
 
         self.refresh_btn = QPushButton("Muat Ulang", self)
         self.refresh_btn.setObjectName("RefreshButton")
@@ -2108,6 +2126,7 @@ class PengeluaranPage(QWidget):
         header_layout.addWidget(badge)
         header_layout.addLayout(title_box)
         header_layout.addStretch(1)
+        header_layout.addWidget(self.add_income_btn)
         header_layout.addWidget(self.refresh_btn)
         root_layout.addLayout(header_layout)
 
@@ -2255,6 +2274,26 @@ class PengeluaranPage(QWidget):
                 font-weight: 700;
                 background: transparent;
             }
+            QPushButton#AddIncomeButton {
+                background-color: rgba(52, 211, 153, 0.12);
+                color: #D1FAE5;
+                border: 1px solid rgba(52, 211, 153, 0.6);
+                border-radius: 10px;
+                padding: 0px 16px;
+                font-size: 12px;
+                font-weight: 700;
+            }
+            QPushButton#AddIncomeButton:hover,
+            QPushButton#AddIncomeButton:focus {
+                background-color: rgba(52, 211, 153, 0.26);
+                border-color: #34D399;
+                color: #FFFFFF;
+            }
+            QPushButton#AddIncomeButton:disabled {
+                background-color: #1D2040;
+                border-color: #2D325A;
+                color: #606789;
+            }
             QPushButton#RefreshButton {
                 background-color: rgba(34, 211, 238, 0.1);
                 color: #CFFAFE;
@@ -2368,6 +2407,7 @@ class PengeluaranPage(QWidget):
     def _connect_signals(self) -> None:
         """Menghubungkan sinyal komponen anak dengan slot halaman."""
         self.refresh_btn.clicked.connect(self.refresh_requested.emit)
+        self.add_income_btn.clicked.connect(self.add_income_requested.emit)
 
         self.form.save_requested.connect(self._on_form_save_requested)
         self.form.clear_requested.connect(self.form.clear_form)
@@ -2392,6 +2432,15 @@ class PengeluaranPage(QWidget):
         self._refresh_shortcut = QShortcut(QKeySequence("F5"), self)
         self._refresh_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
         self._refresh_shortcut.activated.connect(self.refresh_requested.emit)
+
+    def set_shortcuts_enabled(self, is_enabled: bool) -> None:
+        """Mengaktifkan pintasan hanya pada halaman yang sedang ditampilkan.
+
+        Args:
+            is_enabled: True untuk mengaktifkan Ctrl+S dan F5 pada halaman.
+        """
+        self._save_shortcut.setEnabled(is_enabled)
+        self._refresh_shortcut.setEnabled(is_enabled)
 
     def _on_form_save_requested(self, data: ExpenseInput) -> None:
         """Menangani permintaan simpan dari form dengan set_busy sebelum emit.
@@ -2558,6 +2607,7 @@ class PengeluaranPage(QWidget):
         self._is_busy = is_busy
         self.form.set_busy(is_busy)
         self.filter_widget.set_busy(is_busy)
+        self.add_income_btn.setEnabled(not is_busy)
         self.refresh_btn.setEnabled(not is_busy)
         if not is_busy:
             indexes = self.table_view.selectionModel().selectedRows()
@@ -2569,6 +2619,16 @@ class PengeluaranPage(QWidget):
                 self.void_btn.setEnabled(False)
         else:
             self.void_btn.setEnabled(False)
+
+    def _show_status(self) -> None:
+        """Menampilkan label status dan memulai hitungan mundur 15 detik."""
+        self.status_label.setVisible(True)
+        self._status_timer.start()
+
+    def _hide_status(self) -> None:
+        """Menyembunyikan label status setelah durasi tampil berakhir."""
+        self._status_timer.stop()
+        self.status_label.setVisible(False)
 
     def show_success(self, message: str) -> None:
         """Menampilkan pesan sukses sementara pada area status halaman.
@@ -2583,7 +2643,7 @@ class PengeluaranPage(QWidget):
             "background-color: rgba(52, 211, 153, 0.12); "
             "border: 1px solid rgba(52, 211, 153, 0.5); }"
         )
-        self.status_label.setVisible(True)
+        self._show_status()
 
     def show_error(self, message: str) -> None:
         """Menampilkan pesan error sementara pada area status halaman.
@@ -2598,7 +2658,7 @@ class PengeluaranPage(QWidget):
             "background-color: rgba(248, 113, 113, 0.12); "
             "border: 1px solid rgba(248, 113, 113, 0.5); }"
         )
-        self.status_label.setVisible(True)
+        self._show_status()
 
     def _update_empty_state(self) -> None:
         """Menampilkan tabel atau state kosong berdasarkan keberadaan data."""
@@ -2607,13 +2667,14 @@ class PengeluaranPage(QWidget):
 
 
 class PengeluaranWindow(FramelessMainWindow):
-    """Jendela frameless mandiri yang membungkus PengeluaranPage.
+    """Jendela frameless mandiri dengan stack Pengeluaran dan Pemasukan Kas.
 
-    Mengintegrasikan CustomTitleBar dari customwindowtitlebar.py dengan
-    halaman Pengeluaran Kas.
+    Mengintegrasikan CustomTitleBar dari customwindowtitlebar.py dan membuka
+    halaman Pengeluaran Kas sebagai tampilan awal.
 
     Attributes:
-        page: Instance PengeluaranPage sebagai konten utama jendela.
+        kas_page: Stack halaman pengeluaran dan pemasukan kas.
+        page: Instance PengeluaranPage untuk kompatibilitas penghubung backend.
     """
 
     def __init__(
@@ -2638,5 +2699,8 @@ class PengeluaranWindow(FramelessMainWindow):
             page_title="Pengeluaran Kas",
             parent=parent,
         )
-        self.page = PengeluaranPage(self)
-        self.set_content_widget(self.page)
+        from ui.kas_page import KasPage
+
+        self.kas_page = KasPage(self)
+        self.page = self.kas_page.pengeluaran_page
+        self.set_content_widget(self.kas_page)
