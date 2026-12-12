@@ -424,6 +424,25 @@ QLabel#HintLabel {
     font-size: 11px;
     font-weight: 600;
 }
+QPushButton#AddExpenseButton {
+    background-color: rgba(244, 114, 182, 0.12);
+    color: #FBCFE8;
+    border: 1px solid rgba(244, 114, 182, 0.6);
+    border-radius: 10px;
+    padding: 0px 16px;
+    font-size: 12px;
+    font-weight: 700;
+}
+QPushButton#AddExpenseButton:hover, QPushButton#AddExpenseButton:focus {
+    background-color: rgba(244, 114, 182, 0.26);
+    border-color: #F472B6;
+    color: #FFFFFF;
+}
+QPushButton#AddExpenseButton:disabled {
+    background-color: #1D2040;
+    border-color: #2D325A;
+    color: #606789;
+}
 QPushButton#RefreshButton {
     background-color: rgba(34, 211, 238, 0.1);
     color: #CFFAFE;
@@ -2289,12 +2308,14 @@ class PemasukanPage(QWidget):
         filter_changed: Dipancarkan saat parameter filter berubah.
         save_requested: Dipancarkan saat data kas masuk siap disimpan.
         void_requested: Dipancarkan saat transaksi aktif dibatalkan.
+        add_expense_requested: Dipancarkan saat pengguna meminta halaman pengeluaran.
     """
 
     refresh_requested = Signal()
     filter_changed = Signal(object)
     save_requested = Signal(object)
     void_requested = Signal(int, str)
+    add_expense_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi halaman Pemasukan Kas dan seluruh komponen anak.
@@ -2339,6 +2360,18 @@ class PemasukanPage(QWidget):
         self.title_label = QLabel("Pemasukan Kas", self)
         self.title_label.setObjectName("PageTitle")
 
+        self.add_expense_btn = QPushButton("Tambah Pengeluaran", self)
+        self.add_expense_btn.setObjectName("AddExpenseButton")
+        self.add_expense_btn.setFixedHeight(36)
+        self.add_expense_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.add_expense_btn.setIcon(build_svg_icon(SVG_WALLET, "#FBCFE8", 14))
+        self.add_expense_btn.setIconSize(QSize(14, 14))
+        attach_tooltip(
+            self.add_expense_btn,
+            "Buka halaman untuk mencatat pengeluaran kas",
+            position=TooltipPosition.TOP,
+        )
+
         self.refresh_btn = QPushButton("Muat Ulang", self)
         self.refresh_btn.setObjectName("RefreshButton")
         self.refresh_btn.setFixedHeight(36)
@@ -2370,6 +2403,7 @@ class PemasukanPage(QWidget):
         header_layout.addWidget(badge)
         header_layout.addLayout(title_box)
         header_layout.addStretch(1)
+        header_layout.addWidget(self.add_expense_btn)
         header_layout.addWidget(self.refresh_btn)
         root_layout.addLayout(header_layout)
 
@@ -2511,6 +2545,7 @@ class PemasukanPage(QWidget):
     def _connect_signals(self) -> None:
         """Menghubungkan sinyal komponen anak dengan slot halaman."""
         self.refresh_btn.clicked.connect(self.refresh_requested.emit)
+        self.add_expense_btn.clicked.connect(self.add_expense_requested.emit)
         self.form.save_requested.connect(self._on_form_save_requested)
         self.form.clear_requested.connect(self._on_form_clear_requested)
         self.filter_widget.filter_changed.connect(self._on_filter_changed)
@@ -2528,6 +2563,15 @@ class PemasukanPage(QWidget):
         self._refresh_shortcut = QShortcut(QKeySequence("F5"), self)
         self._refresh_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
         self._refresh_shortcut.activated.connect(self.refresh_requested.emit)
+
+    def set_shortcuts_enabled(self, is_enabled: bool) -> None:
+        """Mengaktifkan pintasan hanya pada halaman yang sedang ditampilkan.
+
+        Args:
+            is_enabled: True untuk mengaktifkan Ctrl+S dan F5 pada halaman.
+        """
+        self._save_shortcut.setEnabled(is_enabled)
+        self._refresh_shortcut.setEnabled(is_enabled)
 
     def _on_form_save_requested(self, data: IncomeInput) -> None:
         """Menangani permintaan simpan dari form dan meneruskannya ke backend.
@@ -2694,6 +2738,7 @@ class PemasukanPage(QWidget):
         self._is_busy = is_busy
         self.form.set_busy(is_busy)
         self.filter_widget.set_busy(is_busy)
+        self.add_expense_btn.setEnabled(not is_busy)
         self.refresh_btn.setEnabled(not is_busy)
         self._update_void_button_state()
 
@@ -2744,10 +2789,14 @@ class PemasukanPage(QWidget):
 
 
 class PemasukanWindow(FramelessMainWindow):
-    """Jendela frameless mandiri yang membungkus PemasukanPage.
+    """Jendela frameless mandiri dengan stack Pemasukan dan Pengeluaran Kas.
+
+    Jendela ini membuka halaman Pemasukan Kas sebagai tampilan awal, sedangkan
+    tombol navigasi memungkinkan pengguna berpindah ke halaman Pengeluaran Kas.
 
     Attributes:
-        page: Instance PemasukanPage sebagai konten utama jendela.
+        kas_page: Stack halaman pengeluaran dan pemasukan kas.
+        page: Instance PemasukanPage untuk kompatibilitas penghubung backend.
     """
 
     def __init__(
@@ -2772,5 +2821,9 @@ class PemasukanWindow(FramelessMainWindow):
             page_title="Pemasukan Kas",
             parent=parent,
         )
-        self.page = PemasukanPage(self)
-        self.set_content_widget(self.page)
+        from ui.kas_page import KasPage
+
+        self.kas_page = KasPage(self)
+        self.page = self.kas_page.pemasukan_page
+        self.kas_page.show_pemasukan()
+        self.set_content_widget(self.kas_page)

@@ -43,6 +43,7 @@ from ui.customwindowtitlebar import (
     FramelessMainWindow,
     TitleBarIconConfig,
 )
+from ui.kas_page import KasPage
 from ui.loginpage import LoginPage
 from util.core.dashboard_transaksi_helper import create_connected_dashboard
 from util.core.laporan_helper import create_connected_laporan_page
@@ -336,9 +337,11 @@ def main() -> int:
             )
             dashboard_window.register_page(
                 "expenses",
-                lambda: create_connected_pengeluaran_page(
-                    db_path=DEFAULT_DB_PATH,
-                    cashier_name=user_name,
+                lambda: KasPage(
+                    pengeluaran_page=create_connected_pengeluaran_page(
+                        db_path=DEFAULT_DB_PATH,
+                        cashier_name=user_name,
+                    )
                 ),
                 title="Pengeluaran",
             )
