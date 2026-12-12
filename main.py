@@ -38,6 +38,7 @@ from core.system.backup_backend import AutoUpdateBackupManager
 from core.system.logging_config import setup_logging
 from core.system.login_auth import LoginAuthService
 from core.system.single_instance import SingleInstanceGuard, bring_window_to_front
+from database.initdatabase import InitDatabase
 from ui.customwindowtitlebar import (
     ICON_PATHS,
     FramelessMainWindow,
@@ -49,15 +50,15 @@ from util.core.dashboard_transaksi_helper import create_connected_dashboard
 from util.core.laporan_helper import create_connected_laporan_page
 from util.core.laporan_keuangan_helper import create_connected_laporan_keuangan_page
 from util.core.manajemen_produk_helper import create_connected_manajemen_produk_page
+from util.core.pemasukan_helper import create_connected_pemasukan_page
+from util.core.pengaturan_aplikasi_helper import (
+    create_connected_pengaturan_aplikasi_page,
+)
 from util.core.pengeluaran_helper import create_connected_pengeluaran_page
 from util.core.relasi_helper import create_connected_relasi_page
 from util.core.riwayat_transaksi_helper import create_connected_riwayat_page
 from util.core.tambah_stok_helper import create_connected_tambah_stok_page
 from util.core.user_helper import create_connected_pengaturan_user_page
-from util.core.pengaturan_aplikasi_helper import (
-    create_connected_pengaturan_aplikasi_page,
-)
-from database.initdatabase import InitDatabase
 from util.custommessagebox import CustomMessageBox
 from util.helper.toast_helper import show_toast
 from util.ui.MainShell import MainShell
@@ -341,7 +342,11 @@ def main() -> int:
                     pengeluaran_page=create_connected_pengeluaran_page(
                         db_path=DEFAULT_DB_PATH,
                         cashier_name=user_name,
-                    )
+                    ),
+                    pemasukan_page=create_connected_pemasukan_page(
+                        db_path=DEFAULT_DB_PATH,
+                        cashier_name=user_name,
+                    ),
                 ),
                 title="Pengeluaran",
             )
