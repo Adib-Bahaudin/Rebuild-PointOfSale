@@ -2439,9 +2439,18 @@ class PemasukanPage(QWidget):
 
         history_header = QHBoxLayout()
         history_header.setContentsMargins(2, 0, 0, 0)
+        history_header.setSpacing(10)
         history_title = QLabel("Riwayat Kas Masuk", self.right_panel)
         history_title.setObjectName("SectionTitle")
         history_header.addWidget(history_title)
+        self.filter_status_label = QLabel(self.right_panel)
+        self.filter_status_label.setObjectName("HintLabel")
+        self.filter_status_label.setSizePolicy(
+            QSizePolicy.Policy.Maximum,
+            QSizePolicy.Policy.Fixed,
+        )
+        self.filter_status_label.setVisible(False)
+        history_header.addWidget(self.filter_status_label)
         history_header.addStretch(1)
         self.void_btn = QPushButton("Batalkan Transaksi", self)
         self.void_btn.setObjectName("VoidButton")
@@ -2457,19 +2466,6 @@ class PemasukanPage(QWidget):
         )
         history_header.addWidget(self.void_btn)
         right_layout.addLayout(history_header)
-
-        self.filter_status_label = QLabel(self.right_panel)
-        self.filter_status_label.setObjectName("HintLabel")
-        self.filter_status_label.setSizePolicy(
-            QSizePolicy.Policy.Maximum,
-            QSizePolicy.Policy.Fixed,
-        )
-        self.filter_status_label.setVisible(False)
-        right_layout.addWidget(
-            self.filter_status_label,
-            0,
-            Qt.AlignmentFlag.AlignLeft,
-        )
 
         self.stack = QStackedWidget(self.right_panel)
         self.stack.setObjectName("HistoryStack")
