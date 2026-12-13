@@ -10,7 +10,9 @@ tampilan kosong untuk tabel bahan.
 
 from __future__ import annotations
 
+import re
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from html import escape
 from pathlib import Path
@@ -55,6 +57,16 @@ from core.manajemen_produk_backend import (
 from util.customdialog import CustomDialog
 from util.helper.dialog_form_helper import show_inline_error
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
+
+_WORD_TOKEN_RE = re.compile(r"[^\s(/\-+\[\{]+")
+
+
+def _capitalize_each_word(text: str) -> str:
+    """Mengubah huruf awal setiap kata menjadi kapital."""
+    return _WORD_TOKEN_RE.sub(
+        lambda match: match.group(0)[0].upper() + match.group(0)[1:].lower(),
+        text,
+    )
 
 
 class _C:
@@ -133,7 +145,8 @@ _ICONS: dict[str, str] = {
         '<path d="M7 13h6"/><path d="M7 17h4"/>'
     ),
     "flask": (
-        '<path d="M9 3h6"/><path d="M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/>'
+        '<path d="M9 3h6"/><path d="M10 3v6L4.5 18.5A1.7 1.7 0 0 0 '
+        '6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/>'
         '<path d="M7 15h10"/>'
     ),
     "barcode": (
@@ -733,7 +746,8 @@ class ServiceFormDialog(CustomDialog):
             "flask",
             _C.PEACH,
             "Komposisi Bahan Baku (Opsional)",
-            "Bahan yang ditambahkan akan otomatis memotong stok FIFO per 1x transaksi jasa.",
+            "Bahan yang ditambahkan akan otomatis memotong stok FIFO per 1x "
+            "transaksi jasa.",
         )
 
         self._materials_count_chip.setObjectName("CountChip")
@@ -835,7 +849,10 @@ class ServiceFormDialog(CustomDialog):
         sub = QLabel(
             "Layanan ini tidak memotong stok. Klik “Tambah Bahan” bila perlu."
             if has_options
-            else "Tambahkan barang fisik terlebih dahulu agar dapat dipakai sebagai bahan baku.",
+            else (
+                "Tambahkan barang fisik terlebih dahulu agar dapat dipakai "
+                "sebagai bahan baku."
+            ),
             empty,
         )
         sub.setObjectName("EmptySubtitle")
@@ -862,7 +879,8 @@ class ServiceFormDialog(CustomDialog):
         hint_icon.setPixmap(_svg_pixmap("info", 14, _C.MUTED))
         hint_icon.setStyleSheet("background: transparent;")
         hint = QLabel(
-            f'Kolom bertanda <span style="color:{_C.PINK}; font-weight:700;">*</span> wajib diisi',
+            f'Kolom bertanda <span style="color:{_C.PINK}; '
+            'font-weight:700;">*</span> wajib diisi',
             self,
         )
         hint.setObjectName("FooterHint")
@@ -1097,13 +1115,15 @@ class ServiceFormDialog(CustomDialog):
 
             /* Spinbox tanpa tombol naik-turun bawaan */
             QSpinBox#PriceSpin::up-button, QSpinBox#PriceSpin::down-button,
-            QDoubleSpinBox#CellDoubleSpin::up-button, QDoubleSpinBox#CellDoubleSpin::down-button {
+            QDoubleSpinBox#CellDoubleSpin::up-button,
+            QDoubleSpinBox#CellDoubleSpin::down-button {
                 width: 0px;
                 border: none;
                 background: transparent;
             }
             QSpinBox#PriceSpin::up-arrow, QSpinBox#PriceSpin::down-arrow,
-            QDoubleSpinBox#CellDoubleSpin::up-arrow, QDoubleSpinBox#CellDoubleSpin::down-arrow {
+            QDoubleSpinBox#CellDoubleSpin::up-arrow,
+            QDoubleSpinBox#CellDoubleSpin::down-arrow {
                 image: none;
                 width: 0px;
                 height: 0px;
@@ -1311,7 +1331,7 @@ class ServiceFormDialog(CustomDialog):
         data = self._edit_data
         self._sku_input.setText(data.sku)
         self._name_input.setText(data.name)
-        self._price_spin.setValue(max(0, int(data.selling_price)))
+        self._price_spin.setValue(max(0, data.selling_price))
         self._active_checkbox.setChecked(data.is_active)
         self._desc_input.setText(data.description)
 
@@ -1320,9 +1340,43 @@ class ServiceFormDialog(CustomDialog):
 
     def _connect_signals(self) -> None:
         """Menghubungkan aksi tombol tambah bahan, batal, dan simpan."""
+        self._sku_input.textEdited.connect(self._on_sku_text_edited)
+        self._name_input.textEdited.connect(self._on_name_text_edited)
         self._add_material_btn.clicked.connect(self._handle_add_material_clicked)
         self._cancel_btn.clicked.connect(self.reject)
         self._save_btn.clicked.connect(self._handle_save_clicked)
+
+    @staticmethod
+    def _apply_line_edit_case(
+        line_edit: QLineEdit,
+        transform: Callable[[str], str],
+    ) -> None:
+        """Mengubah huruf input tanpa menggeser posisi kursor.
+
+        Args:
+            line_edit: Kolom teks yang akan diubah.
+            transform: Fungsi untuk mengubah kapitalisasi teks.
+        """
+        current_text = line_edit.text()
+        transformed = transform(current_text)
+        if transformed == current_text:
+            return
+
+        cursor_pos = line_edit.cursorPosition()
+        was_blocked = line_edit.blockSignals(True)
+        try:
+            line_edit.setText(transformed)
+            line_edit.setCursorPosition(min(cursor_pos, len(transformed)))
+        finally:
+            line_edit.blockSignals(was_blocked)
+
+    def _on_sku_text_edited(self, _text: str) -> None:
+        """Mengubah input SKU menjadi huruf kapital."""
+        self._apply_line_edit_case(self._sku_input, str.upper)
+
+    def _on_name_text_edited(self, _text: str) -> None:
+        """Mengubah nama layanan menjadi Capitalize Each Word."""
+        self._apply_line_edit_case(self._name_input, _capitalize_each_word)
 
     def _pick_default_material_id(self) -> int | None:
         """Memilih ID barang pertama yang belum digunakan pada baris bahan baku.
@@ -1476,8 +1530,8 @@ class ServiceFormDialog(CustomDialog):
         Returns:
             Objek ServiceFormPayload valid, atau None jika terdapat kesalahan input.
         """
-        sku = self._sku_input.text().strip()
-        name = self._name_input.text().strip()
+        sku = self._sku_input.text().strip().upper()
+        name = _capitalize_each_word(self._name_input.text().strip())
         if not sku:
             self._show_error("Kode SKU layanan jasa wajib diisi.")
             self._sku_input.setFocus()
@@ -1496,7 +1550,8 @@ class ServiceFormDialog(CustomDialog):
                 return None
             if raw_item_id in seen_item_ids:
                 self._show_error(
-                    f"Bahan baku '{row.item_combo.currentText()}' dimasukkan lebih dari sekali."
+                    f"Bahan baku '{row.item_combo.currentText()}' dimasukkan "
+                    "lebih dari sekali."
                 )
                 return None
             seen_item_ids.add(raw_item_id)
@@ -1518,7 +1573,7 @@ class ServiceFormDialog(CustomDialog):
             sku=sku,
             name=name,
             description=self._desc_input.text().strip(),
-            selling_price=int(self._price_spin.value()),
+            selling_price=self._price_spin.value(),
             is_active=self._active_checkbox.isChecked(),
             materials=materials,
         )

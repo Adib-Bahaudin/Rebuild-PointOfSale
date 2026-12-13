@@ -151,7 +151,8 @@ _ICONS: dict[str, str] = {
         '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>'
     ),
     "tag": (
-        '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/>'
+        '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 '
+        '7.6a2 2 0 0 1 0 2.8z"/>'
         '<circle cx="7.5" cy="7.5" r="1.5"/>'
     ),
     "layers": (
@@ -636,7 +637,10 @@ class ItemFormDialog(CustomDialog):
         subtitle = QLabel(
             "Perbarui identitas, variasi satuan jual, dan harga barang."
             if is_edit
-            else "Lengkapi identitas barang, atur satuan jual, lalu isi stok awal bila ada.",
+            else (
+                "Lengkapi identitas barang, atur satuan jual, lalu isi stok "
+                "awal bila ada."
+            ),
             banner,
         )
         subtitle.setObjectName("HeaderSubtitle")
@@ -970,7 +974,8 @@ class ItemFormDialog(CustomDialog):
         hint_icon.setPixmap(_svg_pixmap("info", 14, _C.MUTED))
         hint_icon.setStyleSheet("background: transparent;")
         hint = QLabel(
-            f'Kolom bertanda <span style="color:{_C.PINK}; font-weight:700;">*</span> wajib diisi',
+            f'Kolom bertanda <span style="color:{_C.PINK}; '
+            'font-weight:700;">*</span> wajib diisi',
             self,
         )
         hint.setObjectName("FooterHint")
@@ -1208,14 +1213,16 @@ class ItemFormDialog(CustomDialog):
                 background-color: #1A1C2E;
             }
             QSpinBox#CellSpin::up-button, QSpinBox#CellSpin::down-button,
-            QDoubleSpinBox#CellDoubleSpin::up-button, QDoubleSpinBox#CellDoubleSpin::down-button,
+            QDoubleSpinBox#CellDoubleSpin::up-button,
+            QDoubleSpinBox#CellDoubleSpin::down-button,
             QDoubleSpinBox#FormSpin::up-button, QDoubleSpinBox#FormSpin::down-button {
                 width: 0px;
                 border: none;
                 background: transparent;
             }
             QSpinBox#CellSpin::up-arrow, QSpinBox#CellSpin::down-arrow,
-            QDoubleSpinBox#CellDoubleSpin::up-arrow, QDoubleSpinBox#CellDoubleSpin::down-arrow,
+            QDoubleSpinBox#CellDoubleSpin::up-arrow,
+            QDoubleSpinBox#CellDoubleSpin::down-arrow,
             QDoubleSpinBox#FormSpin::up-arrow, QDoubleSpinBox#FormSpin::down-arrow {
                 image: none;
                 width: 0px;
@@ -1442,7 +1449,7 @@ class ItemFormDialog(CustomDialog):
             )
 
     def _load_initial_data(self) -> None:
-        """Mengisi formulir dengan data edit atau baris satuan awal untuk barang baru."""
+        """Mengisi formulir edit atau baris satuan awal barang baru."""
         if self._edit_data is None:
             default_unit_id = self._units[0].unit_id if self._units else 0
             self._add_unit_row(
@@ -1474,7 +1481,8 @@ class ItemFormDialog(CustomDialog):
         if data.is_base_unit_locked:
             self._base_unit_combo.setEnabled(False)
             self._base_unit_combo.setToolTip(
-                "Satuan dasar dikunci karena barang sudah memiliki riwayat stok/transaksi."
+                "Satuan dasar dikunci karena barang sudah memiliki riwayat "
+                "stok/transaksi."
             )
 
         if data.units:
@@ -1507,7 +1515,7 @@ class ItemFormDialog(CustomDialog):
         line_edit: QLineEdit,
         transform: Callable[[str], str],
     ) -> None:
-        """Menerapkan transformasi huruf pada QLineEdit tanpa menggeser posisi kursor."""
+        """Mengubah kapitalisasi QLineEdit tanpa menggeser posisi kursor."""
         current_text = line_edit.text()
         transformed = transform(current_text)
         if transformed == current_text:
@@ -1585,7 +1593,7 @@ class ItemFormDialog(CustomDialog):
         price_spin.setRange(0, 999_999_999)
         price_spin.setSingleStep(500)
         price_spin.setPrefix("Rp ")
-        price_spin.setValue(max(0, int(unit_data.selling_price)))
+        price_spin.setValue(max(0, unit_data.selling_price))
         price_spin.setAlignment(Qt.AlignmentFlag.AlignRight)
         price_spin.setGroupSeparatorShown(True)
 
@@ -1756,7 +1764,7 @@ class ItemFormDialog(CustomDialog):
                     unit_id=raw_unit_id,
                     variant_name=variant_name,
                     conversion_qty=float(row.conversion_spin.value()),
-                    selling_price=int(row.price_spin.value()),
+                    selling_price=row.price_spin.value(),
                     is_default=is_default,
                     is_active=is_active,
                 )
@@ -1764,7 +1772,8 @@ class ItemFormDialog(CustomDialog):
 
         if active_default_count != 1:
             self._show_error(
-                "Pilih tepat satu variasi satuan yang berstatus Aktif sebagai satuan Utama."
+                "Pilih tepat satu variasi satuan yang berstatus Aktif sebagai "
+                "satuan Utama."
             )
             return None
 
