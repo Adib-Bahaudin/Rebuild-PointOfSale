@@ -4,7 +4,8 @@ version = "2.4.1"
 description = "Aplikasi Point of Sale (POS) offline dengan enkripsi SQLCipher untuk UMKM."
 readme = "README.md"
 requires-python = ">=3.12"
-license = { file = "LICENSE" }
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
 dependencies = [
     "PySide6==6.12.0",
     "pyqt-toast-notification",
