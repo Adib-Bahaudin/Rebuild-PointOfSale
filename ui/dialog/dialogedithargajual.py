@@ -17,7 +17,8 @@ from PySide6.QtWidgets import (
 
 from ui.tambahstok import CurrencySpinBox, ItemUnitOption
 from util.customdialog import CustomDialog, DialogTitleBarConfig
-from util.helper.formatrupiah import format_qty as format_quantity, format_rupiah
+from util.helper.formatrupiah import format_qty as format_quantity
+from util.helper.formatrupiah import format_rupiah
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
 _BASE = "#1E1E2E"
@@ -68,8 +69,7 @@ _ICON_LAYERS = (
     '<path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>'
 )
 _ICON_INFO = (
-    '<circle cx="12" cy="12" r="10"/>'
-    '<path d="M12 16v-4"/><path d="M12 8h.01"/>'
+    '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
 )
 _ICON_CHECK = '<path d="M20 6 9 17l-5-5"/>'
 _ICON_CLOSE = '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>'

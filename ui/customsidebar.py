@@ -2,9 +2,6 @@
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional
-
-from config import get_asset_path
 
 from PySide6.QtCore import (
     Property,
@@ -19,8 +16,8 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QEnterEvent,
     QIcon,
-    QPaintEvent,
     QPainter,
+    QPaintEvent,
 )
 from PySide6.QtWidgets import (
     QFrame,
@@ -29,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from config import get_asset_path
 from util.customtooltip import TooltipPosition, attach_tooltip
 
 
@@ -45,17 +43,47 @@ class SidebarIconPaths:
     hover: Path
 
 
-SIDEBAR_ICONS_CONFIG: Dict[str, Dict[str, str]] = {
-    "dashboard": {"normal": "assets/icons/Dash_Normal.png", "hover": "assets/icons/Dash_Hover.png"},
-    "history": {"normal": "assets/icons/hist_normal.png", "hover": "assets/icons/hist_hover.png"},
-    "restock": {"normal": "assets/icons/restock_normal.png", "hover": "assets/icons/restock_hover.png"},
-    "product": {"normal": "assets/icons/prod_normal.png", "hover": "assets/icons/prod_hover.png"},
-    "report": {"normal": "assets/icons/trx_normal.png", "hover": "assets/icons/trx_hover.png"},
-    "people": {"normal": "assets/icons/cust_normal.png", "hover": "assets/icons/cust_hover.png"},
-    "expenses": {"normal": "assets/icons/kas_normal.png", "hover": "assets/icons/kas_hover.png"},
-    "financial_report": {"normal": "assets/icons/financial_report_normal.png", "hover": "assets/icons/financial_report_hover.png"},
-    "settings": {"normal": "assets/icons/set_normal.png", "hover": "assets/icons/set_hover.png"},
-    "app_settings": {"normal": "assets/icons/app_settings_normal.png", "hover": "assets/icons/app_settings_hover.png"},
+SIDEBAR_ICONS_CONFIG: dict[str, dict[str, str]] = {
+    "dashboard": {
+        "normal": "assets/icons/Dash_Normal.png",
+        "hover": "assets/icons/Dash_Hover.png",
+    },
+    "history": {
+        "normal": "assets/icons/hist_normal.png",
+        "hover": "assets/icons/hist_hover.png",
+    },
+    "restock": {
+        "normal": "assets/icons/restock_normal.png",
+        "hover": "assets/icons/restock_hover.png",
+    },
+    "product": {
+        "normal": "assets/icons/prod_normal.png",
+        "hover": "assets/icons/prod_hover.png",
+    },
+    "report": {
+        "normal": "assets/icons/trx_normal.png",
+        "hover": "assets/icons/trx_hover.png",
+    },
+    "people": {
+        "normal": "assets/icons/cust_normal.png",
+        "hover": "assets/icons/cust_hover.png",
+    },
+    "expenses": {
+        "normal": "assets/icons/kas_normal.png",
+        "hover": "assets/icons/kas_hover.png",
+    },
+    "financial_report": {
+        "normal": "assets/icons/financial_report_normal.png",
+        "hover": "assets/icons/financial_report_hover.png",
+    },
+    "settings": {
+        "normal": "assets/icons/set_normal.png",
+        "hover": "assets/icons/set_hover.png",
+    },
+    "app_settings": {
+        "normal": "assets/icons/app_settings_normal.png",
+        "hover": "assets/icons/app_settings_hover.png",
+    },
 }
 
 SIDEBAR_TOOLTIPS: dict[str, str] = {
@@ -71,7 +99,7 @@ SIDEBAR_TOOLTIPS: dict[str, str] = {
     "app_settings": "Pengaturan Aplikasi",
 }
 
-LOGOUT_ICON_CONFIG: Dict[str, Dict[str, str]] = {
+LOGOUT_ICON_CONFIG: dict[str, dict[str, str]] = {
     "logout": {
         "normal": "assets/icons/logout_normal.png",
         "hover": "assets/icons/logout_hover.png",
@@ -79,7 +107,8 @@ LOGOUT_ICON_CONFIG: Dict[str, Dict[str, str]] = {
 }
 LOGOUT_TOOLTIP: str = "Keluar"
 
-def validate_sidebar_icons(config: Dict[str, Dict[str, str]]) -> List[SidebarIconPaths]:
+
+def validate_sidebar_icons(config: dict[str, dict[str, str]]) -> list[SidebarIconPaths]:
     """Memeriksa keberadaan file fisik ikon sebelum aplikasi dimuat.
 
     Args:
@@ -91,7 +120,7 @@ def validate_sidebar_icons(config: Dict[str, Dict[str, str]]) -> List[SidebarIco
     Raises:
         FileNotFoundError: Jika ada path ikon yang tidak ditemukan di disk.
     """
-    validated_paths: List[SidebarIconPaths] = []
+    validated_paths: list[SidebarIconPaths] = []
     for key, paths in config.items():
         normal_path = get_asset_path(paths["normal"])
         hover_path = get_asset_path(paths["hover"])
@@ -121,7 +150,7 @@ class SidebarButton(QPushButton):
         self,
         icon_paths: SidebarIconPaths | tuple[QIcon, QIcon],
         is_active: bool = False,
-        parent: Optional[QWidget] = None,
+        parent: QWidget | None = None,
     ) -> None:
         """Menginisialisasi tombol sidebar dengan konfigurasi ikon dan animasi hover.
 
@@ -186,7 +215,9 @@ class SidebarButton(QPushButton):
 
         icon_size = QSize(24, 24)
         dpr = self.devicePixelRatioF()
-        target_pixel_size = QSize(int(icon_size.width() * dpr), int(icon_size.height() * dpr))
+        target_pixel_size = QSize(
+            int(icon_size.width() * dpr), int(icon_size.height() * dpr)
+        )
 
         x_pos = (self.width() - icon_size.width()) // 2
         y_pos = (self.height() - icon_size.height()) // 2
@@ -210,7 +241,7 @@ class SidebarButton(QPushButton):
 class Sidebar(QFrame):
     """Area navigasi di sisi kiri aplikasi.
 
-    Menampilkan ikon navigasi vertikal tanpa label teks untuk mempertahankan 
+    Menampilkan ikon navigasi vertikal tanpa label teks untuk mempertahankan
     tampilan yang ringkas (compact).
 
     Signals:
@@ -221,7 +252,7 @@ class Sidebar(QFrame):
     nav_changed = Signal(str)
     logout_requested = Signal()
 
-    def __init__(self, parent: Optional[QWidget] = None) -> None:
+    def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi sidebar dan menyusun ikon navigasi.
 
         Args:
@@ -257,11 +288,11 @@ class Sidebar(QFrame):
         layout.setSpacing(6)
 
         validated_icons = validate_sidebar_icons(SIDEBAR_ICONS_CONFIG)
-        self.nav_buttons: Dict[str, SidebarButton] = {}
+        self.nav_buttons: dict[str, SidebarButton] = {}
 
         for i, key in enumerate(SIDEBAR_ICONS_CONFIG):
             icon_paths = validated_icons[i]
-            is_active = (i == 0)
+            is_active = i == 0
 
             btn = SidebarButton(icon_paths, is_active=is_active)
             attach_tooltip(
@@ -304,7 +335,7 @@ class Sidebar(QFrame):
             active_key: Kunci menu navigasi yang akan diaktifkan.
         """
         for key, btn in self.nav_buttons.items():
-            is_target = (key == active_key)
+            is_target = key == active_key
             btn.is_active = is_target
             btn.setProperty("active", "true" if is_target else "false")
             btn.set_hover_progress(1.0 if is_target else 0.0)

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import importlib
 import logging
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from core.system.printer.models import PrinterCategory, PrinterInfo
 
@@ -234,7 +235,9 @@ class PrinterDetector:
             "Standar": 1,
             "Virtual": 2,
         }
-        detected.sort(key=lambda item: (priority_order[item.category], item.name.lower()))
+        detected.sort(
+            key=lambda item: (priority_order[item.category], item.name.lower())
+        )
         return detected
 
     def get_thermal_printers(self) -> list[PrinterInfo]:

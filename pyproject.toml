@@ -4,7 +4,8 @@ version = "2.4.1"
 description = "Aplikasi Point of Sale (POS) offline dengan enkripsi SQLCipher untuk UMKM."
 readme = "README.md"
 requires-python = ">=3.12"
-license = { file = "LICENSE" }
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
 dependencies = [
     "PySide6==6.12.0",
     "pyqt-toast-notification",
@@ -55,3 +56,32 @@ exclude = [
     "^build/",
     "^dist/",
 ]
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+include = ["."]
+exclude = [
+    "**/__pycache__",
+    ".venv",
+    "build",
+    "dist",
+]
+reportMissingImports = true
+reportMissingModuleSource = false
+reportUnusedImport = true
+reportUnusedVariable = true
+
+[tool.pyrefly]
+python-version = "3.12"
+project-includes = ["**/*.py"]
+project-excludes = [
+    "**/__pycache__",
+    "**/.venv/**",
+    "build/**",
+    "dist/**",
+]
+search-path = ["."]
+ignore-missing-imports = ["*"]

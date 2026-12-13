@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Optional, cast
+from typing import cast
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QFileDialog, QWidget
@@ -53,10 +53,10 @@ class LaporanKeuanganHelper(QObject):
     def __init__(
         self,
         page: LaporanKeuanganPage,
-        db_path: Optional[str | Path] = None,
+        db_path: str | Path | None = None,
         enable_notifications: bool = True,
         auto_load: bool = True,
-        parent: Optional[QObject] = None,
+        parent: QObject | None = None,
     ) -> None:
         """Menginisialisasi helper dan mengikat seluruh sinyal UI ke backend keuangan.
 
@@ -71,7 +71,9 @@ class LaporanKeuanganHelper(QObject):
         self.page: LaporanKeuanganPage = page
         self.db_path: Path = Path(db_path) if db_path is not None else DEFAULT_DB_PATH
         self.enable_notifications: bool = enable_notifications
-        self.backend: KeuanganBackend = KeuanganBackend(db_path=self.db_path, parent=self)
+        self.backend: KeuanganBackend = KeuanganBackend(
+            db_path=self.db_path, parent=self
+        )
 
         self.page.filter_changed.connect(self._on_filter_changed)
         self.page.refresh_requested.connect(self.refresh)
@@ -86,7 +88,7 @@ class LaporanKeuanganHelper(QObject):
         if auto_load:
             self.refresh()
 
-    def refresh(self) -> Optional[KeuanganPageData]:
+    def refresh(self) -> KeuanganPageData | None:
         """Memuat ulang seluruh data laporan keuangan sesuai filter aktif di UI.
 
         Returns:
@@ -108,7 +110,7 @@ class LaporanKeuanganHelper(QObject):
     def _load_with_filter(
         self,
         filter_state: FinanceFilterState,
-    ) -> Optional[KeuanganPageData]:
+    ) -> KeuanganPageData | None:
         """Menjalankan pemuatan laporan dari backend dengan status sibuk pada UI."""
         self.page.set_busy(True)
         try:
@@ -191,8 +193,14 @@ class LaporanKeuanganHelper(QObject):
         self.row_detail_opened.emit(row_data)
 
         direction = row_data["direction"]
-        amount = row_data["amount_in"] if direction == DIRECTION_IN else row_data["amount_out"]
-        source_label = SOURCE_LABELS.get(row_data["source_type"], row_data["source_type"])
+        amount = (
+            row_data["amount_in"]
+            if direction == DIRECTION_IN
+            else row_data["amount_out"]
+        )
+        source_label = SOURCE_LABELS.get(
+            row_data["source_type"], row_data["source_type"]
+        )
         direction_label = DIRECTION_LABELS.get(direction, direction)
         activity_label = ACTIVITY_LABELS.get(
             row_data["activity_type"],
@@ -219,7 +227,7 @@ class LaporanKeuanganHelper(QObject):
 
 def bind_laporan_keuangan_backend(
     page: LaporanKeuanganPage,
-    db_path: Optional[str | Path] = None,
+    db_path: str | Path | None = None,
     enable_notifications: bool = True,
     auto_load: bool = True,
 ) -> LaporanKeuanganHelper:
@@ -241,15 +249,15 @@ def bind_laporan_keuangan_backend(
         auto_load=auto_load,
         parent=page,
     )
-    setattr(page, "_laporan_keuangan_helper", helper)
+    page._laporan_keuangan_helper = helper
     logger.info("LaporanKeuanganHelper terhubung ke database: %s", helper.db_path)
     return helper
 
 
 def create_connected_laporan_keuangan_page(
-    db_path: Optional[str | Path] = None,
+    db_path: str | Path | None = None,
     enable_notifications: bool = True,
-    parent: Optional[QWidget] = None,
+    parent: QWidget | None = None,
 ) -> LaporanKeuanganPage:
     """Membuat LaporanKeuanganPage baru sekaligus menghubungkannya ke backend.
 
@@ -272,10 +280,10 @@ def create_connected_laporan_keuangan_page(
 
 
 def create_connected_laporan_keuangan_window(
-    db_path: Optional[str | Path] = None,
-    icon_config: Optional[TitleBarIconConfig] = None,
+    db_path: str | Path | None = None,
+    icon_config: TitleBarIconConfig | None = None,
     enable_notifications: bool = True,
-    parent: Optional[QWidget] = None,
+    parent: QWidget | None = None,
 ) -> LaporanKeuanganWindow:
     """Membuat jendela mandiri LaporanKeuanganWindow yang terhubung ke backend.
 

@@ -67,8 +67,7 @@ _ICON_HISTORY = (
     '<path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>'
 )
 _ICON_CALENDAR = (
-    '<rect x="3" y="4" width="18" height="18" rx="2"/>'
-    '<path d="M16 2v4M8 2v4M3 10h18"/>'
+    '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'
 )
 _ICON_RECEIPT = (
     '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/>'
@@ -81,18 +80,14 @@ _ICON_TRUCK = (
     'A1 1 0 0 0 17.52 8H14"/>'
     '<circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>'
 )
-_ICON_LIST = (
-    '<path d="M8 6h13M8 12h13M8 18h13"/>'
-    '<path d="M3 6h.01M3 12h.01M3 18h.01"/>'
-)
+_ICON_LIST = '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>'
 _ICON_INBOX = (
     '<path d="M22 12h-6l-2 3h-4l-2-3H2"/>'
     '<path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89'
     'A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>'
 )
 _ICON_INFO = (
-    '<circle cx="12" cy="12" r="10"/>'
-    '<path d="M12 16v-4"/><path d="M12 8h.01"/>'
+    '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
 )
 _ICON_CART = (
     '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/>'
@@ -164,9 +159,7 @@ class _StatusPillDelegate(QStyledItemDelegate):
         color = QColor(_STATUS_COLORS.get(text.upper(), _STATUS_FALLBACK))
         font = self._pill_font(opt.font)
         metrics = QFontMetrics(font)
-        width = (
-            self._PAD_X * 2 + self._DOT + 6 + metrics.horizontalAdvance(text)
-        )
+        width = self._PAD_X * 2 + self._DOT + 6 + metrics.horizontalAdvance(text)
         rect = QRectF(
             opt.rect.center().x() - width / 2 + 0.5,
             opt.rect.center().y() - self._HEIGHT / 2 + 0.5,
@@ -193,10 +186,15 @@ class _StatusPillDelegate(QStyledItemDelegate):
         painter.setPen(color)
         painter.setFont(font)
         text_rect = QRectF(
-            dot_x + self._DOT + 6, rect.top(), metrics.horizontalAdvance(text) + 2, rect.height()
+            dot_x + self._DOT + 6,
+            rect.top(),
+            metrics.horizontalAdvance(text) + 2,
+            rect.height(),
         )
         painter.drawText(
-            text_rect, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), text
+            text_rect,
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+            text,
         )
         painter.restore()
 
@@ -536,7 +534,9 @@ class RepeatOrderDialog(CustomDialog):
         self.table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.table.setIconSize(QSize(14, 14))
         self.table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        self.table.setItemDelegateForColumn(_COL_STATUS, _StatusPillDelegate(self.table))
+        self.table.setItemDelegateForColumn(
+            _COL_STATUS, _StatusPillDelegate(self.table)
+        )
         v_head = self.table.verticalHeader()
         if v_head is not None:
             v_head.setVisible(False)
@@ -547,12 +547,16 @@ class RepeatOrderDialog(CustomDialog):
             h_head.setDefaultAlignment(
                 Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
             )
-            h_head.setSectionResizeMode(_COL_DATE, QHeaderView.ResizeMode.ResizeToContents)
+            h_head.setSectionResizeMode(
+                _COL_DATE, QHeaderView.ResizeMode.ResizeToContents
+            )
             h_head.setSectionResizeMode(
                 _COL_INVOICE, QHeaderView.ResizeMode.ResizeToContents
             )
             h_head.setSectionResizeMode(_COL_SUPPLIER, QHeaderView.ResizeMode.Stretch)
-            h_head.setSectionResizeMode(_COL_TOTAL, QHeaderView.ResizeMode.ResizeToContents)
+            h_head.setSectionResizeMode(
+                _COL_TOTAL, QHeaderView.ResizeMode.ResizeToContents
+            )
             h_head.setSectionResizeMode(
                 _COL_STATUS, QHeaderView.ResizeMode.ResizeToContents
             )
@@ -639,7 +643,9 @@ class RepeatOrderDialog(CustomDialog):
                 dpr=3.0,
             )
         )
-        hint_label = QLabel("Klik dua kali pada baris untuk langsung memuat nota", content)
+        hint_label = QLabel(
+            "Klik dua kali pada baris untuk langsung memuat nota", content
+        )
         hint_label.setObjectName("footerHint")
         btn_row.addWidget(hint_icon)
         btn_row.addWidget(hint_label)
@@ -740,8 +746,12 @@ class RepeatOrderDialog(CustomDialog):
 
         stats = QHBoxLayout()
         stats.setSpacing(8)
-        stats.addWidget(self._build_stat_chip(header, str(len(history_rows)), "NOTA", _PEACH))
-        stats.addWidget(self._build_stat_chip(header, str(completed), "COMPLETED", _GREEN))
+        stats.addWidget(
+            self._build_stat_chip(header, str(len(history_rows)), "NOTA", _PEACH)
+        )
+        stats.addWidget(
+            self._build_stat_chip(header, str(completed), "COMPLETED", _GREEN)
+        )
         stats.addWidget(self._build_stat_chip(header, str(drafts), "DRAFT", _YELLOW))
 
         header_layout.addWidget(badge, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -750,7 +760,9 @@ class RepeatOrderDialog(CustomDialog):
         return header
 
     @staticmethod
-    def _build_stat_chip(parent: QWidget, value: str, label: str, accent: str) -> QFrame:
+    def _build_stat_chip(
+        parent: QWidget, value: str, label: str, accent: str
+    ) -> QFrame:
         """Membangun chip angka ringkasan dengan garis aksen di atas.
 
         Args:
@@ -765,9 +777,7 @@ class RepeatOrderDialog(CustomDialog):
         chip = QFrame(parent)
         chip.setObjectName("statChip")
         chip.setMinimumWidth(78)
-        chip.setStyleSheet(
-            f"QFrame#statChip {{ border-top: 2px solid {accent}; }}"
-        )
+        chip.setStyleSheet(f"QFrame#statChip {{ border-top: 2px solid {accent}; }}")
         box = QVBoxLayout(chip)
         box.setContentsMargins(12, 8, 12, 8)
         box.setSpacing(0)
@@ -810,7 +820,9 @@ class RepeatOrderDialog(CustomDialog):
         title = QLabel("Belum ada nota kulakan", empty)
         title.setObjectName("emptyTitle")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        text = QLabel("Nota yang selesai atau tersimpan sebagai draft akan muncul di sini.", empty)
+        text = QLabel(
+            "Nota yang selesai atau tersimpan sebagai draft akan muncul di sini.", empty
+        )
         text.setObjectName("emptyText")
         text.setAlignment(Qt.AlignmentFlag.AlignCenter)
         text.setWordWrap(True)
@@ -828,7 +840,9 @@ class RepeatOrderDialog(CustomDialog):
         if has_selection:
             invoice_item = self.table.item(current_row, _COL_INVOICE)
             invoice = invoice_item.text() if invoice_item is not None else ""
-            self._selection_chip.setText(f"Dipilih: {invoice}" if invoice else "1 nota dipilih")
+            self._selection_chip.setText(
+                f"Dipilih: {invoice}" if invoice else "1 nota dipilih"
+            )
         else:
             self._selection_chip.setText("Belum ada nota dipilih")
         self._selection_chip.setProperty("active", has_selection)

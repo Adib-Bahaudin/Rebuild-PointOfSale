@@ -17,16 +17,15 @@ from PySide6.QtWidgets import (
 from util.customdialog import CustomDialog
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
-
 SVG_DANGER_EMBLEM = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">'
-    '<defs>'
+    "<defs>"
     '<linearGradient id="dangerGrad" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">'
     '<stop offset="0%" stop-color="#F43F5E"/>'
     '<stop offset="55%" stop-color="#EC4899"/>'
     '<stop offset="100%" stop-color="#F59E0B"/>'
-    '</linearGradient>'
-    '</defs>'
+    "</linearGradient>"
+    "</defs>"
     '<rect x="3" y="3" width="42" height="42" rx="13" fill="#180D1C" '
     'stroke="url(#dangerGrad)" stroke-width="2"/>'
     '<path d="M24 13L35 32.5H13L24 13Z" fill="url(#dangerGrad)" fill-opacity="0.18" '

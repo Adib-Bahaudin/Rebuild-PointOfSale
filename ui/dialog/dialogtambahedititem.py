@@ -12,10 +12,10 @@ from __future__ import annotations
 
 import re
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from html import escape
 from pathlib import Path
-from typing import Callable
 
 from PySide6.QtCore import (
     QEasingCurve,
@@ -148,11 +148,11 @@ _ICONS: dict[str, str] = {
         '<path d="M12 13v8"/><path d="m7.5 5.5 9 5"/>'
     ),
     "edit_box": (
-        '<path d="M12 20h9"/>'
-        '<path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>'
+        '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>'
     ),
     "tag": (
-        '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/>'
+        '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 '
+        '7.6a2 2 0 0 1 0 2.8z"/>'
         '<circle cx="7.5" cy="7.5" r="1.5"/>'
     ),
     "layers": (
@@ -367,7 +367,11 @@ class _ToggleSwitch(QCheckBox):
 
         margin = 3
         knob_d = self._track_h - margin * 2
-        knob_x = track.left() + margin + self._progress * (self._track_w - knob_d - margin * 2)
+        knob_x = (
+            track.left()
+            + margin
+            + self._progress * (self._track_w - knob_d - margin * 2)
+        )
         painter.setBrush(QColor("#FFFFFF") if enabled else QColor("#9399B2"))
         painter.drawEllipse(QRectF(knob_x, y + margin, knob_d, knob_d))
 
@@ -431,7 +435,11 @@ class _DotRadio(QRadioButton):
         else:
             pen_color = QColor(_C.BLUE if self.underMouse() else "#585B70")
             painter.setPen(QPen(pen_color, 1.6))
-            painter.setBrush(QColor(_rgba(_C.BLUE, 0.08)) if self.underMouse() else Qt.BrushStyle.NoBrush)
+            painter.setBrush(
+                QColor(_rgba(_C.BLUE, 0.08))
+                if self.underMouse()
+                else Qt.BrushStyle.NoBrush
+            )
             painter.drawEllipse(outer.adjusted(0.8, 0.8, -0.8, -0.8))
         painter.end()
 
@@ -460,8 +468,12 @@ class _HoverIconButton(QPushButton):
             icon_size: Ukuran ikon.
         """
         super().__init__(text, parent)
-        self._icon_normal = _svg_icon(icon_name, normal_color, icon_size, disabled_color=_C.BORDER_HI)
-        self._icon_hover = _svg_icon(icon_name, hover_color, icon_size, disabled_color=_C.BORDER_HI)
+        self._icon_normal = _svg_icon(
+            icon_name, normal_color, icon_size, disabled_color=_C.BORDER_HI
+        )
+        self._icon_hover = _svg_icon(
+            icon_name, hover_color, icon_size, disabled_color=_C.BORDER_HI
+        )
         self.setIcon(self._icon_normal)
         self.setIconSize(QSize(icon_size, icon_size))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -537,7 +549,9 @@ class ItemFormDialog(CustomDialog):
 
         is_edit = edit_data is not None
         self.setWindowTitle(
-            f"Edit Barang - {edit_data.sku}" if edit_data is not None else "Tambah Barang Baru"
+            f"Edit Barang - {edit_data.sku}"
+            if edit_data is not None
+            else "Tambah Barang Baru"
         )
         self.setMinimumWidth(740)
         self.resize(780, 560 if not is_edit else 470)
@@ -611,7 +625,9 @@ class ItemFormDialog(CustomDialog):
         badge.setObjectName("HeaderBadgeEdit" if is_edit else "HeaderBadge")
         badge.setFixedSize(32, 32)
         badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        badge.setPixmap(_svg_pixmap("edit_box" if is_edit else "package", 16, "#FFFFFF", 2.1))
+        badge.setPixmap(
+            _svg_pixmap("edit_box" if is_edit else "package", 16, "#FFFFFF", 2.1)
+        )
 
         text_col = QVBoxLayout()
         text_col.setContentsMargins(0, 0, 0, 0)
@@ -621,14 +637,21 @@ class ItemFormDialog(CustomDialog):
         subtitle = QLabel(
             "Perbarui identitas, variasi satuan jual, dan harga barang."
             if is_edit
-            else "Lengkapi identitas barang, atur satuan jual, lalu isi stok awal bila ada.",
+            else (
+                "Lengkapi identitas barang, atur satuan jual, lalu isi stok "
+                "awal bila ada."
+            ),
             banner,
         )
         subtitle.setObjectName("HeaderSubtitle")
         text_col.addWidget(title)
         text_col.addWidget(subtitle)
 
-        chip_text = f"SKU · {self._edit_data.sku}" if self._edit_data is not None else "BARANG BARU"
+        chip_text = (
+            f"SKU · {self._edit_data.sku}"
+            if self._edit_data is not None
+            else "BARANG BARU"
+        )
         chip = QLabel(chip_text, banner)
         chip.setObjectName("ModeChipEdit" if is_edit else "ModeChipNew")
 
@@ -637,7 +660,9 @@ class ItemFormDialog(CustomDialog):
         layout.addWidget(chip, 0, Qt.AlignmentFlag.AlignTop)
         return banner
 
-    def _make_icon_badge(self, parent: QWidget, icon: str, accent: str, size: int = 24) -> QLabel:
+    def _make_icon_badge(
+        self, parent: QWidget, icon: str, accent: str, size: int = 24
+    ) -> QLabel:
         """Membuat lencana ikon persegi membulat dengan warna aksen.
 
         Args:
@@ -711,7 +736,11 @@ class ItemFormDialog(CustomDialog):
         outer.setSpacing(4)
         outer.addLayout(
             self._build_section_header(
-                card, "tag", _C.BLUE, "Informasi Barang", "Identitas utama barang di katalog"
+                card,
+                "tag",
+                _C.BLUE,
+                "Informasi Barang",
+                "Identitas utama barang di katalog",
             )
         )
 
@@ -738,7 +767,9 @@ class ItemFormDialog(CustomDialog):
         self._prepare_combo(self._base_unit_combo)
 
         self._desc_input.setObjectName("FormInput")
-        self._desc_input.setPlaceholderText("Catatan atau spesifikasi singkat (opsional)")
+        self._desc_input.setPlaceholderText(
+            "Catatan atau spesifikasi singkat (opsional)"
+        )
         self._desc_input.addAction(
             _svg_icon("note", _C.MUTED), QLineEdit.ActionPosition.LeadingPosition
         )
@@ -820,8 +851,12 @@ class ItemFormDialog(CustomDialog):
         self._units_table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._units_table.setShowGrid(False)
         self._units_table.setMinimumHeight(102)
-        self._units_table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        self._units_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._units_table.setVerticalScrollMode(
+            QAbstractItemView.ScrollMode.ScrollPerPixel
+        )
+        self._units_table.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
 
         v_header = self._units_table.verticalHeader()
         if v_header is not None:
@@ -939,7 +974,8 @@ class ItemFormDialog(CustomDialog):
         hint_icon.setPixmap(_svg_pixmap("info", 14, _C.MUTED))
         hint_icon.setStyleSheet("background: transparent;")
         hint = QLabel(
-            f'Kolom bertanda <span style="color:{_C.PINK}; font-weight:700;">*</span> wajib diisi',
+            f'Kolom bertanda <span style="color:{_C.PINK}; '
+            'font-weight:700;">*</span> wajib diisi',
             self,
         )
         hint.setObjectName("FooterHint")
@@ -1177,14 +1213,16 @@ class ItemFormDialog(CustomDialog):
                 background-color: #1A1C2E;
             }
             QSpinBox#CellSpin::up-button, QSpinBox#CellSpin::down-button,
-            QDoubleSpinBox#CellDoubleSpin::up-button, QDoubleSpinBox#CellDoubleSpin::down-button,
+            QDoubleSpinBox#CellDoubleSpin::up-button,
+            QDoubleSpinBox#CellDoubleSpin::down-button,
             QDoubleSpinBox#FormSpin::up-button, QDoubleSpinBox#FormSpin::down-button {
                 width: 0px;
                 border: none;
                 background: transparent;
             }
             QSpinBox#CellSpin::up-arrow, QSpinBox#CellSpin::down-arrow,
-            QDoubleSpinBox#CellDoubleSpin::up-arrow, QDoubleSpinBox#CellDoubleSpin::down-arrow,
+            QDoubleSpinBox#CellDoubleSpin::up-arrow,
+            QDoubleSpinBox#CellDoubleSpin::down-arrow,
             QDoubleSpinBox#FormSpin::up-arrow, QDoubleSpinBox#FormSpin::down-arrow {
                 image: none;
                 width: 0px;
@@ -1411,7 +1449,7 @@ class ItemFormDialog(CustomDialog):
             )
 
     def _load_initial_data(self) -> None:
-        """Mengisi formulir dengan data edit atau baris satuan awal untuk barang baru."""
+        """Mengisi formulir edit atau baris satuan awal barang baru."""
         if self._edit_data is None:
             default_unit_id = self._units[0].unit_id if self._units else 0
             self._add_unit_row(
@@ -1443,7 +1481,8 @@ class ItemFormDialog(CustomDialog):
         if data.is_base_unit_locked:
             self._base_unit_combo.setEnabled(False)
             self._base_unit_combo.setToolTip(
-                "Satuan dasar dikunci karena barang sudah memiliki riwayat stok/transaksi."
+                "Satuan dasar dikunci karena barang sudah memiliki riwayat "
+                "stok/transaksi."
             )
 
         if data.units:
@@ -1476,7 +1515,7 @@ class ItemFormDialog(CustomDialog):
         line_edit: QLineEdit,
         transform: Callable[[str], str],
     ) -> None:
-        """Menerapkan transformasi huruf pada QLineEdit tanpa menggeser posisi kursor."""
+        """Mengubah kapitalisasi QLineEdit tanpa menggeser posisi kursor."""
         current_text = line_edit.text()
         transformed = transform(current_text)
         if transformed == current_text:
@@ -1554,7 +1593,7 @@ class ItemFormDialog(CustomDialog):
         price_spin.setRange(0, 999_999_999)
         price_spin.setSingleStep(500)
         price_spin.setPrefix("Rp ")
-        price_spin.setValue(max(0, int(unit_data.selling_price)))
+        price_spin.setValue(max(0, unit_data.selling_price))
         price_spin.setAlignment(Qt.AlignmentFlag.AlignRight)
         price_spin.setGroupSeparatorShown(True)
 
@@ -1586,7 +1625,9 @@ class ItemFormDialog(CustomDialog):
         remove_layout = QHBoxLayout(remove_wrap)
         remove_layout.setContentsMargins(2, 2, 2, 2)
         remove_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        remove_btn = _HoverIconButton("trash", _C.PINK, "#FFFFFF", remove_wrap, icon_size=14)
+        remove_btn = _HoverIconButton(
+            "trash", _C.PINK, "#FFFFFF", remove_wrap, icon_size=14
+        )
         remove_btn.setObjectName("RemoveRowBtn")
         remove_btn.setFixedSize(28, 26)
         remove_btn.setToolTip("Hapus varian satuan")
@@ -1644,7 +1685,9 @@ class ItemFormDialog(CustomDialog):
 
     def _update_opening_estimate(self) -> None:
         """Memperbarui label estimasi nilai stok awal (qty x harga modal)."""
-        total = float(self._opening_qty_spin.value()) * float(self._opening_cost_spin.value())
+        total = float(self._opening_qty_spin.value()) * float(
+            self._opening_cost_spin.value()
+        )
         formatted = f"{total:,.0f}".replace(",", ".")
         self._opening_value_label.setText(f"Rp {formatted}")
 
@@ -1675,12 +1718,16 @@ class ItemFormDialog(CustomDialog):
 
         raw_cat = self._category_combo.currentData()
         if not isinstance(raw_cat, int):
-            self._show_error("Pilih kategori terlebih dahulu (tambahkan kategori jika kosong).")
+            self._show_error(
+                "Pilih kategori terlebih dahulu (tambahkan kategori jika kosong)."
+            )
             return None
 
         raw_base_unit = self._base_unit_combo.currentData()
         if not isinstance(raw_base_unit, int):
-            self._show_error("Pilih satuan dasar terlebih dahulu (tambahkan satuan jika kosong).")
+            self._show_error(
+                "Pilih satuan dasar terlebih dahulu (tambahkan satuan jika kosong)."
+            )
             return None
 
         unit_payloads: list[ItemUnitPayload] = []
@@ -1717,7 +1764,7 @@ class ItemFormDialog(CustomDialog):
                     unit_id=raw_unit_id,
                     variant_name=variant_name,
                     conversion_qty=float(row.conversion_spin.value()),
-                    selling_price=int(row.price_spin.value()),
+                    selling_price=row.price_spin.value(),
                     is_default=is_default,
                     is_active=is_active,
                 )
@@ -1725,7 +1772,8 @@ class ItemFormDialog(CustomDialog):
 
         if active_default_count != 1:
             self._show_error(
-                "Pilih tepat satu variasi satuan yang berstatus Aktif sebagai satuan Utama."
+                "Pilih tepat satu variasi satuan yang berstatus Aktif sebagai "
+                "satuan Utama."
             )
             return None
 

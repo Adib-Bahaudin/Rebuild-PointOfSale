@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sqlcipher3 import dbapi2 as sqlite3
 
@@ -515,7 +515,7 @@ class TransaksiDatabaseInitializer:
         """,
     ]
 
-    def __init__(self, db_path: Optional[str | Path] = None) -> None:
+    def __init__(self, db_path: str | Path | None = None) -> None:
         """Menginisialisasi instance TransaksiDatabaseInitializer.
 
         Args:
@@ -722,7 +722,9 @@ class TransaksiDatabaseInitializer:
                 table_check_after = self.verify_tables(conn)
                 is_ready = len(table_check_after["missing"]) == 0
 
-            logger.info("Proses inisialisasi database transaksi berhasil secara keseluruhan")
+            logger.info(
+                "Proses inisialisasi database transaksi berhasil secara keseluruhan"
+            )
 
             return {
                 "db_path": str(self.db_path.resolve()),
@@ -743,7 +745,7 @@ class TransaksiDatabaseInitializer:
 
 
 def init_transaksi_database(
-    db_path: Optional[str | Path] = None,
+    db_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Menjalankan inisialisasi dan verifikasi skema database transaksi.
 

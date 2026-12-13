@@ -3,9 +3,18 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QStringListModel, Qt, QTimer, Signal
+from PySide6.QtCore import (
+    QEvent,
+    QObject,
+    QPoint,
+    QRect,
+    QStringListModel,
+    Qt,
+    QTimer,
+    Signal,
+)
 from PySide6.QtWidgets import QApplication, QComboBox, QCompleter, QLineEdit, QListView
 from shiboken6 import isValid
 
@@ -37,7 +46,7 @@ class ProductSearchCompleter(QObject):
         category_combo: QComboBox,
         repository: TransactionRepository,
         max_items: int = 20,
-        parent: Optional[QObject] = None,
+        parent: QObject | None = None,
     ) -> None:
         """Menginisialisasi completer pencarian produk berbasis katalog in-memory.
 
@@ -96,7 +105,11 @@ class ProductSearchCompleter(QObject):
             if not isValid(self._completer):
                 return False
             popup = self._completer.popup()
-            if popup is not None and watched is popup and event.type() == QEvent.Type.Show:
+            if (
+                popup is not None
+                and watched is popup
+                and event.type() == QEvent.Type.Show
+            ):
                 self._schedule_popup_adjust()
         except RuntimeError:
             return False
@@ -146,9 +159,7 @@ class ProductSearchCompleter(QObject):
         visible_rows = min(count, max_fit_rows, self._max_items)
 
         target_h = (
-            (visible_rows * row_h)
-            + (max(0, visible_rows - 1) * spacing)
-            + chrome_h
+            (visible_rows * row_h) + (max(0, visible_rows - 1) * spacing) + chrome_h
         )
         target_w = min(
             max_avail_w,
@@ -296,14 +307,13 @@ class ProductSearchCompleter(QObject):
             self._model.setStringList([])
             self._hide_popup()
 
-    def resolve_by_label(self, label_text: str) -> Optional[CatalogProduct]:
+    def resolve_by_label(self, label_text: str) -> CatalogProduct | None:
         """Mencari produk berdasarkan teks label dropdown persis."""
         cleaned = label_text.strip()
         if not cleaned:
             return None
-        return (
-            self._label_to_product.get(cleaned)
-            or self._label_lower_to_product.get(cleaned.lower())
+        return self._label_to_product.get(cleaned) or self._label_lower_to_product.get(
+            cleaned.lower()
         )
 
     def find_matching_products(

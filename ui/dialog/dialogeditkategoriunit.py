@@ -118,10 +118,7 @@ _ICONS: dict[str, str] = {
         '<polyline points="17 21 17 13 7 13 7 21"/>'
         '<polyline points="7 3 7 8 15 8"/>'
     ),
-    "check": (
-        '<circle cx="12" cy="12" r="9"/>'
-        '<path d="m8 12.5 2.8 2.8L16 10"/>'
-    ),
+    "check": ('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 10"/>'),
     "close": (
         '<circle cx="12" cy="12" r="9"/>'
         '<line x1="15" y1="9" x2="9" y2="15"/>'
@@ -339,7 +336,9 @@ class MasterCategoryUnitDialog(CustomDialog):
         text_col.addWidget(sub_lbl)
         banner_layout.addLayout(text_col, 1)
 
-        pkg_badge = _make_icon_badge("package", _C.TEAL, bg_alpha=0.12, icon_size=18, badge_size=36)
+        pkg_badge = _make_icon_badge(
+            "package", _C.TEAL, bg_alpha=0.12, icon_size=18, badge_size=36
+        )
         banner_layout.addWidget(pkg_badge)
 
         return banner
@@ -381,7 +380,10 @@ class MasterCategoryUnitDialog(CustomDialog):
         seg_layout.addWidget(self._tab_cat_btn)
         seg_layout.addWidget(self._tab_unit_btn)
 
-        hint = QLabel("Perubahan otomatis tersimpan ke database dan memperbarui filter produk.", bar)
+        hint = QLabel(
+            "Perubahan otomatis tersimpan ke database dan memperbarui filter produk.",
+            bar,
+        )
         hint.setObjectName("HeaderHint")
 
         layout.addWidget(seg_frame)
@@ -580,7 +582,9 @@ class MasterCategoryUnitDialog(CustomDialog):
         footer.setContentsMargins(0, 4, 0, 0)
         footer.setSpacing(10)
 
-        dot_lbl = _make_icon_badge("layers", _C.BLUE, bg_alpha=0.12, icon_size=12, badge_size=22)
+        dot_lbl = _make_icon_badge(
+            "layers", _C.BLUE, bg_alpha=0.12, icon_size=12, badge_size=22
+        )
         footer.addWidget(dot_lbl)
 
         self._footer_info_label.setObjectName("FooterInfoLabel")
@@ -1050,7 +1054,9 @@ class MasterCategoryUnitDialog(CustomDialog):
 
             self._cat_table.setItem(idx, 0, name_item)
             self._cat_table.setItem(idx, 1, parent_item)
-            self._cat_table.setCellWidget(idx, 2, self._create_status_badge(cat.is_active))
+            self._cat_table.setCellWidget(
+                idx, 2, self._create_status_badge(cat.is_active)
+            )
             self._cat_table.setCellWidget(idx, 3, edit_wrap)
 
     def _render_units_table(self) -> None:

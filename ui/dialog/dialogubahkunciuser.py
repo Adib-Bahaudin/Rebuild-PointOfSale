@@ -40,7 +40,6 @@ from ui.dialog.dialogtambahedituser import (
 )
 from util.customdialog import CustomDialog
 
-
 SVG_KEY_ROTATE = (
     '<circle cx="8" cy="15" r="4"/>'
     '<path d="m10.8 12.2 6.7-6.7M15.5 7.5l2 2"/>'
@@ -698,9 +697,7 @@ class DialogUbahKunciUser(CustomDialog):
         confirm_key = self._confirm_key_input.text().strip()
 
         if len(new_key) < MIN_ACCESS_KEY_LENGTH:
-            self._show_error(
-                f"Kunci akses minimal {MIN_ACCESS_KEY_LENGTH} karakter."
-            )
+            self._show_error(f"Kunci akses minimal {MIN_ACCESS_KEY_LENGTH} karakter.")
             self._new_key_input.setFocus()
             return
 

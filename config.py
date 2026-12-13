@@ -111,23 +111,17 @@ APP_DATA_DIR: Final[Path] = _resolve_app_data_dir(PROJECT_ROOT, IS_PRODUCTION)
 ASSETS_DIR: Final[Path] = PROJECT_ROOT / "assets"
 ICONS_DIR: Final[Path] = ASSETS_DIR / "icons"
 
-DATABASE_DIR: Final[Path] = (
-    APP_DATA_DIR / "database" if IS_PRODUCTION else APP_DATA_DIR
-)
+DATABASE_DIR: Final[Path] = APP_DATA_DIR / "database" if IS_PRODUCTION else APP_DATA_DIR
 LOGS_DIR: Final[Path] = APP_DATA_DIR / "logs"
 
 DATABASE_NAME: Final[str] = "barokah_database.db"
 DEFAULT_DB_PATH: Final[Path] = (
-    DATABASE_DIR / DATABASE_NAME
-    if IS_PRODUCTION
-    else APP_DATA_DIR / DATABASE_NAME
+    DATABASE_DIR / DATABASE_NAME if IS_PRODUCTION else APP_DATA_DIR / DATABASE_NAME
 )
 
 VAULT_KEY_NAME: Final[str] = "vault.bin"
 VAULT_KEY_PATH: Final[Path] = (
-    DATABASE_DIR / VAULT_KEY_NAME
-    if IS_PRODUCTION
-    else APP_DATA_DIR / VAULT_KEY_NAME
+    DATABASE_DIR / VAULT_KEY_NAME if IS_PRODUCTION else APP_DATA_DIR / VAULT_KEY_NAME
 )
 
 

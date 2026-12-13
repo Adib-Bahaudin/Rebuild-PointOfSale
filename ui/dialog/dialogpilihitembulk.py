@@ -48,8 +48,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from util.customdialog import CustomDialog, DialogTitleBarConfig
 from ui.tambahstok import CatalogItemData
+from util.customdialog import CustomDialog, DialogTitleBarConfig
 from util.helper.formatrupiah import format_qty as format_quantity
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
@@ -971,9 +971,7 @@ class _BulkItemDelegate(QStyledItemDelegate):
             Qt.CheckState.Checked,
             Qt.CheckState.Checked.value,
         )
-        next_state = (
-            Qt.CheckState.Unchecked if is_checked else Qt.CheckState.Checked
-        )
+        next_state = Qt.CheckState.Unchecked if is_checked else Qt.CheckState.Checked
         return model.setData(index, next_state, Qt.ItemDataRole.CheckStateRole)
 
     def _paint_sku_cell(
@@ -1409,7 +1407,7 @@ class BulkItemPickerDialog(CustomDialog):
         self.table.setHorizontalHeaderLabels(
             ["Pilih", "SKU", "Nama Barang", "Kategori", "Sisa Stok"]
         )
-        
+
         pilih_header = self.table.horizontalHeaderItem(0)
         if pilih_header is not None:
             pilih_header.setTextAlignment(Qt.AlignmentFlag.AlignCenter)

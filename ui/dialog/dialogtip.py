@@ -456,9 +456,7 @@ class DialogTip(CustomDialog):
 
         self._btn_ambil_kembalian = QPushButton(change_label, self)
         self._btn_ambil_kembalian.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_ambil_kembalian.setIcon(
-            build_svg_icon(_SVG_WALLET, "#34D399", 15)
-        )
+        self._btn_ambil_kembalian.setIcon(build_svg_icon(_SVG_WALLET, "#34D399", 15))
         self._btn_ambil_kembalian.setIconSize(QSize(15, 15))
         self._btn_ambil_kembalian.setStyleSheet(_quick_button_style("#34D399"))
         self._btn_ambil_kembalian.setEnabled(self._change_amount > 0)

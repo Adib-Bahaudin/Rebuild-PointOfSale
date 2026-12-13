@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Optional, cast
+from typing import cast
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import (
@@ -87,9 +87,15 @@ def _normalize_relation_type(raw_type: str) -> RelationType:
 
 def _to_filter_dto(state: RelationFilterState) -> RelationFilterDTO:
     """Mengonversi state filter UI menjadi RelationFilterDTO untuk backend."""
-    status_val = state.status_filter if state.status_filter in _VALID_STATUS_FILTERS else "active"
+    status_val = (
+        state.status_filter
+        if state.status_filter in _VALID_STATUS_FILTERS
+        else "active"
+    )
     billing_val = (
-        state.billing_filter if state.billing_filter in _VALID_BILLING_FILTERS else "all"
+        state.billing_filter
+        if state.billing_filter in _VALID_BILLING_FILTERS
+        else "all"
     )
     sort_val = state.sort_by if state.sort_by in _VALID_SORT_BY else "name_asc"
     return RelationFilterDTO(
@@ -147,7 +153,9 @@ class _InvoiceSelectorDialog(CustomDialog):
     ) -> None:
         super().__init__(parent, titlebar_config=_SELECTOR_TITLEBAR)
         self._invoices = unpaid_invoices
-        entity = "Piutang Pelanggan" if relation_type == "customer" else "Hutang Supplier"
+        entity = (
+            "Piutang Pelanggan" if relation_type == "customer" else "Hutang Supplier"
+        )
         self.setWindowTitle(f"Pilih Nota {entity} - {profile.name}")
         self.setMinimumWidth(460)
         self.content_widget.setStyleSheet(
@@ -372,10 +380,10 @@ class RelasiHelper(QObject):
     def __init__(
         self,
         page: RelationManagementPage,
-        db_path: Optional[str | Path] = None,
-        cashier_name: Optional[str] = None,
+        db_path: str | Path | None = None,
+        cashier_name: str | None = None,
         enable_notifications: bool = True,
-        parent: Optional[QObject] = None,
+        parent: QObject | None = None,
     ) -> None:
         """Menginisialisasi RelasiHelper dan memuat data awal ke halaman relasi.
 
@@ -393,8 +401,8 @@ class RelasiHelper(QObject):
         self.enable_notifications: bool = enable_notifications
         self.backend: RelasiBackend = RelasiBackend(db_path=self.db_path)
 
-        setattr(self.page, "_relasi_helper", self)
-        setattr(self.page, "_relasi_backend", self.backend)
+        self.page._relasi_helper = self
+        self.page._relasi_backend = self.backend
 
         self._connect_signals()
         self.refresh(self.page.get_active_mode())
@@ -436,9 +444,9 @@ class RelasiHelper(QObject):
 
     def refresh(
         self,
-        relation_type: Optional[RelationType] = None,
-        filter_state: Optional[RelationFilterState] = None,
-    ) -> Optional[RelationPageBundleDTO]:
+        relation_type: RelationType | None = None,
+        filter_state: RelationFilterState | None = None,
+    ) -> RelationPageBundleDTO | None:
         """Memuat ulang KPI, daftar relasi terfilter, dan badge untuk mode target.
 
         Args:
@@ -753,7 +761,9 @@ class RelasiHelper(QObject):
             self._report_error("Gagal Memeriksa Status", str(exc))
             return
         except Exception as exc:
-            logger.exception("Gagal memeriksa dampak arsip %s (id=%d)", mode, relation_id)
+            logger.exception(
+                "Gagal memeriksa dampak arsip %s (id=%d)", mode, relation_id
+            )
             self._report_error("Kesalahan Database", str(exc))
             return
 
@@ -787,8 +797,8 @@ class RelasiHelper(QObject):
 
 def bind_relasi_to_backend(
     page: RelationManagementPage,
-    db_path: Optional[str | Path] = None,
-    cashier_name: Optional[str] = None,
+    db_path: str | Path | None = None,
+    cashier_name: str | None = None,
     enable_notifications: bool = True,
 ) -> RelasiHelper:
     """Menghubungkan instance RelationManagementPage dengan RelasiBackend SQLCipher.
@@ -811,10 +821,10 @@ def bind_relasi_to_backend(
 
 
 def create_connected_relasi_page(
-    db_path: Optional[str | Path] = None,
-    cashier_name: Optional[str] = None,
+    db_path: str | Path | None = None,
+    cashier_name: str | None = None,
     enable_notifications: bool = True,
-    parent: Optional[QWidget] = None,
+    parent: QWidget | None = None,
 ) -> RelationManagementPage:
     """Membuat RelationManagementPage baru yang langsung terhubung ke backend relasi.
 
@@ -838,11 +848,11 @@ def create_connected_relasi_page(
 
 
 def create_connected_relasi_window(
-    db_path: Optional[str | Path] = None,
-    cashier_name: Optional[str] = None,
+    db_path: str | Path | None = None,
+    cashier_name: str | None = None,
     enable_notifications: bool = True,
-    icon_config: Optional[TitleBarIconConfig] = None,
-    parent: Optional[QWidget] = None,
+    icon_config: TitleBarIconConfig | None = None,
+    parent: QWidget | None = None,
 ) -> RelationManagementWindow:
     """Membuat jendela mandiri RelationManagementWindow yang terhubung ke backend relasi.
 

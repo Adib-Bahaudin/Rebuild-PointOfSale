@@ -204,8 +204,7 @@ def main() -> int:
         return 1
 
     print(
-        f"\n[BERHASIL] Rilis v{APP_VERSION} selesai dikemas di: "
-        f"{VELOPACK_OUTPUT_DIR}"
+        f"\n[BERHASIL] Rilis v{APP_VERSION} selesai dikemas di: {VELOPACK_OUTPUT_DIR}"
     )
     return 0
 

@@ -36,8 +36,8 @@ def bind_tambah_stok_backend(
     resolved_db = Path(db_path) if db_path is not None else DEFAULT_DB_PATH
     service = TambahStokService(db_path=resolved_db)
     controller = TambahStokController(page=page, service=service, parent=page)
-    setattr(page, "_tambah_stok_controller", controller)
-    setattr(page, "_tambah_stok_service", service)
+    page._tambah_stok_controller = controller
+    page._tambah_stok_service = service
     logger.info("TambahStokController terhubung ke database: %s", resolved_db)
     return controller
 

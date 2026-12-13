@@ -29,7 +29,6 @@ from ui.pengaturan_user import UserRecord
 from util.customdialog import CustomDialog
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
 
-
 NEON_VIOLET = "#A78BFA"
 NEON_CYAN = "#22D3EE"
 NEON_PINK = "#F472B6"
@@ -46,8 +45,7 @@ ROLE_META: dict[str, tuple[str, str]] = {
 
 
 SVG_USER = (
-    '<circle cx="12" cy="8" r="4"/>'
-    '<path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>'
+    '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>'
 )
 SVG_USER_PLUS = (
     '<circle cx="9" cy="8" r="4"/>'
@@ -358,9 +356,7 @@ class DialogTambahEditUser(CustomDialog):
 
         chip_row = QHBoxLayout()
         chip_row.setSpacing(0)
-        mode_chip = QLabel(
-            "MODE EDIT" if self.is_edit_mode else "MODE TAMBAH", header
-        )
+        mode_chip = QLabel("MODE EDIT" if self.is_edit_mode else "MODE TAMBAH", header)
         mode_chip.setObjectName("modeChipEdit" if self.is_edit_mode else "modeChipAdd")
         chip_row.addWidget(mode_chip)
         chip_row.addStretch(1)
@@ -549,9 +545,7 @@ class DialogTambahEditUser(CustomDialog):
         self._submit_button.setMinimumHeight(40)
         self._submit_button.setMinimumWidth(168)
         self._submit_button.setIcon(
-            _svg_icon(
-                SVG_CHECK if self.is_edit_mode else SVG_PLUS, "#FFFFFF", 16, 2.6
-            )
+            _svg_icon(SVG_CHECK if self.is_edit_mode else SVG_PLUS, "#FFFFFF", 16, 2.6)
         )
         self._submit_button.setIconSize(QSize(15, 15))
         self._submit_button.setDefault(True)
@@ -924,9 +918,7 @@ class DialogTambahEditUser(CustomDialog):
         access_key = ""
         if not self.is_edit_mode:
             key_val = (
-                self._key_input.text().strip()
-                if self._key_input is not None
-                else ""
+                self._key_input.text().strip() if self._key_input is not None else ""
             )
             confirm_val = (
                 self._confirm_key_input.text().strip()

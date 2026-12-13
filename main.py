@@ -169,9 +169,7 @@ def main() -> int:
     GlobalScrollBarManager(app)
 
     auto_restore_manager = AutoUpdateBackupManager(db_path=DEFAULT_DB_PATH)
-    auto_restore_result = auto_restore_manager.process_post_update_restore(
-        APP_VERSION
-    )
+    auto_restore_result = auto_restore_manager.process_post_update_restore(APP_VERSION)
     if auto_restore_result is not None and not auto_restore_result.is_success:
         CustomMessageBox.critical(
             None,
@@ -199,6 +197,16 @@ def main() -> int:
     login_page = LoginPage()
     dashboard_window: MainShell | None = None
     active_user_id: int | None = None
+    active_transitions: dict[QWidget, QPropertyAnimation] = {}
+
+    def release_window_transitions(target_win: QWidget) -> None:
+        """Menghentikan dan menghapus entri transisi yang terkait dengan jendela."""
+        for win, anim in list(active_transitions.items()):
+            if win is target_win or anim.targetObject() is target_win:
+                active_transitions.pop(win, None)
+                if anim.state() == QAbstractAnimation.State.Running:
+                    anim.stop()
+                anim.deleteLater()
 
     def animate_window_transition(show_win: QWidget, hide_win: QWidget) -> None:
         """Menjalankan animasi transisi antar jendela tanpa frame kosong.
@@ -210,12 +218,11 @@ def main() -> int:
 
         Jendela sumber hanya disembunyikan (hide) agar cache halaman tetap terjaga.
         """
-        previous_anim = getattr(show_win, "transition_anim", None)
-        if (
-            previous_anim is not None
-            and previous_anim.state() == QAbstractAnimation.State.Running
-        ):
-            previous_anim.stop()
+        previous_anim = active_transitions.pop(show_win, None)
+        if previous_anim is not None:
+            if previous_anim.state() == QAbstractAnimation.State.Running:
+                previous_anim.stop()
+            previous_anim.deleteLater()
 
         hide_win.setWindowOpacity(1.0)
         show_win.setWindowOpacity(1.0)
@@ -232,6 +239,9 @@ def main() -> int:
         fade_out.setEasingCurve(QEasingCurve.Type.InCubic)
 
         def finish_transition() -> None:
+            if active_transitions.get(show_win) is fade_out:
+                active_transitions.pop(show_win, None)
+            fade_out.deleteLater()
             hide_win.hide()
             hide_win.setWindowOpacity(1.0)
             show_win.raise_()
@@ -239,7 +249,7 @@ def main() -> int:
 
         fade_out.finished.connect(finish_transition)
 
-        setattr(show_win, "transition_anim", fade_out)
+        active_transitions[show_win] = fade_out
         fade_out.start()
 
     def on_logout_requested() -> None:
@@ -261,9 +271,7 @@ def main() -> int:
         result = auth_service.authenticate(key)
 
         if result.is_success and result.user_data is not None:
-            logger.info(
-                "Login berhasil untuk user: %s", result.user_data["name"]
-            )
+            logger.info("Login berhasil untuk user: %s", result.user_data["name"])
 
             user_id = int(result.user_data["id"])
             user_name = result.user_data["name"]
@@ -278,7 +286,10 @@ def main() -> int:
                 return
 
             if dashboard_window is not None:
-                dashboard_window.close()
+                old_dashboard = dashboard_window
+                release_window_transitions(old_dashboard)
+                old_dashboard.close()
+                old_dashboard.deleteLater()
 
             active_user_id = user_id
             dashboard_window = MainShell(
@@ -287,7 +298,6 @@ def main() -> int:
             )
             dashboard_window.setWindowIcon(app_icon)
             dashboard_window.logout_requested.connect(on_logout_requested)
-            setattr(app, "active_dashboard_window", dashboard_window)
 
             dashboard_window.register_page(
                 "dashboard",
@@ -348,7 +358,7 @@ def main() -> int:
                         cashier_name=user_name,
                     ),
                 ),
-                title="Pengeluaran",
+                title="Kas Masuk dan Keluar",
             )
             dashboard_window.register_page(
                 "financial_report",

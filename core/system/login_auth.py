@@ -4,12 +4,12 @@ Modul ini menangani logika validasi kunci, pencatatan riwayat login,
 serta implementasi hukuman penguncian sistem global secara bertingkat.
 """
 
-import time
 import hashlib
 import logging
+import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Any
 
 from sqlcipher3 import dbapi2 as sqlite3
 
@@ -29,9 +29,10 @@ class AuthResponse:
         user_data (Optional[Dict[str, Any]]): Data pengguna jika login berhasil.
         locked_until (int): Waktu rilis penguncian dalam format epoch UNIX.
     """
+
     is_success: bool
     message: str
-    user_data: Optional[Dict[str, Any]] = None
+    user_data: dict[str, Any] | None = None
     locked_until: int = 0
 
 
@@ -42,7 +43,7 @@ class LoginAuthService:
         db_path (Path): Lokasi path file database SQLite.
     """
 
-    def __init__(self, db_path: Optional[str | Path] = None) -> None:
+    def __init__(self, db_path: str | Path | None = None) -> None:
         """Inisialisasi instance LoginAuthService.
 
         Args:
@@ -63,7 +64,7 @@ class LoginAuthService:
             foreign_keys=True,
         )
 
-    def _get_settings(self, conn: sqlite3.Connection) -> Dict[str, int]:
+    def _get_settings(self, conn: sqlite3.Connection) -> dict[str, int]:
         """Mengambil konfigurasi sistem dari tabel settings.
 
         Args:
@@ -75,16 +76,13 @@ class LoginAuthService:
         cursor = conn.cursor()
         cursor.execute("SELECT key, value FROM settings")
         rows = cursor.fetchall()
-        
-        settings = {
-            "max_failed_attempts": 5,
-            "base_lockout_seconds": 60
-        }
-        
+
+        settings = {"max_failed_attempts": 5, "base_lockout_seconds": 60}
+
         for row in rows:
             if row["key"] in settings:
                 settings[row["key"]] = int(row["value"])
-                
+
         return settings
 
     def _check_system_lockout(self, conn: sqlite3.Connection) -> AuthResponse:
@@ -94,30 +92,30 @@ class LoginAuthService:
             conn (sqlite3.Connection): Objek koneksi database aktif.
 
         Returns:
-            AuthResponse: Status terkunci jika waktu belum berlalu, 
+            AuthResponse: Status terkunci jika waktu belum berlalu,
             atau status sukses dengan pesan aman jika tidak terkunci.
         """
         cursor = conn.cursor()
         cursor.execute("SELECT locked_until FROM system_lockout WHERE id = 1")
         row = cursor.fetchone()
-        
+
         current_time = int(time.time())
         locked_until = row["locked_until"] if row else 0
-        
+
         if locked_until > current_time:
             remaining_time = locked_until - current_time
-            logger.warning(
-                "Sistem terkunci. Sisa waktu: %d detik", remaining_time
-            )
+            logger.warning("Sistem terkunci. Sisa waktu: %d detik", remaining_time)
             return AuthResponse(
                 is_success=False,
                 message=f"Sistem terkunci sementara. Coba lagi dalam {remaining_time} detik.",
-                locked_until=locked_until
+                locked_until=locked_until,
             )
-            
+
         return AuthResponse(is_success=True, message="Sistem aman.")
 
-    def _verify_key(self, provided_key: str, stored_hash: bytes, stored_salt: bytes) -> bool:
+    def _verify_key(
+        self, provided_key: str, stored_hash: bytes, stored_salt: bytes
+    ) -> bool:
         """Melakukan komputasi hash kriptografi untuk mencocokkan kunci.
 
         Args:
@@ -129,14 +127,13 @@ class LoginAuthService:
             bool: True jika hash cocok, False jika tidak cocok.
         """
         computed_hash = hashlib.pbkdf2_hmac(
-            'sha256',
-            provided_key.encode('utf-8'),
-            stored_salt,
-            100000
+            "sha256", provided_key.encode("utf-8"), stored_salt, 100000
         )
         return computed_hash == stored_hash
 
-    def _log_attempt(self, conn: sqlite3.Connection, user_id: Optional[int], status: str) -> None:
+    def _log_attempt(
+        self, conn: sqlite3.Connection, user_id: int | None, status: str
+    ) -> None:
         """Mencatat aktivitas percobaan login ke dalam database log.
 
         Args:
@@ -146,10 +143,13 @@ class LoginAuthService:
         """
         cursor = conn.cursor()
         current_time = int(time.time())
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT INTO login_logs (user_id, status, created_at)
             VALUES (?, ?, ?)
-        """, (user_id, status, current_time))
+        """,
+            (user_id, status, current_time),
+        )
         conn.commit()
 
     def _reset_lockout(self, conn: sqlite3.Connection) -> None:
@@ -178,33 +178,36 @@ class LoginAuthService:
         settings = self._get_settings(conn)
         current_time = int(time.time())
         cursor = conn.cursor()
-        
+
         cursor.execute("""
             SELECT failed_attempts, lock_count 
             FROM system_lockout 
             WHERE id = 1
         """)
         lock_data = cursor.fetchone()
-        
+
         failed_attempts = (lock_data["failed_attempts"] if lock_data else 0) + 1
         lock_count = lock_data["lock_count"] if lock_data else 0
         locked_until = 0
-        
+
         if failed_attempts >= settings["max_failed_attempts"]:
             lock_count += 1
             multiplier = 2 ** (lock_count - 1)
             penalty_seconds = settings["base_lockout_seconds"] * multiplier
             locked_until = current_time + penalty_seconds
-            failed_attempts = 0 
-            
-        cursor.execute("""
+            failed_attempts = 0
+
+        cursor.execute(
+            """
             UPDATE system_lockout 
             SET failed_attempts = ?, lock_count = ?, locked_until = ?, last_failed_at = ? 
             WHERE id = 1
-        """, (failed_attempts, lock_count, locked_until, current_time))
-        
+        """,
+            (failed_attempts, lock_count, locked_until, current_time),
+        )
+
         conn.commit()
-        
+
         if locked_until > 0:
             remaining_time = locked_until - current_time
             logger.warning(
@@ -214,14 +217,14 @@ class LoginAuthService:
             return AuthResponse(
                 is_success=False,
                 message=f"Kunci salah berturut-turut. Sistem terkunci selama {remaining_time} detik.",
-                locked_until=locked_until
+                locked_until=locked_until,
             )
-            
-        remaining_attempts = settings['max_failed_attempts'] - failed_attempts
+
+        remaining_attempts = settings["max_failed_attempts"] - failed_attempts
         logger.debug("Sisa percobaan login: %d", remaining_attempts)
         return AuthResponse(
             is_success=False,
-            message=f"Kunci tidak valid. Sisa percobaan: {remaining_attempts}"
+            message=f"Kunci tidak valid. Sisa percobaan: {remaining_attempts}",
         )
 
     def authenticate(self, key: str) -> AuthResponse:
@@ -234,7 +237,9 @@ class LoginAuthService:
             AuthResponse: Objek representasi hasil validasi autentikasi.
         """
         if not key or not key.strip():
-            return AuthResponse(is_success=False, message="Kunci akses tidak boleh kosong.")
+            return AuthResponse(
+                is_success=False, message="Kunci akses tidak boleh kosong."
+            )
 
         try:
             with self._get_connection() as conn:
@@ -260,27 +265,31 @@ class LoginAuthService:
                 if authenticated_user:
                     self._reset_lockout(conn)
                     self._log_attempt(conn, authenticated_user["id"], "SUCCESS")
-                    
+
                     authenticated_user.pop("key_hash", None)
                     authenticated_user.pop("key_salt", None)
-                    
+
                     logger.info(
                         "Otorisasi berhasil untuk User ID: %d",
-                        authenticated_user['id'],
+                        authenticated_user["id"],
                     )
                     return AuthResponse(
                         is_success=True,
                         message="Login berhasil.",
-                        user_data=authenticated_user
+                        user_data=authenticated_user,
                     )
                 else:
                     self._log_attempt(conn, None, "FAILED")
                     logger.warning("Upaya otorisasi ditolak. Kunci tidak valid.")
                     return self._process_failed_attempt(conn)
-                    
+
         except sqlite3.Error:
             logger.exception("Kesalahan internal database")
-            return AuthResponse(is_success=False, message="Terjadi kesalahan pada basis data sistem.")
+            return AuthResponse(
+                is_success=False, message="Terjadi kesalahan pada basis data sistem."
+            )
         except Exception:
             logger.exception("Kesalahan sistem tidak terduga")
-            return AuthResponse(is_success=False, message="Terjadi kegagalan proses internal.")
+            return AuthResponse(
+                is_success=False, message="Terjadi kegagalan proses internal."
+            )

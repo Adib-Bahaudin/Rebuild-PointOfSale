@@ -244,7 +244,12 @@ class _ProgressBar(QWidget):
         painter.setBrush(QColor(_C.BORDER))
         painter.drawRoundedRect(rect, radius, radius)
         if self._ratio > 0:
-            fill = QRectF(rect.left(), rect.top(), max(rect.height(), rect.width() * self._ratio), rect.height())
+            fill = QRectF(
+                rect.left(),
+                rect.top(),
+                max(rect.height(), rect.width() * self._ratio),
+                rect.height(),
+            )
             grad = QLinearGradient(fill.topLeft(), fill.topRight())
             grad.setColorAt(0.0, QColor("#22C55E"))
             grad.setColorAt(1.0, QColor(_C.TEAL))
@@ -621,7 +626,9 @@ class DialogBayarHutang(CustomDialog):
         self._submitted_notes: str = ""
 
         if self._read_only:
-            self.setWindowTitle(f"Riwayat Pembayaran - {detail.metadata.invoice_number}")
+            self.setWindowTitle(
+                f"Riwayat Pembayaran - {detail.metadata.invoice_number}"
+            )
             self.setMinimumSize(700, 420)
             self.resize(740, 450)
         else:
@@ -689,13 +696,17 @@ class DialogBayarHutang(CustomDialog):
         footer_layout.setSpacing(8)
 
         cancel_label = "Tutup" if self._read_only else "Batal"
-        cancel_btn = _HoverIconButton(cancel_label, "close", _C.SUBTEXT, "#FFFFFF", self, icon_size=14)
+        cancel_btn = _HoverIconButton(
+            cancel_label, "close", _C.SUBTEXT, "#FFFFFF", self, icon_size=14
+        )
         cancel_btn.setObjectName("CancelButton")
         cancel_btn.setFixedHeight(34)
         cancel_btn.setMinimumWidth(96)
         cancel_btn.clicked.connect(self._on_cancel_clicked)
 
-        self.submit_btn = _HoverIconButton("Simpan Pembayaran", "check", "#FFFFFF", "#FFFFFF", self)
+        self.submit_btn = _HoverIconButton(
+            "Simpan Pembayaran", "check", "#FFFFFF", "#FFFFFF", self
+        )
         self.submit_btn.setObjectName("SubmitButton")
         self.submit_btn.setFixedHeight(34)
         self.submit_btn.setMinimumWidth(170)
@@ -709,7 +720,9 @@ class DialogBayarHutang(CustomDialog):
             self.submit_btn.hide()
         main_layout.addLayout(footer_layout)
 
-    def _make_icon_badge(self, parent: QWidget, icon: str, accent: str, size: int = 24) -> QLabel:
+    def _make_icon_badge(
+        self, parent: QWidget, icon: str, accent: str, size: int = 24
+    ) -> QLabel:
         """Membuat lencana ikon persegi membulat dengan warna aksen.
 
         Args:
@@ -762,7 +775,9 @@ class DialogBayarHutang(CustomDialog):
         row.addLayout(text_col, 1)
         return row
 
-    def _make_stat_tile(self, parent: QWidget, caption: str, value: str, value_name: str) -> QFrame:
+    def _make_stat_tile(
+        self, parent: QWidget, caption: str, value: str, value_name: str
+    ) -> QFrame:
         """Membuat ubin statistik nominal.
 
         Args:
@@ -803,11 +818,15 @@ class DialogBayarHutang(CustomDialog):
         badge.setObjectName("HeaderBadgeRead" if self._read_only else "HeaderBadge")
         badge.setFixedSize(36, 36)
         badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        badge.setPixmap(_svg_pixmap("history" if self._read_only else "wallet", 18, "#FFFFFF", 2.0))
+        badge.setPixmap(
+            _svg_pixmap("history" if self._read_only else "wallet", 18, "#FFFFFF", 2.0)
+        )
 
         title_col = QVBoxLayout()
         title_col.setSpacing(1)
-        caption = QLabel("RIWAYAT PEMBAYARAN" if self._read_only else "PEMBAYARAN HUTANG", card)
+        caption = QLabel(
+            "RIWAYAT PEMBAYARAN" if self._read_only else "PEMBAYARAN HUTANG", card
+        )
         caption.setObjectName("HeaderCaption")
         inv_lbl = QLabel(self.detail.metadata.invoice_number, card)
         inv_lbl.setObjectName("HeaderInvoice")
@@ -832,12 +851,20 @@ class DialogBayarHutang(CustomDialog):
         stats_row = QHBoxLayout()
         stats_row.setSpacing(8)
         stats_row.addWidget(
-            self._make_stat_tile(card, "Total Tagihan", format_rupiah(self.detail.amounts.total), "StatValueTotal"),
+            self._make_stat_tile(
+                card,
+                "Total Tagihan",
+                format_rupiah(self.detail.amounts.total),
+                "StatValueTotal",
+            ),
             1,
         )
         stats_row.addWidget(
             self._make_stat_tile(
-                card, "Sudah Dibayar", format_rupiah(self.detail.payment.amount_paid), "StatValuePaid"
+                card,
+                "Sudah Dibayar",
+                format_rupiah(self.detail.payment.amount_paid),
+                "StatValuePaid",
             ),
             1,
         )
@@ -846,7 +873,9 @@ class DialogBayarHutang(CustomDialog):
                 card,
                 "Sisa Hutang",
                 format_rupiah(self.detail.payment.remaining_amount),
-                "StatValueRemain" if self.detail.payment.remaining_amount > 0 else "StatValuePaid",
+                "StatValueRemain"
+                if self.detail.payment.remaining_amount > 0
+                else "StatValuePaid",
             ),
             1,
         )
@@ -884,9 +913,15 @@ class DialogBayarHutang(CustomDialog):
         layout.setContentsMargins(10, 8, 10, 8)
         layout.setSpacing(5)
 
-        history_title = "Riwayat Pembayaran" if self._read_only else "Riwayat Pembayaran Sebelumnya"
+        history_title = (
+            "Riwayat Pembayaran" if self._read_only else "Riwayat Pembayaran Sebelumnya"
+        )
         header = self._make_section_header(
-            card, "clock", _C.BLUE, history_title, "Daftar cicilan yang sudah tercatat untuk faktur ini"
+            card,
+            "clock",
+            _C.BLUE,
+            history_title,
+            "Daftar cicilan yang sudah tercatat untuk faktur ini",
         )
         count = QLabel(f"{len(self.detail.payments)} pembayaran", card)
         count.setObjectName("CountChip")
@@ -1012,7 +1047,9 @@ class DialogBayarHutang(CustomDialog):
             col_notes.setToolTip(note_text)
             col_notes.setForeground(QColor(_C.TEXT if note_text != "-" else _C.MUTED))
 
-            for col, cell in enumerate((col_no, col_date, col_cashier, col_method, col_amount, col_notes)):
+            for col, cell in enumerate(
+                (col_no, col_date, col_cashier, col_method, col_amount, col_notes)
+            ):
                 cell.setFlags(read_only_flags)
                 table.setItem(idx - 1, col, cell)
             table.setRowHeight(idx - 1, 28)
@@ -1029,7 +1066,11 @@ class DialogBayarHutang(CustomDialog):
         card_layout.setSpacing(6)
         card_layout.addLayout(
             self._make_section_header(
-                card, "coins", _C.GREEN, "Catat Pembayaran Baru", "Isi nominal, pilih metode, lalu simpan"
+                card,
+                "coins",
+                _C.GREEN,
+                "Catat Pembayaran Baru",
+                "Isi nominal, pilih metode, lalu simpan",
             )
         )
 
@@ -1060,7 +1101,9 @@ class DialogBayarHutang(CustomDialog):
         self.nominal_input.textChanged.connect(self._update_preview)
         self.nominal_input.returnPressed.connect(self._on_submit_clicked)
 
-        fill_btn = _HoverIconButton("Pas", "zap", _C.BLUE, "#FFFFFF", nominal_wrap, icon_size=13)
+        fill_btn = _HoverIconButton(
+            "Pas", "zap", _C.BLUE, "#FFFFFF", nominal_wrap, icon_size=13
+        )
         fill_btn.setObjectName("FillButton")
         fill_btn.setFixedHeight(26)
         fill_btn.setToolTip("Isi sesuai sisa hutang")
@@ -1176,18 +1219,22 @@ class DialogBayarHutang(CustomDialog):
         amount = self._parse_nominal()
         remaining = max(0, self.detail.payment.remaining_amount)
         if amount <= 0:
-            self._set_feedback("info", f"Sisa tagihan saat ini: {format_rupiah(remaining)}")
+            self._set_feedback(
+                "info", f"Sisa tagihan saat ini: {format_rupiah(remaining)}"
+            )
             return
 
         if amount >= remaining:
             change = amount - remaining
             self._set_feedback(
-                "paid", f"Status setelah bayar: LUNAS (Kembalian: {format_rupiah(change)})"
+                "paid",
+                f"Status setelah bayar: LUNAS (Kembalian: {format_rupiah(change)})",
             )
         else:
             left = remaining - amount
             self._set_feedback(
-                "partial", f"Status setelah bayar: CICILAN (Sisa hutang: {format_rupiah(left)})"
+                "partial",
+                f"Status setelah bayar: CICILAN (Sisa hutang: {format_rupiah(left)})",
             )
 
     def _on_cancel_clicked(self) -> None:

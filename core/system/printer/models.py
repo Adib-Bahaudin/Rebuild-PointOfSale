@@ -134,9 +134,7 @@ class ReceiptData:
         Returns:
             Instance ReceiptData yang siap diproses oleh formatter nota.
         """
-        receipt_items = tuple(
-            ReceiptItem.from_ui_dict(item) for item in result.items
-        )
+        receipt_items = tuple(ReceiptItem.from_ui_dict(item) for item in result.items)
         return cls(
             invoice_number=result.invoice_number,
             sale_date=result.sale_date,

@@ -96,8 +96,7 @@ _ICON_ALERT = (
     '<path d="M12 9v4"/><path d="M12 17h.01"/>'
 )
 _ICON_ALERT_CIRCLE = (
-    '<circle cx="12" cy="12" r="10"/>'
-    '<path d="M12 8v4"/><path d="M12 16h.01"/>'
+    '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>'
 )
 _ICON_ARCHIVE = (
     '<rect x="2" y="3" width="20" height="5" rx="1"/>'
@@ -105,18 +104,16 @@ _ICON_ARCHIVE = (
     '<path d="M10 12h4"/>'
 )
 _ICON_RESTORE = (
-    '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>'
-    '<path d="M3 3v5h5"/>'
+    '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'
 )
 _ICON_SHIELD = (
     '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6'
-    'a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5'
+    "a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5"
     'a1 1 0 0 1 1 1z"/>'
     '<path d="m9 12 2 2 4-4"/>'
 )
 _ICON_INFO = (
-    '<circle cx="12" cy="12" r="10"/>'
-    '<path d="M12 16v-4"/><path d="M12 8h.01"/>'
+    '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
 )
 _ICON_CHECK = '<path d="M20 6 9 17l-5-5"/>'
 _ICON_CLOSE = '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>'
@@ -208,7 +205,9 @@ def _repolish(widget: QWidget) -> None:
     widget.update()
 
 
-def _make_badge(parent: QWidget, icon: str, start: str, end: str, glow: QColor) -> QLabel:
+def _make_badge(
+    parent: QWidget, icon: str, start: str, end: str, glow: QColor
+) -> QLabel:
     """Membuat badge ikon bergradasi dengan efek glow untuk header.
 
     Args:
@@ -374,10 +373,15 @@ class _ToggleSwitch(QCheckBox):
         painter.setFont(font)
         painter.setPen(QColor(_TEXT) if checked else QColor(_SUBTEXT))
         text_rect = QRectF(
-            self._TRACK_W + self._GAP, 0, self.width() - self._TRACK_W - self._GAP, self.height()
+            self._TRACK_W + self._GAP,
+            0,
+            self.width() - self._TRACK_W - self._GAP,
+            self.height(),
         )
         painter.drawText(
-            text_rect, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.text()
+            text_rect,
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+            self.text(),
         )
         painter.end()
 
@@ -671,7 +675,10 @@ class _LeadingIconPinner(QObject):
         Returns:
             Selalu False agar event tetap diproses normal.
         """
-        if watched is self._host and event.type() in (QEvent.Type.Resize, QEvent.Type.Show):
+        if watched is self._host and event.type() in (
+            QEvent.Type.Resize,
+            QEvent.Type.Show,
+        ):
             self._place()
         return False
 
@@ -809,7 +816,9 @@ class RelationFormDialog(CustomDialog):
         self.address_input.setFixedHeight(76)
         self.address_input.setAcceptRichText(False)
         self.address_input.setTabChangesFocus(True)
-        self.address_input.setPlaceholderText("Alamat lengkap atau catatan lokasi (opsional)")
+        self.address_input.setPlaceholderText(
+            "Alamat lengkap atau catatan lokasi (opsional)"
+        )
 
         form_layout.addWidget(
             self._build_field(card, f"Nama {entity}", True, None, None, self.name_input)
@@ -820,7 +829,9 @@ class RelationFormDialog(CustomDialog):
             )
         )
         form_layout.addWidget(
-            self._build_field(card, "Alamat", False, _ICON_PIN, _PEACH, self.address_input)
+            self._build_field(
+                card, "Alamat", False, _ICON_PIN, _PEACH, self.address_input
+            )
         )
 
         self.active_check = _ToggleSwitch(f"{entity} Berstatus Aktif", _GREEN, card)
@@ -878,7 +889,9 @@ class RelationFormDialog(CustomDialog):
         btn_row.addWidget(save_btn)
         layout.addLayout(btn_row)
 
-        self.name_input.textChanged.connect(lambda _t: self.error_label.setVisible(False))
+        self.name_input.textChanged.connect(
+            lambda _t: self.error_label.setVisible(False)
+        )
         self.name_input.textChanged.connect(self._clear_name_invalid)
         self.name_input.setFocus()
 
@@ -1142,18 +1155,29 @@ class RelationArchiveConfirmDialog(CustomDialog):
             tiles.setSpacing(8)
             tiles.addWidget(
                 self._stat_tile(
-                    warn_card, format_rupiah(impact.outstanding_amount), f"SISA {bill_label.upper()}", _PEACH
+                    warn_card,
+                    format_rupiah(impact.outstanding_amount),
+                    f"SISA {bill_label.upper()}",
+                    _PEACH,
                 ),
                 2,
             )
             tiles.addWidget(
-                self._stat_tile(warn_card, str(impact.unpaid_invoice_count), "NOTA BELUM LUNAS", _YELLOW),
+                self._stat_tile(
+                    warn_card,
+                    str(impact.unpaid_invoice_count),
+                    "NOTA BELUM LUNAS",
+                    _YELLOW,
+                ),
                 1,
             )
             overdue_color = _RED if impact.overdue_invoice_count > 0 else _OVERLAY1
             tiles.addWidget(
                 self._stat_tile(
-                    warn_card, str(impact.overdue_invoice_count), "JATUH TEMPO", overdue_color
+                    warn_card,
+                    str(impact.overdue_invoice_count),
+                    "JATUH TEMPO",
+                    overdue_color,
                 ),
                 1,
             )
@@ -1182,7 +1206,9 @@ class RelationArchiveConfirmDialog(CustomDialog):
             safe_text.setObjectName("safeText")
             safe_text.setWordWrap(True)
             safe_row.addWidget(
-                _icon_label(safe_card, _ICON_SHIELD, _GREEN, 15), 0, Qt.AlignmentFlag.AlignTop
+                _icon_label(safe_card, _ICON_SHIELD, _GREEN, 15),
+                0,
+                Qt.AlignmentFlag.AlignTop,
             )
             safe_row.addWidget(safe_text, 1)
             layout.addWidget(safe_card)

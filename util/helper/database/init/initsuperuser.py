@@ -33,6 +33,16 @@ from database.db_connection import create_sqlite_connection
 logger = logging.getLogger(__name__)
 
 
+def _replace_sys_stream(attribute: str, stream: TextIO | None) -> None:
+    """Mengganti atribut aliran standar pada modul sys.
+
+    Args:
+        attribute: Nama atribut modul sys yang akan diganti, misalnya ``__stdin__``.
+        stream: Objek aliran pengganti, atau None untuk mengosongkan atribut.
+    """
+    setattr(sys, attribute, stream)
+
+
 class SuperUserInitializer:
     """Kelas untuk menangani pembuatan akun super user secara aman.
 
@@ -151,9 +161,7 @@ class SuperUserInitializer:
 
                 conn.commit()
                 print("")
-                print(
-                    f"Super User '{name}' berhasil dibuat dan disimpan dengan aman."
-                )
+                print(f"Super User '{name}' berhasil dibuat dan disimpan dengan aman.")
                 print("=============================================\n")
 
         except sqlite3.Error:
@@ -253,24 +261,24 @@ def run_superuser_cli_process(db_path: str | Path | None = None) -> int:
     con_in: TextIO | None = None
     con_out: TextIO | None = None
     try:
-        con_in = open("CONIN$", "r", encoding="utf-8", errors="replace")
+        con_in = open("CONIN$", encoding="utf-8", errors="replace")
         con_out = open("CONOUT$", "w", encoding="utf-8", errors="replace", buffering=1)
 
         sys.stdin = con_in
         sys.stdout = con_out
         sys.stderr = con_out
-        sys.__stdin__ = con_in
-        sys.__stdout__ = con_out
-        sys.__stderr__ = con_out
+        _replace_sys_stream("__stdin__", con_in)
+        _replace_sys_stream("__stdout__", con_out)
+        _replace_sys_stream("__stderr__", con_out)
 
         return _run_superuser_session(resolved_db_path)
     finally:
         sys.stdin = old_stdin
         sys.stdout = old_stdout
         sys.stderr = old_stderr
-        sys.__stdin__ = old_orig_stdin
-        sys.__stdout__ = old_orig_stdout
-        sys.__stderr__ = old_orig_stderr
+        _replace_sys_stream("__stdin__", old_orig_stdin)
+        _replace_sys_stream("__stdout__", old_orig_stdout)
+        _replace_sys_stream("__stderr__", old_orig_stderr)
 
         if con_in is not None:
             con_in.close()
@@ -296,9 +304,7 @@ def _verify_superuser_created(resolved_db_path: Path) -> str:
         )
     ) as conn:
         cursor = conn.cursor()
-        cursor.execute(
-            "SELECT name FROM users WHERE role = 'SUPERUSER' LIMIT 1"
-        )
+        cursor.execute("SELECT name FROM users WHERE role = 'SUPERUSER' LIMIT 1")
         row = cursor.fetchone()
 
     if not row or not row[0]:
@@ -419,9 +425,7 @@ def run_superuser_in_cmd(db_path: str | Path | None = None) -> None:
 
         verified_username = _verify_superuser_created(resolved_db_path)
         if not verified_username:
-            logger.error(
-                "Verifikasi gagal: Super User tidak ditemukan di basis data."
-            )
+            logger.error("Verifikasi gagal: Super User tidak ditemukan di basis data.")
             sys.exit(1)
 
         logger.info(

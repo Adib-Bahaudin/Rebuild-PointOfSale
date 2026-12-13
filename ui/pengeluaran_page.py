@@ -32,6 +32,7 @@ from PySide6.QtGui import (
     QLinearGradient,
     QPainter,
     QPainterPath,
+    QPaintEvent,
     QPalette,
     QPen,
     QRadialGradient,
@@ -98,7 +99,8 @@ SVG_CLEAR = (
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' "
     "stroke='{color}' stroke-width='1.9' stroke-linecap='round' "
     "stroke-linejoin='round'>"
-    "<path d='M14.500 4.500l5 5-9.500 9.500H7l-3.500-3.500a1.500 1.500 0 0 1 0-2z' fill='{color}' fill-opacity='0.2'/>"
+    "<path d='M14.500 4.500l5 5-9.500 9.500H7l-3.500-3.500a1.500 1.500 0 0 1 0-2z' "
+    "fill='{color}' fill-opacity='0.2'/>"
     "<path d='M9 9.500l5.500 5.500'/>"
     "<path d='M10 19h10'/>"
     "</svg>"
@@ -108,7 +110,8 @@ SVG_DELETE = (
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' "
     "stroke='{color}' stroke-width='1.9' stroke-linecap='round' "
     "stroke-linejoin='round'>"
-    "<path d='M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12' fill='{color}' fill-opacity='0.2'/>"
+    "<path d='M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12' "
+    "fill='{color}' fill-opacity='0.2'/>"
     "<path d='M4 7h16'/>"
     "<path d='M9 7V4.500h6V7'/>"
     "<path d='M10 11v6M14 11v6'/>"
@@ -128,10 +131,12 @@ SVG_CATEGORY = (
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' "
     "stroke='{color}' stroke-width='1.9' stroke-linecap='round' "
     "stroke-linejoin='round'>"
-    "<rect x='3.500' y='3.500' width='7' height='7' rx='2' fill='{color}' fill-opacity='0.2'/>"
+    "<rect x='3.500' y='3.500' width='7' height='7' rx='2' "
+    "fill='{color}' fill-opacity='0.2'/>"
     "<circle cx='17' cy='7' r='3.800'/>"
     "<path d='M7 13.500l4 7H3z'/>"
-    "<rect x='13.500' y='13.500' width='7' height='7' rx='2' fill='{color}' fill-opacity='0.2'/>"
+    "<rect x='13.500' y='13.500' width='7' height='7' rx='2' "
+    "fill='{color}' fill-opacity='0.2'/>"
     "</svg>"
 )
 
@@ -148,7 +153,8 @@ SVG_METHOD = (
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' "
     "stroke='{color}' stroke-width='1.9' stroke-linecap='round' "
     "stroke-linejoin='round'>"
-    "<rect x='2.500' y='5' width='19' height='14' rx='3' fill='{color}' fill-opacity='0.2'/>"
+    "<rect x='2.500' y='5' width='19' height='14' rx='3' "
+    "fill='{color}' fill-opacity='0.2'/>"
     "<path d='M2.500 10h19'/>"
     "<path d='M6 15h4'/>"
     "</svg>"
@@ -213,8 +219,10 @@ SVG_WALLET = (
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' "
     "stroke='{color}' stroke-width='1.9' stroke-linecap='round' "
     "stroke-linejoin='round'>"
-    "<path d='M3 7.500A2.500 2.500 0 0 1 5.500 5H18v3' fill='{color}' fill-opacity='0.2'/>"
-    "<rect x='3' y='8' width='18' height='12' rx='3' fill='{color}' fill-opacity='0.2'/>"
+    "<path d='M3 7.500A2.500 2.500 0 0 1 5.500 5H18v3' "
+    "fill='{color}' fill-opacity='0.2'/>"
+    "<rect x='3' y='8' width='18' height='12' rx='3' "
+    "fill='{color}' fill-opacity='0.2'/>"
     "<path d='M16 14h1.500'/>"
     "</svg>"
 )
@@ -241,7 +249,9 @@ SVG_SPARK = (
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' "
     "stroke='{color}' stroke-width='1.9' stroke-linecap='round' "
     "stroke-linejoin='round'>"
-    "<path d='M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z' fill='{color}' fill-opacity='0.2'/>"
+    "<path d='M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12 "
+    "l6.800-2.200z' "
+    "fill='{color}' fill-opacity='0.2'/>"
     "</svg>"
 )
 
@@ -258,7 +268,8 @@ SVG_CALENDAR = (
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' "
     "stroke='{color}' stroke-width='1.9' stroke-linecap='round' "
     "stroke-linejoin='round'>"
-    "<rect x='3.500' y='5' width='17' height='15.500' rx='3' fill='{color}' fill-opacity='0.2'/>"
+    "<rect x='3.500' y='5' width='17' height='15.500' rx='3' "
+    "fill='{color}' fill-opacity='0.2'/>"
     "<path d='M3.500 10h17M8 3v4M16 3v4'/>"
     "</svg>"
 )
@@ -398,11 +409,21 @@ class NeonComboBox(QComboBox):
     """QComboBox dengan panah chevron yang digambar sendiri."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
+        """Menginisialisasi dropdown dengan tampilan chevron kustom.
+
+        Args:
+            parent: Widget induk opsional.
+        """
         super().__init__(parent)
         self.setView(QListView(self))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
-    def paintEvent(self, event) -> None:
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """Menggambar ulang dropdown dan menambahkan chevron.
+
+        Args:
+            event: Event pengecatan dari Qt.
+        """
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -442,7 +463,12 @@ def _style_calendar(edit: QDateTimeEdit) -> None:
 class NeonDateEdit(QDateEdit):
     """QDateEdit dengan ikon kalender berwarna."""
 
-    def paintEvent(self, event) -> None:
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """Menggambar input tanggal dan ikon kalender kustom.
+
+        Args:
+            event: Event pengecatan dari Qt.
+        """
         super().paintEvent(event)
         _paint_calendar_icon(self)
 
@@ -450,7 +476,12 @@ class NeonDateEdit(QDateEdit):
 class NeonDateTimeEdit(QDateTimeEdit):
     """QDateTimeEdit dengan ikon kalender berwarna."""
 
-    def paintEvent(self, event) -> None:
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """Menggambar input waktu dan ikon kalender kustom.
+
+        Args:
+            event: Event pengecatan dari Qt.
+        """
         super().paintEvent(event)
         _paint_calendar_icon(self)
 
@@ -582,10 +613,7 @@ class NominalInput(QLineEdit):
             text: Teks mentah dari kotak input.
         """
         digits = "".join(char for char in text if char.isdigit())
-        if digits:
-            expected = f"Rp {format_ribuan(int(digits))}"
-        else:
-            expected = ""
+        expected = f"Rp {format_ribuan(int(digits))}" if digits else ""
 
         if text == expected:
             return
@@ -662,7 +690,7 @@ class ExpenseTableModel(QAbstractTableModel):
         self._sort_order: Qt.SortOrder = Qt.SortOrder.AscendingOrder
 
     def rowCount(
-        self, parent: QModelIndex | QPersistentModelIndex = QModelIndex()
+        self, parent: QModelIndex | QPersistentModelIndex | None = None
     ) -> int:
         """Mengembalikan jumlah baris data dalam model.
 
@@ -675,7 +703,7 @@ class ExpenseTableModel(QAbstractTableModel):
         return len(self._rows)
 
     def columnCount(
-        self, parent: QModelIndex | QPersistentModelIndex = QModelIndex()
+        self, parent: QModelIndex | QPersistentModelIndex | None = None
     ) -> int:
         """Mengembalikan jumlah kolom tabel.
 
@@ -842,6 +870,14 @@ class ExpenseTableModel(QAbstractTableModel):
         self._sort_order = order
 
         def sort_key(row: ExpenseRow) -> str | int:
+            """Mengambil nilai mentah baris untuk pengurutan kolom.
+
+            Args:
+                row: Baris pengeluaran yang akan diurutkan.
+
+            Returns:
+                Nilai kolom yang sesuai dengan tipe datanya.
+            """
             if column == self.COL_DATE:
                 return row["transaction_date"]
             if column == self.COL_AMOUNT:
@@ -1225,6 +1261,7 @@ class ExpenseSummaryCards(QWidget):
             parent: Widget induk opsional.
         """
         super().__init__(parent)
+        self.setObjectName("PengeluaranSummaryCards")
         self.card_total = ExpenseSummaryCard(
             "Total Pengeluaran", SVG_WALLET, self, C_VIOLET, C_BLUE
         )
@@ -1330,11 +1367,27 @@ class ExpenseFormWidget(QWidget):
         card_layout.addWidget(self.scroll_area, 1)
 
         def add_field(text: str, svg: str, color: str, widget: QWidget) -> None:
+            """Menambahkan label ikon dan kontrol ke dalam form.
+
+            Args:
+                text: Teks label field.
+                svg: Ikon SVG untuk label.
+                color: Warna ikon.
+                widget: Kontrol input yang ditambahkan.
+            """
             fields.addSpacing(3)
             fields.addLayout(_field_header(text, svg, color, form_frame))
             fields.addWidget(widget)
 
         def add_error(name: str) -> QLabel:
+            """Membuat label pesan validasi tersembunyi.
+
+            Args:
+                name: Nama objek untuk label error.
+
+            Returns:
+                Label error yang telah ditambahkan ke form.
+            """
             label = QLabel(form_frame)
             label.setObjectName(name)
             label.setWordWrap(True)
@@ -1798,7 +1851,7 @@ class ExpenseFilterWidget(QFrame):
     """Panel filter riwayat pengeluaran dengan tanggal, kategori, dan pencarian.
 
     Signals:
-        filter_changed: Dipancarkan saat parameter filter berubah, membawa ExpenseFilter.
+        filter_changed: Dipancarkan saat filter berubah dengan data ExpenseFilter.
     """
 
     filter_changed = Signal(object)
@@ -1841,6 +1894,16 @@ class ExpenseFilterWidget(QFrame):
             color: str,
             widget: QWidget,
         ) -> None:
+            """Menambahkan label dan input ke posisi grid filter.
+
+            Args:
+                row: Baris logis filter.
+                column: Kolom logis filter.
+                text: Teks label field.
+                svg: Ikon SVG untuk label.
+                color: Warna ikon.
+                widget: Kontrol input yang ditambahkan.
+            """
             grid.addLayout(
                 _field_header(text, svg, color, filter_frame), row * 2, column
             )
@@ -2002,10 +2065,7 @@ class ExpenseFilterWidget(QFrame):
 
         status_data = self.status_combo.currentData()
         is_void: int | None
-        if status_data is None:
-            is_void = None
-        else:
-            is_void = int(status_data)
+        is_void = None if status_data is None else int(status_data)
 
         return ExpenseFilter(
             date_from=self.date_from_edit.date().toString("yyyy-MM-dd"),
@@ -2141,6 +2201,7 @@ class PengeluaranPage(QWidget):
         self.splitter.addWidget(self.form)
 
         self.right_panel = QWidget(self)
+        self.right_panel.setObjectName("PengeluaranRightPanel")
         right_layout = QVBoxLayout(self.right_panel)
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.setSpacing(10)
@@ -2153,6 +2214,14 @@ class PengeluaranPage(QWidget):
         history_title = QLabel("Riwayat Pengeluaran", self.right_panel)
         history_title.setObjectName("SectionTitle")
         history_header.addWidget(history_title)
+        self.filter_status_label = QLabel(self.right_panel)
+        self.filter_status_label.setObjectName("HintLabel")
+        self.filter_status_label.setSizePolicy(
+            QSizePolicy.Policy.Maximum,
+            QSizePolicy.Policy.Fixed,
+        )
+        self.filter_status_label.setVisible(False)
+        history_header.addWidget(self.filter_status_label)
         history_header.addStretch(1)
         self.void_btn = QPushButton("Batalkan Transaksi", self)
         self.void_btn.setObjectName("VoidButton")
@@ -2257,6 +2326,10 @@ class PengeluaranPage(QWidget):
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
                     stop:0 #17123A, stop:0.45 #0E1022, stop:1 #0B1A2C);
             }
+            QWidget#PengeluaranRightPanel, QWidget#PengeluaranSummaryCards,
+            QWidget#ExpenseFormWidget {
+                background: transparent;
+            }
             QLabel#PageTitle {
                 color: #FFFFFF;
                 font-size: 22px;
@@ -2273,6 +2346,15 @@ class PengeluaranPage(QWidget):
                 font-size: 15px;
                 font-weight: 700;
                 background: transparent;
+            }
+            QLabel#HintLabel {
+                color: #A5B4FC;
+                background-color: rgba(99, 102, 241, 0.12);
+                border: 1px solid rgba(99, 102, 241, 0.35);
+                border-radius: 8px;
+                padding: 3px 10px;
+                font-size: 11px;
+                font-weight: 600;
             }
             QPushButton#AddIncomeButton {
                 background-color: rgba(52, 211, 153, 0.12);
@@ -2558,6 +2640,20 @@ class PengeluaranPage(QWidget):
         """
         self.table_model.set_rows(rows)
         self._update_empty_state()
+        self._update_filter_status()
+
+    def _update_filter_status(self) -> None:
+        """Memperbarui label periode filter dan jumlah transaksi.
+
+        Jumlah dihitung dari baris yang sedang tampil pada tabel.
+        """
+        filter_data = self.get_filter()
+        count = self.table_model.rowCount()
+        self.filter_status_label.setText(
+            f"{filter_data['date_from']} s/d {filter_data['date_to']} "
+            f"• {count} transaksi"
+        )
+        self.filter_status_label.setVisible(True)
 
     def set_summary(self, summary: ExpenseSummary) -> None:
         """Memperbarui nilai kartu ringkasan statistik.

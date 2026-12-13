@@ -4,9 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Optional
-
-from config import get_asset_path
 
 from PySide6.QtCore import (
     Property,
@@ -29,6 +26,7 @@ from PySide6.QtGui import (
     QPixmap,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -36,8 +34,9 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QVBoxLayout,
     QWidget,
-    QApplication,
 )
+
+from config import get_asset_path
 
 
 @dataclass(frozen=True)
@@ -70,7 +69,7 @@ class TitleBarIconConfig:
     close: ButtonIconPaths
 
     @classmethod
-    def from_dict(cls, config_dict: Dict[str, Dict[str, str]]) -> "TitleBarIconConfig":
+    def from_dict(cls, config_dict: dict[str, dict[str, str]]) -> TitleBarIconConfig:
         """Membuat instance TitleBarIconConfig dari dictionary konfigurasi.
 
         Args:
@@ -103,7 +102,7 @@ class TitleBarIconConfig:
         )
 
 
-ICON_PATHS: Dict[str, Dict[str, str]] = {
+ICON_PATHS: dict[str, dict[str, str]] = {
     "minimize": {
         "normal": "assets/icons/minimize.svg",
         "hover": "assets/icons/minimize_hover.svg",
@@ -137,7 +136,7 @@ class TitleBarButton(QPushButton):
     def __init__(
         self,
         icon_paths: ButtonIconPaths,
-        parent: Optional[QWidget] = None,
+        parent: QWidget | None = None,
         button_size: QSize = QSize(46, 36),
         icon_size: QSize = QSize(16, 16),
         hover_bg_color: str = "rgba(255, 255, 255, 0.08)",
@@ -382,7 +381,7 @@ class CustomTitleBar(QWidget):
         super().__init__(parent_window)
         self._parent_window: QWidget = parent_window
         self._icon_config: TitleBarIconConfig = icon_config
-        self._drag_offset: Optional[QPoint] = None
+        self._drag_offset: QPoint | None = None
         self._is_maximized_state: bool = False
         self._page_title: str = page_title or self.DEFAULT_PAGE_TITLE
 
@@ -673,7 +672,7 @@ class FramelessMainWindow(QMainWindow):
         self,
         icon_config: TitleBarIconConfig,
         page_title: str = "",
-        parent: Optional[QWidget] = None,
+        parent: QWidget | None = None,
     ) -> None:
         """Menginisialisasi jendela utama frameless beserta tata letak kontainer.
 

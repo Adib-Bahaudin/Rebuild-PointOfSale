@@ -7,18 +7,18 @@ dengan password superuser, serta pemulihan (restore) secara atomik lintas mesin.
 
 from __future__ import annotations
 
-from contextlib import closing
-from dataclasses import dataclass
-from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
 import logging
 import os
-from pathlib import Path
 import secrets
 import sqlite3
 import tempfile
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Final
 
 from sqlcipher3 import dbapi2 as sqlcipher
@@ -467,9 +467,7 @@ class DatabaseBackupService:
         rollback_created = False
 
         effective_vault = (
-            vault_path.resolve()
-            if vault_path is not None
-            else VAULT_KEY_PATH.resolve()
+            vault_path.resolve() if vault_path is not None else VAULT_KEY_PATH.resolve()
         )
         vault_rollback_path: Path | None = None
 
@@ -516,10 +514,7 @@ class DatabaseBackupService:
                 if not _verify_integrity(verify_conn):
                     staging_path.unlink(missing_ok=True)
                     _remove_wal_sidekicks(staging_path)
-                    if (
-                        vault_rollback_path is not None
-                        and vault_rollback_path.exists()
-                    ):
+                    if vault_rollback_path is not None and vault_rollback_path.exists():
                         os.replace(vault_rollback_path, effective_vault)
                     return BackupRestoreResult(
                         is_success=False,
@@ -545,7 +540,11 @@ class DatabaseBackupService:
                 target_path=self.db_path,
             )
         except PermissionError:
-            if rollback_created and rollback_path.exists() and not self.db_path.exists():
+            if (
+                rollback_created
+                and rollback_path.exists()
+                and not self.db_path.exists()
+            ):
                 os.replace(rollback_path, self.db_path)
             if vault_rollback_path is not None and vault_rollback_path.exists():
                 os.replace(vault_rollback_path, effective_vault)
@@ -557,7 +556,11 @@ class DatabaseBackupService:
                 message="Database sedang digunakan. Tutup semua transaksi aktif lalu coba lagi.",
             )
         except (RuntimeError, OSError, sqlcipher.Error) as exc:
-            if rollback_created and rollback_path.exists() and not self.db_path.exists():
+            if (
+                rollback_created
+                and rollback_path.exists()
+                and not self.db_path.exists()
+            ):
                 os.replace(rollback_path, self.db_path)
             if vault_rollback_path is not None and vault_rollback_path.exists():
                 os.replace(vault_rollback_path, effective_vault)
@@ -829,7 +832,7 @@ class AutoUpdateBackupManager:
                     "backup_path": str(self.backup_path),
                     "from_version": current_version.strip(),
                     "target_version": target_version.strip(),
-                    "created_at": datetime.now(timezone.utc).isoformat(),
+                    "created_at": datetime.now(UTC).isoformat(),
                 },
             )
         except OSError as exc:
@@ -922,7 +925,9 @@ class AutoUpdateBackupManager:
                 target_path=backup_file,
             )
 
-        version_changed = bool(from_version and current_ver and current_ver != from_version)
+        version_changed = bool(
+            from_version and current_ver and current_ver != from_version
+        )
         matched_target = bool(target_version and current_ver == target_version)
         update_succeeded = version_changed or (matched_target and not from_version)
 

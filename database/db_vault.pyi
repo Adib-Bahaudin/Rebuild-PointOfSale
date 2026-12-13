@@ -6,7 +6,6 @@ from pathlib import Path
 
 from sqlcipher3 import dbapi2 as sqlcipher
 
-
 def has_vault_key(vault_path: Path | None = None) -> bool:
     """Memeriksa apakah file brankas kunci lokal sudah tersedia di disk.
 
@@ -16,7 +15,6 @@ def has_vault_key(vault_path: Path | None = None) -> bool:
     Returns:
         True jika file brankas ada dan merupakan file valid, False jika belum.
     """
-
 
 def open_encrypted_connection(
     db_path: Path,
@@ -35,7 +33,6 @@ def open_encrypted_connection(
     Returns:
         Objek koneksi database terenkripsi yang telah terverifikasi.
     """
-
 
 def export_connection_to_local_db(
     source_conn: sqlcipher.Connection,

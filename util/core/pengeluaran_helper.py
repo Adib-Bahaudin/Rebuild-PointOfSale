@@ -154,9 +154,7 @@ class PengeluaranHelper(QObject):
             refreshed = self.repository.load_page_data(self.page.get_filter())
             self._apply_page_data(refreshed)
 
-            success_msg = (
-                f"Pengeluaran '{saved_row['description']}' berhasil disimpan."
-            )
+            success_msg = f"Pengeluaran '{saved_row['description']}' berhasil disimpan."
             self.page.show_success(success_msg)
             if self.enable_notifications:
                 show_toast(

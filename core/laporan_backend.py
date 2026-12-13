@@ -7,16 +7,16 @@ serta ekspor laporan ke format PDF dan Excel (.xlsx).
 
 from __future__ import annotations
 
-from contextlib import closing
-from dataclasses import dataclass
-from datetime import date, datetime, timedelta
 import html
 import importlib
 import logging
-from pathlib import Path
-from typing import Any, Optional
 import xml.sax.saxutils as xml_utils
 import zipfile
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
 
 from PySide6.QtCore import QMarginsF, QObject, Signal
 from PySide6.QtGui import QPageLayout, QPageSize, QTextDocument
@@ -24,6 +24,7 @@ from PySide6.QtPrintSupport import QPrinter
 from sqlcipher3 import dbapi2 as sqlite3
 
 from config import DEFAULT_DB_PATH
+from database.db_connection import create_sqlite_connection
 from ui.laporan_penjualan import (
     ServiceComparisonData,
     SummaryReportData,
@@ -32,7 +33,6 @@ from ui.laporan_penjualan import (
     format_quantity,
     format_rupiah,
 )
-from database.db_connection import create_sqlite_connection
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +127,7 @@ class LaporanRepository:
         "UPPER(COALESCE(s.status, 'COMPLETED')) NOT IN ('CANCELLED', 'VOID')"
     )
 
-    def __init__(self, db_path: Optional[str | Path] = None) -> None:
+    def __init__(self, db_path: str | Path | None = None) -> None:
         """Menginisialisasi repositori dengan lokasi file database target.
 
         Args:
@@ -538,19 +538,23 @@ class LaporanExporter:
             f"{_format_short_date_id(snapshot.date_range.end_date)}"
         )
 
-        top_rows = "".join(
-            f"""
+        top_rows = (
+            "".join(
+                f"""
             <tr>
                 <td>{html.escape(item.nama_item)}</td>
                 <td style="text-align:right;">{html.escape(format_quantity(item.total_qty, item.satuan_dasar))}</td>
                 <td style="text-align:right;">{html.escape(format_rupiah(item.total_omzet))}</td>
             </tr>
             """
-            for item in snapshot.top_items
-        ) or '<tr><td colspan="3" style="text-align:center;color:#64748B;">Tidak ada data item</td></tr>'
+                for item in snapshot.top_items
+            )
+            or '<tr><td colspan="3" style="text-align:center;color:#64748B;">Tidak ada data item</td></tr>'
+        )
 
-        svc_rows = "".join(
-            f"""
+        svc_rows = (
+            "".join(
+                f"""
             <tr>
                 <td>{html.escape(svc.nama_jasa)}</td>
                 <td style="text-align:right;">{html.escape(format_rupiah(svc.pendapatan_periode_ini))}</td>
@@ -558,19 +562,24 @@ class LaporanExporter:
                 <td style="text-align:right;">{svc.persen_perubahan:+.0f}%</td>
             </tr>
             """
-            for svc in snapshot.service_comparisons
-        ) or '<tr><td colspan="4" style="text-align:center;color:#64748B;">Tidak ada data jasa</td></tr>'
+                for svc in snapshot.service_comparisons
+            )
+            or '<tr><td colspan="4" style="text-align:center;color:#64748B;">Tidak ada data jasa</td></tr>'
+        )
 
-        trend_rows = "".join(
-            f"""
+        trend_rows = (
+            "".join(
+                f"""
             <tr>
                 <td>{html.escape(pt.label_periode)}</td>
                 <td style="text-align:right;">{html.escape(format_rupiah(pt.pendapatan))}</td>
                 <td style="text-align:right;">{html.escape(format_rupiah(pt.laba_kotor))}</td>
             </tr>
             """
-            for pt in snapshot.trend_points
-        ) or '<tr><td colspan="3" style="text-align:center;color:#64748B;">Tidak ada data tren</td></tr>'
+                for pt in snapshot.trend_points
+            )
+            or '<tr><td colspan="3" style="text-align:center;color:#64748B;">Tidak ada data tren</td></tr>'
+        )
 
         return f"""
         <html>
@@ -650,40 +659,58 @@ class LaporanExporter:
             ["Total Penjualan", round(snapshot.summary.total_penjualan)],
             ["HPP (FIFO)", round(snapshot.summary.hpp_fifo)],
             ["Laba Kotor", round(snapshot.summary.laba_kotor)],
-            ["Nilai Item dalam Stok (FIFO Real-time)", round(snapshot.summary.nilai_stok_realtime)],
+            [
+                "Nilai Item dalam Stok (FIFO Real-time)",
+                round(snapshot.summary.nilai_stok_realtime),
+            ],
             [],
             ["ITEM PALING LARIS", "Qty Terjual", "Satuan", "Total Omzet (Rp)"],
         ]
         for item in snapshot.top_items:
-            rows.append([
-                item.nama_item,
-                item.total_qty,
-                item.satuan_dasar,
-                round(item.total_omzet),
-            ])
+            rows.append(
+                [
+                    item.nama_item,
+                    item.total_qty,
+                    item.satuan_dasar,
+                    round(item.total_omzet),
+                ]
+            )
 
-        rows.extend([
-            [],
-            ["PENDAPATAN JASA (PoP)", "Periode Ini (Rp)", "Periode Lalu (Rp)", "Perubahan (%)"],
-        ])
+        rows.extend(
+            [
+                [],
+                [
+                    "PENDAPATAN JASA (PoP)",
+                    "Periode Ini (Rp)",
+                    "Periode Lalu (Rp)",
+                    "Perubahan (%)",
+                ],
+            ]
+        )
         for svc in snapshot.service_comparisons:
-            rows.append([
-                svc.nama_jasa,
-                round(svc.pendapatan_periode_ini),
-                round(svc.pendapatan_periode_lalu),
-                round(svc.persen_perubahan, 1),
-            ])
+            rows.append(
+                [
+                    svc.nama_jasa,
+                    round(svc.pendapatan_periode_ini),
+                    round(svc.pendapatan_periode_lalu),
+                    round(svc.persen_perubahan, 1),
+                ]
+            )
 
-        rows.extend([
-            [],
-            ["TREN PENDAPATAN VS LABA KOTOR", "Pendapatan (Rp)", "Laba Kotor (Rp)"],
-        ])
+        rows.extend(
+            [
+                [],
+                ["TREN PENDAPATAN VS LABA KOTOR", "Pendapatan (Rp)", "Laba Kotor (Rp)"],
+            ]
+        )
         for pt in snapshot.trend_points:
-            rows.append([
-                pt.label_periode,
-                round(pt.pendapatan),
-                round(pt.laba_kotor),
-            ])
+            rows.append(
+                [
+                    pt.label_periode,
+                    round(pt.pendapatan),
+                    round(pt.laba_kotor),
+                ]
+            )
         return rows
 
     def _write_with_openpyxl(
@@ -725,7 +752,7 @@ class LaporanExporter:
         sheet_xml = (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            f'<sheetData>{"".join(sheet_rows_xml)}</sheetData>'
+            f"<sheetData>{''.join(sheet_rows_xml)}</sheetData>"
             "</worksheet>"
         )
         workbook_xml = (
@@ -797,8 +824,8 @@ class LaporanBackend(QObject):
 
     def __init__(
         self,
-        db_path: Optional[str | Path] = None,
-        parent: Optional[QObject] = None,
+        db_path: str | Path | None = None,
+        parent: QObject | None = None,
     ) -> None:
         """Menginisialisasi layanan backend laporan penjualan dan FIFO.
 
@@ -810,13 +837,13 @@ class LaporanBackend(QObject):
         self.db_path: Path = Path(db_path) if db_path is not None else DEFAULT_DB_PATH
         self._repository = LaporanRepository(self.db_path)
         self._exporter = LaporanExporter()
-        self._last_snapshot: Optional[LaporanSnapshot] = None
+        self._last_snapshot: LaporanSnapshot | None = None
 
     @staticmethod
     def resolve_date_range(
         preset_key: str,
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
     ) -> LaporanDateRange:
         """Menghitung rentang tanggal periode aktif dan pembanding berdurasi setara.
 
@@ -857,9 +884,9 @@ class LaporanBackend(QObject):
     def load_report(
         self,
         preset_key: str = "7d",
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
-    ) -> Optional[LaporanSnapshot]:
+        start_date: date | None = None,
+        end_date: date | None = None,
+    ) -> LaporanSnapshot | None:
         """Memuat snapshot laporan dari database sesuai filter periode yang dipilih.
 
         Args:
@@ -893,7 +920,7 @@ class LaporanBackend(QObject):
         self.report_loaded.emit(snapshot)
         return snapshot
 
-    def export_report(self, export_format: str, output_path: Path) -> Optional[Path]:
+    def export_report(self, export_format: str, output_path: Path) -> Path | None:
         """Mengekspor snapshot laporan terakhir ke berkas PDF atau Excel.
 
         Args:
@@ -915,7 +942,9 @@ class LaporanBackend(QObject):
             if fmt == "pdf":
                 saved_path = self._exporter.export_pdf(output_path, self._last_snapshot)
             elif fmt == "excel":
-                saved_path = self._exporter.export_excel(output_path, self._last_snapshot)
+                saved_path = self._exporter.export_excel(
+                    output_path, self._last_snapshot
+                )
             else:
                 self.error_occurred.emit(
                     "Format Tidak Didukung",

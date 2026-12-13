@@ -5,7 +5,15 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from PySide6.QtCore import QByteArray, QPointF, QRectF, QSize, Qt, QTemporaryDir
+from PySide6.QtCore import (
+    QByteArray,
+    QPoint,
+    QPointF,
+    QRectF,
+    QSize,
+    Qt,
+    QTemporaryDir,
+)
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -117,8 +125,7 @@ _qss_icon_dir: QTemporaryDir | None = None
 
 
 def _qss_icon(name: str, color: str) -> str:
-    """
-    Menulis ikon SVG ke folder sementara dan mengembalikan path-nya.
+    """Menulis ikon SVG ke folder sementara dan mengembalikan path-nya.
     Diperlukan karena properti `image` pada stylesheet Qt hanya menerima file.
     """
     global _qss_icon_dir
@@ -215,7 +222,7 @@ class _CustomTitleBar(QFrame):
         """Menginisialisasi title bar kustom untuk CustomInputDialog."""
         super().__init__(dialog)
         self._dialog = dialog
-        self._drag_offset = None
+        self._drag_offset: QPoint | None = None
 
         self.setObjectName("CustomTitleBar")
         self.setFixedHeight(height)
@@ -235,6 +242,7 @@ class _CustomTitleBar(QFrame):
         self._title_label.setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
         button_height = min(30, height - 6)
+        self._close_btn: QPushButton
         if close_icon_paths is not None:
             self._close_btn = TitleBarButton(
                 icon_paths=close_icon_paths,
@@ -252,7 +260,9 @@ class _CustomTitleBar(QFrame):
             self._close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             if not close_symbol:
                 color = QColor(close_btn_text_color).name()
-                self._close_btn.setIcon(QIcon(_svg_pixmap(_line_svg("close", color), 14)))
+                self._close_btn.setIcon(
+                    QIcon(_svg_pixmap(_line_svg("close", color), 14))
+                )
                 self._close_btn.setIconSize(QSize(14, 14))
 
         self._close_btn.clicked.connect(self._dialog.reject)
@@ -318,7 +328,8 @@ class _CustomTitleBar(QFrame):
         """Memulai proses geser jendela saat tombol kiri mouse ditekan pada title bar."""
         if event.button() == Qt.MouseButton.LeftButton:
             self._drag_offset = (
-                event.globalPosition().toPoint() - self._dialog.frameGeometry().topLeft()
+                event.globalPosition().toPoint()
+                - self._dialog.frameGeometry().topLeft()
             )
             event.accept()
             return
@@ -341,8 +352,7 @@ class _CustomTitleBar(QFrame):
 
 
 class CustomInputDialog(QDialog):
-    """
-    Pengganti drop-in QInputDialog (PySide6) dengan title bar dan tombol close kustom.
+    """Pengganti drop-in QInputDialog (PySide6) dengan title bar dan tombol close kustom.
     Signature pemanggilan dan return value sama persis dengan QInputDialog.
     """
 
@@ -766,7 +776,9 @@ class CustomInputDialog(QDialog):
         ok_button = button_box.button(QDialogButtonBox.StandardButton.Ok)
         if ok_button is not None:
             ok_button.setObjectName("InputOkButton")
-            ok_button.setIcon(QIcon(_svg_pixmap(_line_svg("check", "#11111B", 3.2), 14)))
+            ok_button.setIcon(
+                QIcon(_svg_pixmap(_line_svg("check", "#11111B", 3.2), 14))
+            )
 
         cancel_button = button_box.button(QDialogButtonBox.StandardButton.Cancel)
         if cancel_button is not None:

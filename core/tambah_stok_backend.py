@@ -8,19 +8,21 @@ serta dialog pendukung.
 
 from __future__ import annotations
 
+from typing import Generator
+import csv
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
-import csv
 from datetime import datetime
-import logging
 from pathlib import Path
-from sqlcipher3 import dbapi2 as sqlite3
 from typing import Any, TypedDict
 
 from PySide6.QtCore import QDate, QObject
 from PySide6.QtWidgets import QDialog, QFileDialog
+from sqlcipher3 import dbapi2 as sqlite3
 
 from config import DEFAULT_DB_PATH
+from database.db_connection import create_sqlite_connection
 from ui.dialog.dialogbayarsupplier import PurchasePaymentDialog
 from ui.dialog.dialogdetailpembelian import PurchaseDetailDialog
 from ui.dialog.dialogedithargajual import EditSellingPriceDialog
@@ -37,7 +39,6 @@ from ui.tambahstok import (
     SupplierOption,
     TambahStokPage,
 )
-from database.db_connection import create_sqlite_connection
 from util.helper.file_dialog_helper import get_default_downloads_dir
 from util.helper.formatrupiah import (
     format_rupiah,
@@ -196,7 +197,7 @@ class CsvImportSummary(TypedDict):
     """Struktur hasil pembacaan file CSV kulakan untuk dimasukkan ke keranjang.
 
     Attributes:
-        matched_rows: Daftar pasangan item katalog, qty, unit_id opsional, dan unit_cost opsional.
+        matched_rows: Daftar pasangan item katalog, qty, unit_id, unit_cost opsional.
         skipped_reasons: Daftar pesan singkat baris yang gagal dicocokkan.
     """
 
@@ -217,7 +218,9 @@ class TambahStokService:
         Args:
             db_path: Path file database SQLite. Default menggunakan DEFAULT_DB_PATH.
         """
-        self.db_path: Path = Path(db_path) if db_path is not None else Path(DEFAULT_DB_PATH)
+        self.db_path: Path = (
+            Path(db_path) if db_path is not None else Path(DEFAULT_DB_PATH)
+        )
 
     def _connect(self) -> sqlite3.Connection:
         """Membuka koneksi SQLite dengan dukungan row_factory, foreign key, dan WAL.
@@ -234,7 +237,7 @@ class TambahStokService:
         )
 
     @contextmanager
-    def _atomic_write(self) -> Iterator[sqlite3.Connection]:
+    def _atomic_write(self) -> Generator[sqlite3.Connection, None, None]:
         """Menyediakan konteks transaksi tulis atomik dengan penguncian IMMEDIATE.
 
         Yields:
@@ -252,7 +255,9 @@ class TambahStokService:
         except Exception:
             if conn.in_transaction:
                 conn.execute("ROLLBACK;")
-                logger.warning("Transaksi write database di-rollback karena terjadi galat")
+                logger.warning(
+                    "Transaksi write database di-rollback karena terjadi galat"
+                )
             raise
         finally:
             conn.close()
@@ -328,12 +333,12 @@ class TambahStokService:
 
         logger.info(
             "DB INSERT suppliers: id=%s, name='%s', phone='%s'",
-            int(supplier_id),
+            supplier_id,
             clean_name,
             clean_phone,
         )
         return {
-            "id": int(supplier_id),
+            "id": supplier_id,
             "name": clean_name,
             "phone": clean_phone,
         }
@@ -375,7 +380,7 @@ class TambahStokService:
         return f"{prefix}{max_sequence + 1:03d}"
 
     def get_catalog_items(self) -> list[CatalogItemData]:
-        """Mengambil katalog barang aktif lengkap dengan stok FIFO dan harga beli terakhir.
+        """Mengambil katalog aktif lengkap dengan stok FIFO dan harga beli terakhir.
 
         Returns:
             Daftar CatalogItemData siap digunakan oleh pencarian cepat dan grid.
@@ -542,7 +547,8 @@ class TambahStokService:
         existing = conn.execute(sql, params).fetchone()
         if existing is not None:
             raise ValueError(
-                f"Nomor faktur '{invoice_number}' sudah digunakan pada supplier yang sama."
+                f"Nomor faktur '{invoice_number}' sudah digunakan pada supplier "
+                "yang sama."
             )
 
     def _validate_and_normalize_lines(
@@ -567,8 +573,8 @@ class TambahStokService:
 
         normalized_lines: list[PurchaseLinePayload] = []
         for idx, line in enumerate(details, start=1):
-            item_id = int(line["item_id"])
-            item_unit_id = int(line["item_unit_id"])
+            item_id = line["item_id"]
+            item_unit_id = line["item_unit_id"]
             quantity = float(line["quantity"])
             unit_cost = float(line["unit_cost"])
 
@@ -616,20 +622,21 @@ class TambahStokService:
         payload: PurchasePayload,
         draft_purchase_id: int | None = None,
     ) -> PurchaseSaveResult:
-        """Menyimpan nota kulakan final secara atomik beserta lapisan stok FIFO dan pembayaran.
+        """Menyimpan nota kulakan final secara atomik beserta layer FIFO dan pembayaran.
 
         Metode ini menjalankan satu transaksi BEGIN IMMEDIATE yang menyisipkan atau
         memfinalisasi tabel purchases, menyimpan purchase_details, membentuk layer baru
-        di inventory_layers (dengan unit_cost per satuan dasar yang memperhitungkan diskon
-        nota secara proporsional), mencatat stock_movements, serta menyimpan pembayaran awal
-        ke purchase_payments agar trigger SQLite menyinkronkan status hutang secara otomatis.
+        di inventory_layers (dengan unit_cost per satuan dasar yang memperhitungkan
+        diskon nota secara proporsional), mencatat stock_movements, serta menyimpan
+        pembayaran awal ke purchase_payments agar trigger SQLite menyinkronkan status
+        hutang secara otomatis.
 
         Args:
             payload: Struktur data PurchasePayload lengkap dari antarmuka pengguna.
             draft_purchase_id: ID draft opsional apabila memfinalisasi draft sebelumnya.
 
         Returns:
-            Objek PurchaseSaveResult berisi ringkasan hasil transaksi dan jumlah layer FIFO.
+            Objek PurchaseSaveResult berisi ringkasan transaksi dan jumlah layer FIFO.
 
         Raises:
             ValueError: Jika data nota, supplier, faktur, atau rincian item tidak valid.
@@ -655,7 +662,9 @@ class TambahStokService:
                     (supplier_id,),
                 ).fetchone()
                 if sup_exists is None:
-                    raise ValueError("Supplier yang dipilih tidak ditemukan di database.")
+                    raise ValueError(
+                        "Supplier yang dipilih tidak ditemukan di database."
+                    )
 
             self._check_duplicate_invoice(
                 conn=conn,
@@ -666,17 +675,18 @@ class TambahStokService:
 
             lines = self._validate_and_normalize_lines(conn, payload["details"])
             raw_subtotal = sum(line["subtotal"] for line in lines)
-            subtotal_int = int(round(raw_subtotal))
-            discount_int = max(0, min(int(payload["discount"]), subtotal_int))
+            subtotal_int = round(raw_subtotal)
+            discount_int = max(0, min(payload["discount"], subtotal_int))
             total_int = max(0, subtotal_int - discount_int)
 
-            requested_paid = max(0, int(payload["amount_paid"]))
+            requested_paid = max(0, payload["amount_paid"])
             effective_paid = min(requested_paid, total_int)
             remaining_initial = max(0, total_int - effective_paid)
 
             if remaining_initial > 0 and supplier_id is None:
                 raise ValueError(
-                    "Transaksi cicilan atau tempo wajib memilih Supplier agar hutang tercatat."
+                    "Transaksi cicilan atau tempo wajib memilih Supplier agar "
+                    "hutang tercatat."
                 )
 
             due_date = payload["due_date"] if remaining_initial > 0 else None
@@ -687,7 +697,9 @@ class TambahStokService:
                     (draft_purchase_id,),
                 ).fetchone()
                 if draft_row is None or str(draft_row["status"]) != "DRAFT":
-                    raise ValueError("Draft pembelian yang dimaksud sudah tidak tersedia.")
+                    raise ValueError(
+                        "Draft pembelian yang dimaksud sudah tidak tersedia."
+                    )
 
                 conn.execute(
                     "DELETE FROM purchase_details WHERE purchase_id = ?;",
@@ -764,7 +776,7 @@ class TambahStokService:
                 inserted_id = purchase_cursor.lastrowid
                 if inserted_id is None:
                     raise RuntimeError("Gagal memperoleh ID nota pembelian baru.")
-                purchase_id = int(inserted_id)
+                purchase_id = inserted_id
 
             discount_ratio = (
                 float(total_int) / raw_subtotal if raw_subtotal > 0 else 1.0
@@ -823,7 +835,7 @@ class TambahStokService:
                     """,
                     (
                         line["item_id"],
-                        int(detail_id),
+                        detail_id,
                         line["base_quantity"],
                         line["base_quantity"],
                         base_unit_cost,
@@ -853,7 +865,7 @@ class TambahStokService:
                     """,
                     (
                         line["item_id"],
-                        int(detail_id),
+                        detail_id,
                         line["base_quantity"],
                         purchase_date,
                         movement_note,
@@ -904,7 +916,9 @@ class TambahStokService:
                 (purchase_id,),
             ).fetchone()
             if final_row is None:
-                raise RuntimeError("Nota pembelian gagal diverifikasi setelah disimpan.")
+                raise RuntimeError(
+                    "Nota pembelian gagal diverifikasi setelah disimpan."
+                )
 
             result: PurchaseSaveResult = {
                 "purchase_id": int(final_row["id"]),
@@ -937,11 +951,11 @@ class TambahStokService:
         payload: PurchasePayload,
         draft_purchase_id: int | None = None,
     ) -> PurchaseSaveResult:
-        """Menyimpan rencana belanja sebagai DRAFT tanpa menambah stok FIFO atau pembayaran.
+        """Menyimpan rencana belanja sebagai DRAFT tanpa stok FIFO atau pembayaran.
 
         Args:
             payload: Struktur data PurchasePayload dari antarmuka pengguna.
-            draft_purchase_id: ID draft sebelumnya jika sedang menyunting draft yang ada.
+            draft_purchase_id: ID draft sebelumnya saat menyunting draft yang ada.
 
         Returns:
             Objek PurchaseSaveResult dengan status DRAFT dan layers_created bernilai 0.
@@ -969,8 +983,8 @@ class TambahStokService:
                 exclude_purchase_id=draft_purchase_id,
             )
             lines = self._validate_and_normalize_lines(conn, payload["details"])
-            subtotal_int = int(round(sum(line["subtotal"] for line in lines)))
-            discount_int = max(0, min(int(payload["discount"]), subtotal_int))
+            subtotal_int = round(sum(line["subtotal"] for line in lines))
+            discount_int = max(0, min(payload["discount"], subtotal_int))
             total_int = max(0, subtotal_int - discount_int)
 
             if draft_purchase_id is not None:
@@ -1047,7 +1061,7 @@ class TambahStokService:
                 inserted_id = cursor.lastrowid
                 if inserted_id is None:
                     raise RuntimeError("Gagal memperoleh ID draft pembelian baru.")
-                purchase_id = int(inserted_id)
+                purchase_id = inserted_id
 
             for line in lines:
                 conn.execute(
@@ -1077,7 +1091,8 @@ class TambahStokService:
                 )
 
         logger.info(
-            "DB %s purchases (DRAFT): id=%s, invoice='%s', supplier_id=%s, total=%s, items=%s",
+            "DB %s purchases (DRAFT): id=%s, invoice='%s', supplier_id=%s, "
+            "total=%s, items=%s",
             "UPDATE" if draft_purchase_id is not None else "INSERT",
             purchase_id,
             invoice_number,
@@ -1113,9 +1128,9 @@ class TambahStokService:
 
         Args:
             purchase_id: ID nota pembelian yang akan dibayarkan.
-            amount: Nominal pembayaran dalam Rupiah bulat (harus > 0 dan <= sisa hutang).
+            amount: Nominal pembayaran dalam Rupiah bulat (> 0 dan <= sisa hutang).
             payment_method: Metode pembayaran, misalnya Tunai atau Transfer Bank.
-            payment_date: Tanggal pembayaran format yyyy-MM-dd HH:mm:ss; default sekarang.
+            payment_date: Tanggal bayar format yyyy-MM-dd HH:mm:ss; default sekarang.
             reference_number: Nomor bukti transfer atau referensi opsional.
             notes: Catatan pembayaran opsional.
 
@@ -1123,7 +1138,7 @@ class TambahStokService:
             Objek PaymentRecordResult berisi status pembayaran terbaru pasca-trigger.
 
         Raises:
-            ValueError: Jika nota tidak ditemukan, masih DRAFT, sudah lunas, atau nominal salah.
+            ValueError: Jika nota tidak ditemukan, DRAFT, lunas, atau nominal salah.
             RuntimeError: Jika ID pembayaran baru gagal diperoleh.
         """
         if amount <= 0:
@@ -1213,7 +1228,7 @@ class TambahStokService:
                 raise RuntimeError("Gagal membaca status nota setelah pelunasan.")
 
             payment_result: PaymentRecordResult = {
-                "payment_id": int(payment_id),
+                "payment_id": payment_id,
                 "purchase_id": purchase_id,
                 "invoice_number": str(updated_row["invoice_number"]),
                 "paid_this_time": amount,
@@ -1255,7 +1270,8 @@ class TambahStokService:
             if search:
                 like_term = f"%{search}%"
                 conditions.append(
-                    "(p.invoice_number LIKE ? OR COALESCE(s.name, 'Belanja Umum') LIKE ?)"
+                    "(p.invoice_number LIKE ? OR "
+                    "COALESCE(s.name, 'Belanja Umum') LIKE ?)"
                 )
                 params.extend([like_term, like_term])
 
@@ -1302,7 +1318,9 @@ class TambahStokService:
             invoice_text = str(row["invoice_number"])
             if status_val == "DRAFT":
                 invoice_text = f"[DRAFT] {invoice_text}"
-            display_remaining = 0 if status_val == "DRAFT" else int(row["remaining_amount"])
+            display_remaining = (
+                0 if status_val == "DRAFT" else int(row["remaining_amount"])
+            )
             history.append(
                 {
                     "id": int(row["id"]),
@@ -1313,14 +1331,16 @@ class TambahStokService:
                     "amount_paid": int(row["amount_paid"]),
                     "remaining_amount": display_remaining,
                     "payment_status": str(row["payment_status"]),
-                    "due_date": str(row["due_date"]) if row["due_date"] is not None else None,
+                    "due_date": str(row["due_date"])
+                    if row["due_date"] is not None
+                    else None,
                     "status": status_val,
                 }
             )
         return history
 
     def get_purchase_detail_bundle(self, purchase_id: int) -> PurchaseDetailBundle:
-        """Mengambil detail lengkap satu nota pembelian beserta daftar item dan cicilannya.
+        """Mengambil detail lengkap satu nota beserta daftar item dan cicilannya.
 
         Args:
             purchase_id: ID unik transaksi pada tabel purchases.
@@ -1427,7 +1447,9 @@ class TambahStokService:
             "id": int(header["id"]),
             "invoice_number": str(header["invoice_number"]),
             "supplier_id": (
-                int(header["supplier_id"]) if header["supplier_id"] is not None else None
+                int(header["supplier_id"])
+                if header["supplier_id"] is not None
+                else None
             ),
             "supplier_name": str(header["supplier_name"]),
             "purchase_date": str(header["purchase_date"]),
@@ -1438,7 +1460,9 @@ class TambahStokService:
             "amount_paid": int(header["amount_paid"]),
             "remaining_amount": int(header["remaining_amount"]),
             "payment_status": str(header["payment_status"]),
-            "due_date": str(header["due_date"]) if header["due_date"] is not None else None,
+            "due_date": str(header["due_date"])
+            if header["due_date"] is not None
+            else None,
             "status": str(header["status"]),
             "notes": str(header["notes"]),
             "lines": lines,
@@ -1450,11 +1474,11 @@ class TambahStokService:
         purchase_id: int,
         as_duplicate: bool = True,
     ) -> tuple[PurchasePayload, str]:
-        """Menyusun PurchasePayload dari nota lama untuk fitur Ulang Nota atau muat Draft.
+        """Menyusun PurchasePayload dari nota lama untuk Ulang Nota atau muat Draft.
 
         Args:
             purchase_id: ID nota pembelian sumber.
-            as_duplicate: Jika True, menghasilkan nomor faktur baru dan mengosongkan status lunas.
+            as_duplicate: Jika True, buat nomor faktur baru dan kosongkan status lunas.
 
         Returns:
             Tuple (PurchasePayload, status_asli_nota).
@@ -1532,7 +1556,9 @@ class TambahStokService:
         payload: PurchasePayload = {
             "invoice_number": invoice_number,
             "supplier_id": (
-                int(header["supplier_id"]) if header["supplier_id"] is not None else None
+                int(header["supplier_id"])
+                if header["supplier_id"] is not None
+                else None
             ),
             "purchase_date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "subtotal": int(header["subtotal"]),
@@ -1545,7 +1571,9 @@ class TambahStokService:
             "due_date": (
                 None
                 if use_new_invoice
-                else (str(header["due_date"]) if header["due_date"] is not None else None)
+                else (
+                    str(header["due_date"]) if header["due_date"] is not None else None
+                )
             ),
             "status": original_status,
             "notes": str(header["notes"]),
@@ -1555,7 +1583,7 @@ class TambahStokService:
         return payload, original_status
 
     def get_item_selling_units(self, item_id: int) -> tuple[str, list[ItemUnitOption]]:
-        """Mengambil nama barang dan seluruh varian harga jualnya untuk dialog ubah harga.
+        """Mengambil nama barang dan varian harga jualnya untuk dialog ubah harga.
 
         Args:
             item_id: ID unik barang pada tabel items.
@@ -1589,7 +1617,9 @@ class TambahStokService:
 
         for unit_id, price in price_updates.items():
             if price < 0:
-                raise ValueError(f"Harga jual untuk satuan ID {unit_id} tidak boleh negatif.")
+                raise ValueError(
+                    f"Harga jual untuk satuan ID {unit_id} tidak boleh negatif."
+                )
 
         updated_count = 0
         with self._atomic_write() as conn:
@@ -1600,7 +1630,7 @@ class TambahStokService:
                     SET selling_price = ?
                     WHERE id = ?;
                     """,
-                    (int(price), int(unit_id)),
+                    (price, unit_id),
                 )
                 updated_count += cursor.rowcount
         logger.info(
@@ -1615,7 +1645,7 @@ class TambahStokService:
         file_path: str | Path,
         catalog_items: list[CatalogItemData],
     ) -> CsvImportSummary:
-        """Membaca file CSV kulakan dan mencocokkan SKU serta satuan dengan katalog aktif.
+        """Membaca file CSV kulakan dan mencocokkan SKU serta satuan ke katalog aktif.
 
         Format kolom yang dikenali secara fleksibel (case-insensitive):
         sku, satuan/unit/variant_name (opsional), qty/quantity (default 1),
@@ -1652,7 +1682,9 @@ class TambahStokService:
 
                 catalog_item = sku_map.get(sku_text.lower())
                 if catalog_item is None:
-                    skipped_reasons.append(f"Baris {line_num}: SKU '{sku_text}' tidak ditemukan.")
+                    skipped_reasons.append(
+                        f"Baris {line_num}: SKU '{sku_text}' tidak ditemukan."
+                    )
                     continue
 
                 unit_hint = (
@@ -1671,13 +1703,17 @@ class TambahStokService:
                             matched_unit_id = unit["item_unit_id"]
                             break
 
-                qty_raw = normalized_row.get("qty") or normalized_row.get("quantity") or "1"
+                qty_raw = (
+                    normalized_row.get("qty") or normalized_row.get("quantity") or "1"
+                )
                 try:
                     qty_val = float(qty_raw.replace(",", "."))
                     if qty_val <= 0:
                         raise ValueError("Qty harus > 0")
                 except ValueError:
-                    skipped_reasons.append(f"Baris {line_num}: qty '{qty_raw}' tidak valid.")
+                    skipped_reasons.append(
+                        f"Baris {line_num}: qty '{qty_raw}' tidak valid."
+                    )
                     continue
 
                 cost_raw = (
@@ -1689,7 +1725,11 @@ class TambahStokService:
                 unit_cost: float | None = None
                 if cost_raw:
                     try:
-                        cleaned_cost = cost_raw.replace("Rp", "").replace(".", "").replace(",", ".")
+                        cleaned_cost = (
+                            cost_raw.replace("Rp", "")
+                            .replace(".", "")
+                            .replace(",", ".")
+                        )
                         parsed_cost = float(cleaned_cost.strip())
                         if parsed_cost < 0:
                             raise ValueError("Harga negatif")
@@ -1726,7 +1766,7 @@ class TambahStokController(QObject):
 
         Args:
             page: Halaman UI TambahStokPage target.
-            service: Instance layanan basis data; default membuat TambahStokService baru.
+            service: Instance layanan basis data; default membuat service baru.
             parent: QObject induk opsional.
         """
         super().__init__(parent if parent is not None else page)
@@ -1768,9 +1808,7 @@ class TambahStokController(QObject):
         try:
             current_supplier_id = self.page.supplier_combo.currentData()
             selected_id = (
-                int(current_supplier_id)
-                if isinstance(current_supplier_id, int)
-                else None
+                current_supplier_id if isinstance(current_supplier_id, int) else None
             )
             self.refresh_catalog()
             self.refresh_suppliers(selected_id=selected_id)
@@ -1782,7 +1820,7 @@ class TambahStokController(QObject):
         self._active_draft_id = None
 
     def load_initial_data(self) -> None:
-        """Memuat supplier aktif, katalog barang, nomor faktur awal, dan riwayat kulakan."""
+        """Memuat supplier, katalog, nomor faktur awal, dan riwayat kulakan."""
         try:
             self.refresh_suppliers()
             self.refresh_catalog()
@@ -1806,7 +1844,7 @@ class TambahStokController(QObject):
         self.page.set_suppliers(suppliers, selected_id=selected_id)
 
     def refresh_catalog(self) -> None:
-        """Memuat ulang katalog barang aktif, stok FIFO terkini, dan harga beli terakhir."""
+        """Memuat ulang katalog aktif, stok FIFO terkini, dan harga beli terakhir."""
         catalog = self.service.get_catalog_items()
         self.page.set_catalog_items(catalog)
 
@@ -1850,11 +1888,11 @@ class TambahStokController(QObject):
                 )
 
         raw_supplier = raw.get("supplier_id")
-        supplier_id = int(raw_supplier) if isinstance(raw_supplier, int) else None
+        supplier_id = raw_supplier if isinstance(raw_supplier, int) else None
         raw_due = raw.get("due_date")
-        due_date = str(raw_due) if isinstance(raw_due, str) and raw_due else None
+        due_date = raw_due if isinstance(raw_due, str) and raw_due else None
         raw_ref = raw.get("reference_number")
-        reference_number = str(raw_ref) if isinstance(raw_ref, str) and raw_ref else None
+        reference_number = raw_ref if isinstance(raw_ref, str) and raw_ref else None
 
         return {
             "invoice_number": str(raw.get("invoice_number", "")),
@@ -1902,7 +1940,8 @@ class TambahStokController(QObject):
             )
             self.page.show_status_banner(
                 f"Kulakan {result['invoice_number']} berhasil disimpan! "
-                f"{result['layers_created']} layer stok FIFO ditambahkan • Status: {status_desc}.",
+                f"{result['layers_created']} layer stok FIFO ditambahkan • "
+                f"Status: {status_desc}.",
                 level="success",
                 duration_ms=6000,
             )
@@ -1931,7 +1970,8 @@ class TambahStokController(QObject):
             self.page.reset_form(keep_supplier=False)
             self.page.set_invoice_number(self.service.generate_next_invoice_number())
             self.page.show_status_banner(
-                f"Draft {result['invoice_number']} tersimpan (stok FIFO belum ditambahkan).",
+                f"Draft {result['invoice_number']} tersimpan "
+                "(stok FIFO belum ditambahkan).",
                 level="info",
                 duration_ms=5000,
             )
@@ -1944,13 +1984,15 @@ class TambahStokController(QObject):
             )
 
     def _handle_add_supplier(self) -> None:
-        """Membuka dialog tambah supplier baru dan langsung memilihnya pada header nota."""
+        """Membuka dialog tambah supplier baru lalu memilihnya pada header nota."""
         dialog = QuickSupplierDialog(parent=self.page)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         name, phone, address = dialog.get_values()
         try:
-            created = self.service.create_supplier(name=name, phone=phone, address=address)
+            created = self.service.create_supplier(
+                name=name, phone=phone, address=address
+            )
             self.refresh_suppliers(selected_id=created["id"])
             self.page.show_status_banner(
                 f"Supplier '{created['name']}' berhasil ditambahkan.",
@@ -1958,7 +2000,9 @@ class TambahStokController(QObject):
             )
         except (ValueError, sqlite3.Error, RuntimeError) as exc:
             logger.exception("Gagal menambah supplier baru")
-            self.page.show_status_banner(f"Gagal menambah supplier: {exc}", level="error")
+            self.page.show_status_banner(
+                f"Gagal menambah supplier: {exc}", level="error"
+            )
 
     def _handle_generate_invoice(self) -> None:
         """Mengisi nomor faktur berurutan terbaru dari database ke header nota."""
@@ -1994,7 +2038,9 @@ class TambahStokController(QObject):
             recent_rows = self.service.get_purchase_history(filter_payload=None)
         except sqlite3.Error as exc:
             logger.exception("Gagal memuat daftar nota untuk Ulang Nota")
-            self.page.show_status_banner(f"Gagal memuat daftar nota: {exc}", level="error")
+            self.page.show_status_banner(
+                f"Gagal memuat daftar nota: {exc}", level="error"
+            )
             return
 
         if not recent_rows:
@@ -2027,7 +2073,9 @@ class TambahStokController(QObject):
             summary = self.service.parse_csv_purchase_file(file_path, catalog_items)
         except Exception as exc:
             logger.exception("Gagal membaca file CSV kulakan")
-            self.page.show_status_banner(f"Gagal membaca file CSV: {exc}", level="error")
+            self.page.show_status_banner(
+                f"Gagal membaca file CSV: {exc}", level="error"
+            )
             return
 
         matched = summary["matched_rows"]
@@ -2055,7 +2103,8 @@ class TambahStokController(QObject):
 
         if skipped:
             self.page.show_status_banner(
-                f"{len(matched)} item diimpor, {len(skipped)} baris dilewati ({skipped[0]}).",
+                f"{len(matched)} item diimpor, {len(skipped)} baris "
+                f"dilewati ({skipped[0]}).",
                 level="warning",
                 duration_ms=6000,
             )
@@ -2076,10 +2125,14 @@ class TambahStokController(QObject):
             item_name, units = self.service.get_item_selling_units(item_id)
         except (ValueError, sqlite3.Error) as exc:
             logger.exception("Gagal memuat varian harga jual barang")
-            self.page.show_status_banner(f"Gagal memuat harga jual: {exc}", level="error")
+            self.page.show_status_banner(
+                f"Gagal memuat harga jual: {exc}", level="error"
+            )
             return
 
-        dialog = EditSellingPriceDialog(item_name=item_name, units=units, parent=self.page)
+        dialog = EditSellingPriceDialog(
+            item_name=item_name, units=units, parent=self.page
+        )
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
 
@@ -2121,7 +2174,9 @@ class TambahStokController(QObject):
             bundle = self.service.get_purchase_detail_bundle(purchase_id)
         except (ValueError, sqlite3.Error) as exc:
             logger.exception("Gagal memuat detail nota pembelian")
-            self.page.show_status_banner(f"Gagal memuat detail nota: {exc}", level="error")
+            self.page.show_status_banner(
+                f"Gagal memuat detail nota: {exc}", level="error"
+            )
             return
 
         dialog = PurchaseDetailDialog(bundle=bundle, parent=self.page)
@@ -2133,24 +2188,28 @@ class TambahStokController(QObject):
         """Membuka dialog pelunasan hutang supplier dan mengeksekusi pembayaran atomik.
 
         Args:
-            purchase_id: ID nota pembelian yang akan dibayarkan cicilan atau pelunasannya.
+            purchase_id: ID nota pembelian yang akan dicicil atau dilunasi.
         """
         try:
             bundle = self.service.get_purchase_detail_bundle(purchase_id)
         except (ValueError, sqlite3.Error) as exc:
             logger.exception("Gagal memuat data hutang nota")
-            self.page.show_status_banner(f"Gagal memuat data hutang: {exc}", level="error")
+            self.page.show_status_banner(
+                f"Gagal memuat data hutang: {exc}", level="error"
+            )
             return
 
         if bundle["status"] != "COMPLETED":
             self.page.show_status_banner(
-                "Nota masih berstatus DRAFT. Muat ulang dan simpan stok terlebih dahulu.",
+                "Nota masih DRAFT. Muat ulang dan simpan stok terlebih dahulu.",
                 level="warning",
             )
             return
 
         if bundle["remaining_amount"] <= 0 or bundle["payment_status"] == "PAID":
-            self.page.show_status_banner("Nota pembelian ini sudah berstatus LUNAS.", level="info")
+            self.page.show_status_banner(
+                "Nota pembelian ini sudah berstatus LUNAS.", level="info"
+            )
             return
 
         dialog = PurchasePaymentDialog(bundle=bundle, parent=self.page)

@@ -66,12 +66,10 @@ _ICON_PIN = (
     '<circle cx="12" cy="10" r="3"/>'
 )
 _ICON_ALERT = (
-    '<circle cx="12" cy="12" r="10"/>'
-    '<path d="M12 8v4"/><path d="M12 16h.01"/>'
+    '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>'
 )
 _ICON_INFO = (
-    '<circle cx="12" cy="12" r="10"/>'
-    '<path d="M12 16v-4"/><path d="M12 8h.01"/>'
+    '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
 )
 _ICON_CHECK = '<path d="M20 6 9 17l-5-5"/>'
 _ICON_CLOSE = '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>'

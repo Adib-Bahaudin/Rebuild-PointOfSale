@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Callable
+from collections.abc import Callable
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 
@@ -127,6 +127,7 @@ class AsyncReceiptPrinter(QObject):
             reload_config: Jika True dan config_override None, memuat ulang konfigurasi
                 terbaru dari disk sebelum mencetak.
         """
+
         def _task() -> PrintJobResult:
             if config_override is None and reload_config:
                 self.service.reload_config()
@@ -149,6 +150,7 @@ class AsyncReceiptPrinter(QObject):
             reload_config: Jika True dan config_override None, memuat ulang konfigurasi
                 terbaru dari disk sebelum uji cetak.
         """
+
         def _task() -> PrintJobResult:
             if config_override is None and reload_config:
                 self.service.reload_config()

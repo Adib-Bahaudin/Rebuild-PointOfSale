@@ -28,6 +28,7 @@ from PySide6.QtGui import (
     QColor,
     QFont,
     QFontMetrics,
+    QHideEvent,
     QKeySequence,
     QLinearGradient,
     QPainter,
@@ -37,6 +38,7 @@ from PySide6.QtGui import (
     QPen,
     QRadialGradient,
     QShortcut,
+    QShowEvent,
 )
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -397,6 +399,10 @@ PAGE_QSS = """
 QWidget#PemasukanPage {
     background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
         stop:0 #17123A, stop:0.45 #0E1022, stop:1 #0B1A2C);
+}
+QWidget#PemasukanRightPanel, QWidget#PemasukanSummaryCards,
+QWidget#PemasukanFormWidget {
+    background: transparent;
 }
 QLabel#PageTitle {
     color: #FFFFFF;
@@ -2236,6 +2242,7 @@ class PemasukanSummaryCards(QWidget):
             parent: Widget induk opsional.
         """
         super().__init__(parent)
+        self.setObjectName("PemasukanSummaryCards")
         self.card_total = IncomeSummaryCard(
             "Total Kas Masuk",
             self,
@@ -2422,6 +2429,7 @@ class PemasukanPage(QWidget):
         self.splitter.addWidget(self.form)
 
         self.right_panel = QWidget(self)
+        self.right_panel.setObjectName("PemasukanRightPanel")
         right_layout = QVBoxLayout(self.right_panel)
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.setSpacing(10)
@@ -2431,9 +2439,18 @@ class PemasukanPage(QWidget):
 
         history_header = QHBoxLayout()
         history_header.setContentsMargins(2, 0, 0, 0)
+        history_header.setSpacing(10)
         history_title = QLabel("Riwayat Kas Masuk", self.right_panel)
         history_title.setObjectName("SectionTitle")
         history_header.addWidget(history_title)
+        self.filter_status_label = QLabel(self.right_panel)
+        self.filter_status_label.setObjectName("HintLabel")
+        self.filter_status_label.setSizePolicy(
+            QSizePolicy.Policy.Maximum,
+            QSizePolicy.Policy.Fixed,
+        )
+        self.filter_status_label.setVisible(False)
+        history_header.addWidget(self.filter_status_label)
         history_header.addStretch(1)
         self.void_btn = QPushButton("Batalkan Transaksi", self)
         self.void_btn.setObjectName("VoidButton")
@@ -2449,19 +2466,6 @@ class PemasukanPage(QWidget):
         )
         history_header.addWidget(self.void_btn)
         right_layout.addLayout(history_header)
-
-        self.filter_status_label = QLabel(self.right_panel)
-        self.filter_status_label.setObjectName("HintLabel")
-        self.filter_status_label.setSizePolicy(
-            QSizePolicy.Policy.Maximum,
-            QSizePolicy.Policy.Fixed,
-        )
-        self.filter_status_label.setVisible(False)
-        right_layout.addWidget(
-            self.filter_status_label,
-            0,
-            Qt.AlignmentFlag.AlignLeft,
-        )
 
         self.stack = QStackedWidget(self.right_panel)
         self.stack.setObjectName("HistoryStack")

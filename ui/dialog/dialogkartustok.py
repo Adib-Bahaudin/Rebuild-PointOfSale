@@ -627,9 +627,7 @@ class StockCardDialog(CustomDialog):
         top_meta.addStretch(1)
 
         name_text = (
-            self._item_info.name
-            if self._item_info is not None
-            else "Kartu Stok Barang"
+            self._item_info.name if self._item_info is not None else "Kartu Stok Barang"
         )
         name_label = QLabel(name_text, card)
         name_label.setObjectName("ItemTitle")
@@ -850,7 +848,13 @@ class StockCardDialog(CustomDialog):
         """
         self._table.setObjectName("StockCardTable")
         self._table.setHorizontalHeaderLabels(
-            ["Tanggal & Waktu", "Jenis Mutasi", "Masuk", "Keluar", "Catatan / Referensi"]
+            [
+                "Tanggal & Waktu",
+                "Jenis Mutasi",
+                "Masuk",
+                "Keluar",
+                "Catatan / Referensi",
+            ]
         )
         self._table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -1420,9 +1424,7 @@ class StockCardDialog(CustomDialog):
             self._prev_page_btn.setEnabled(False)
             self._next_page_btn.setEnabled(False)
             return
-        self._page_indicator_label.setText(
-            f"{self._current_page}/{self._total_pages}"
-        )
+        self._page_indicator_label.setText(f"{self._current_page}/{self._total_pages}")
         self._prev_page_btn.setEnabled(self._current_page > 1)
         self._next_page_btn.setEnabled(self._current_page < self._total_pages)
 
@@ -1465,9 +1467,7 @@ class StockCardDialog(CustomDialog):
 
         self._filtered_records = filtered
         self._total_pages = (
-            (len(filtered) + self._page_size - 1) // self._page_size
-            if filtered
-            else 0
+            (len(filtered) + self._page_size - 1) // self._page_size if filtered else 0
         )
         self._current_page = 1
         self._render_page()
@@ -1524,9 +1524,7 @@ class StockCardDialog(CustomDialog):
 
             has_in = rec.quantity_in > 0
             in_text = (
-                f"+{format_qty(rec.quantity_in, self._unit_symbol)}"
-                if has_in
-                else "-"
+                f"+{format_qty(rec.quantity_in, self._unit_symbol)}" if has_in else "-"
             )
             in_item = QTableWidgetItem(in_text)
             in_item.setTextAlignment(
@@ -1551,9 +1549,7 @@ class StockCardDialog(CustomDialog):
             out_item.setForeground(QColor("#FB7185" if has_out else "#585B70"))
 
             notes_item = QTableWidgetItem(rec.notes if rec.notes else "-")
-            notes_item.setForeground(
-                QColor("#CDD6F4" if rec.notes else "#6C7086")
-            )
+            notes_item.setForeground(QColor("#CDD6F4" if rec.notes else "#6C7086"))
 
             self._table.setItem(idx, 0, date_item)
             self._table.setItem(idx, 1, type_placeholder)

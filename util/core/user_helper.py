@@ -11,7 +11,7 @@ import logging
 from pathlib import Path
 from typing import Literal
 
-from PySide6.QtCore import QObject, QThread, Qt, Signal, Slot
+from PySide6.QtCore import QObject, Qt, QThread, Signal, Slot
 from PySide6.QtWidgets import QDialog, QWidget
 
 from config import DEFAULT_DB_PATH
@@ -23,6 +23,13 @@ from core.user_backend import (
     UserBackendService,
     UserData,
 )
+from ui.dialog.dialogbackuprestore import DialogBackupRestore
+from ui.dialog.dialogkonfirmasihapus import DialogKonfirmasiHapus
+from ui.dialog.dialogtambahedituser import DialogTambahEditUser
+from ui.dialog.dialogubahkunciuser import (
+    DialogUbahKunciUser,
+    DialogVerifikasiSuperUser,
+)
 from ui.pengaturan_user import (
     LockoutStatusRecord,
     LoginLogRecord,
@@ -31,13 +38,6 @@ from ui.pengaturan_user import (
     UserRecord,
 )
 from util.helper.toast_helper import show_toast
-from ui.dialog.dialogbackuprestore import DialogBackupRestore
-from ui.dialog.dialogkonfirmasihapus import DialogKonfirmasiHapus
-from ui.dialog.dialogtambahedituser import DialogTambahEditUser
-from ui.dialog.dialogubahkunciuser import (
-    DialogUbahKunciUser,
-    DialogVerifikasiSuperUser,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -204,12 +204,8 @@ class PengaturanUserController(QObject):
         self._page.reset_user_key_requested.connect(
             self._handle_reset_user_key_requested
         )
-        self._page.toggle_user_status_requested.connect(
-            self.submit_toggle_user_status
-        )
-        self._page.delete_user_requested.connect(
-            self._handle_delete_user_requested
-        )
+        self._page.toggle_user_status_requested.connect(self.submit_toggle_user_status)
+        self._page.delete_user_requested.connect(self._handle_delete_user_requested)
         self._page.refresh_users_requested.connect(self.refresh_users)
 
         self._page.backup_database_requested.connect(
@@ -314,8 +310,7 @@ class PengaturanUserController(QObject):
         if not self._is_authorized:
             return
         logs = [
-            _to_login_log_record(item)
-            for item in self._user_backend.get_login_logs()
+            _to_login_log_record(item) for item in self._user_backend.get_login_logs()
         ]
         self._page.set_login_logs(logs)
 
@@ -632,11 +627,7 @@ class PengaturanUserController(QObject):
         if not isinstance(result, BackupRestoreResult):
             return
 
-        title = (
-            "Backup Database"
-            if operation == "backup"
-            else "Restore Database"
-        )
+        title = "Backup Database" if operation == "backup" else "Restore Database"
         self._notify(title, result.message, is_success=result.is_success)
 
         if operation == "restore" and result.is_success:
@@ -823,5 +814,5 @@ def create_connected_pengaturan_user_page(
         current_user_id=current_user_id,
         current_user_role=current_user_role,
     )
-    setattr(page, "controller", controller)
+    page.controller = controller
     return page

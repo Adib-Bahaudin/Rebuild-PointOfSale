@@ -15,8 +15,8 @@ Fasilitas yang disediakan meliputi:
 
 from __future__ import annotations
 
-from collections.abc import Callable
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
@@ -38,19 +38,19 @@ from core.manajemen_produk_backend import (
     UnitRecord,
 )
 from ui.customwindowtitlebar import ICON_PATHS, TitleBarIconConfig
+from ui.dialog.dialogeditkategoriunit import MasterCategoryUnitDialog
+from ui.dialog.dialogkartustok import StockCardDialog, StockCardItemInfo
+from ui.dialog.dialogopname import (
+    StockAdjustmentDialog,
+    StockItemOption,
+)
 from ui.dialog.dialogtambahedititem import ItemFormDialog
 from ui.dialog.dialogtambaheditjasa import MaterialItemOption, ServiceFormDialog
-from ui.dialog.dialogkartustok import StockCardDialog, StockCardItemInfo
-from ui.dialog.dialogeditkategoriunit import MasterCategoryUnitDialog
 from ui.manajemenproduk import (
     CategoryOption,
     ManajemenProdukPage,
     ManajemenProdukWindow,
     ProductFilterState,
-)
-from ui.dialog.dialogopname import (
-    StockAdjustmentDialog,
-    StockItemOption,
 )
 from util.helper.toast_helper import show_toast as display_toast
 
@@ -149,7 +149,7 @@ class ManajemenProdukHelper(QObject):
         self.set_item_dialog_handler(ItemFormDialog.get_item_payload)
         self.set_stock_card_dialog_handler(self._open_stock_card_dialog)
         self.set_master_dialog_handler(MasterCategoryUnitDialog.show_dialog)
-        
+
         self.set_service_dialog_handler(
             lambda parent, edit_data: ServiceFormDialog.get_service_payload(
                 parent=parent,
@@ -191,8 +191,8 @@ class ManajemenProdukHelper(QObject):
 
     def _attach_references(self) -> None:
         """Menyimpan referensi helper dan backend pada atribut instance halaman."""
-        setattr(self.page, "_produk_helper", self)
-        setattr(self.page, "_produk_backend", self.backend)
+        self.page._produk_helper = self
+        self.page._produk_backend = self.backend
 
     def _setup_connections(self) -> None:
         """Menghubungkan seluruh sinyal ManajemenProdukBackend ke handler helper."""
@@ -200,9 +200,7 @@ class ManajemenProdukHelper(QObject):
         self.backend.open_add_item_dialog.connect(self._handle_open_add_item)
         self.backend.open_edit_item_dialog.connect(self._handle_open_edit_item)
         self.backend.open_add_service_dialog.connect(self._handle_open_add_service)
-        self.backend.open_edit_service_dialog.connect(
-            self._handle_open_edit_service
-        )
+        self.backend.open_edit_service_dialog.connect(self._handle_open_edit_service)
         self.backend.open_stock_adjustment_dialog.connect(
             self._handle_open_stock_adjustment
         )
@@ -373,9 +371,7 @@ class ManajemenProdukHelper(QObject):
             item_id: Primary key barang target.
             records: Daftar catatan StockMovementRecord dari backend.
         """
-        typed_records = [
-            rec for rec in records if isinstance(rec, StockMovementRecord)
-        ]
+        typed_records = [rec for rec in records if isinstance(rec, StockMovementRecord)]
         self.open_stock_card_dialog.emit(item_id, typed_records)
         if self._stock_card_handler is None:
             self._notify_dialog_unregistered("Dialog Kartu Stok")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Callable
+from collections.abc import Callable
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent
@@ -127,7 +127,10 @@ class MainShell(FramelessMainWindow):
 
     def _launch_update_check(self) -> None:
         """Memulai thread worker untuk memeriksa pembaruan Velopack."""
-        if self._update_check_worker is not None and self._update_check_worker.isRunning():
+        if (
+            self._update_check_worker is not None
+            and self._update_check_worker.isRunning()
+        ):
             return
 
         worker = UpdateCheckWorker(parent=self)
@@ -211,10 +214,9 @@ class MainShell(FramelessMainWindow):
             key: Kunci pengenal navigasi.
             widget: Objek QWidget halaman yang akan ditambahkan.
         """
-        if hasattr(widget, "sidebar"):
-            sidebar_attr = getattr(widget, "sidebar")
-            if isinstance(sidebar_attr, QWidget):
-                sidebar_attr.hide()
+        sidebar_attr = getattr(widget, "sidebar", None)
+        if isinstance(sidebar_attr, QWidget):
+            sidebar_attr.hide()
 
         self._page_cache[key] = widget
         self.stacked_widget.addWidget(widget)
@@ -251,16 +253,15 @@ class MainShell(FramelessMainWindow):
 
         self.sidebar.set_active_nav(key)
 
-        if hasattr(target_widget, "on_page_entered"):
-            hook = getattr(target_widget, "on_page_entered")
-            if callable(hook):
-                try:
-                    hook()
-                except Exception:
-                    logger.exception(
-                        "Terjadi kesalahan saat memanggil on_page_entered pada halaman '%s'",
-                        key,
-                    )
+        hook = getattr(target_widget, "on_page_entered", None)
+        if callable(hook):
+            try:
+                hook()
+            except Exception:
+                logger.exception(
+                    "Terjadi kesalahan saat memanggil on_page_entered pada halaman '%s'",
+                    key,
+                )
 
         self.page_changed.emit(key)
 
@@ -289,7 +290,10 @@ class MainShell(FramelessMainWindow):
         Args:
             event: Event penutupan jendela Qt.
         """
-        if self._update_check_worker is not None and self._update_check_worker.isRunning():
+        if (
+            self._update_check_worker is not None
+            and self._update_check_worker.isRunning()
+        ):
             self._update_check_worker.quit()
             self._update_check_worker.wait(1500)
         super().closeEvent(event)

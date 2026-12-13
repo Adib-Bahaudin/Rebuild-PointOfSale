@@ -18,16 +18,27 @@ import logging
 import logging.handlers
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final, Optional
+from typing import Final
 
 from config import IS_DEV, LOGS_DIR
 
-_SENSITIVE_PATTERNS: Final[frozenset[str]] = frozenset({
-    "password", "passwd", "secret", "token", "api_key", "apikey",
-    "access_key", "key_hash", "key_salt", "authorization", "credential",
-})
+_SENSITIVE_PATTERNS: Final[frozenset[str]] = frozenset(
+    {
+        "password",
+        "passwd",
+        "secret",
+        "token",
+        "api_key",
+        "apikey",
+        "access_key",
+        "key_hash",
+        "key_salt",
+        "authorization",
+        "credential",
+    }
+)
 
 _TEXT_FORMAT: Final[str] = (
     "%(asctime)s | %(levelname)-8s | %(name)s.%(funcName)s:%(lineno)d | %(message)s"
@@ -74,9 +85,7 @@ class _JSONFormatter(logging.Formatter):
             str: String JSON satu baris yang merepresentasikan record log.
         """
         log_entry = {
-            "timestamp": datetime.fromtimestamp(
-                record.created, tz=timezone.utc
-            ).isoformat(),
+            "timestamp": datetime.fromtimestamp(record.created, tz=UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
             "module": record.module,
@@ -90,8 +99,8 @@ class _JSONFormatter(logging.Formatter):
 
 
 def setup_logging(
-    log_level_override: Optional[str] = None,
-    log_file_path: Optional[str | Path] = None,
+    log_level_override: str | None = None,
+    log_file_path: str | Path | None = None,
 ) -> None:
     """Menginisialisasi sistem logging terpusat untuk seluruh aplikasi.
 
@@ -130,7 +139,7 @@ def setup_logging(
         console_handler.addFilter(sensitive_filter)
         root_logger.addHandler(console_handler)
 
-    target_log_file: Optional[Path] = None
+    target_log_file: Path | None = None
     if log_file_path:
         target_log_file = Path(log_file_path)
     elif not IS_DEV:

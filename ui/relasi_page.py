@@ -9,12 +9,13 @@ FramelessMainWindow dari customwindowtitlebar.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal, cast
 
 from PySide6.QtCore import (
     QModelIndex,
     QPersistentModelIndex,
     QPointF,
+    QRect,
     QRectF,
     QSize,
     Qt,
@@ -56,12 +57,16 @@ from PySide6.QtWidgets import (
 )
 
 from ui.customwindowtitlebar import (
-    FramelessMainWindow,
     ICON_PATHS,
+    FramelessMainWindow,
     TitleBarIconConfig,
 )
 from util.helper.formatrupiah import format_rupiah
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
+
+if TYPE_CHECKING:
+    from core.relasi_backend import RelasiBackend
+    from util.core.relasi_helper import RelasiHelper
 
 _SVG_TEMPLATE = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
@@ -115,8 +120,7 @@ _SVG_WALLET = _SVG_TEMPLATE.format(
 _SVG_ALERT = _SVG_TEMPLATE.format(
     color="{color}",
     stroke="2.0",
-    body='<circle cx="12" cy="12" r="9"/>'
-    '<path d="M12 7v5l3 2"/>',
+    body='<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 )
 _SVG_EYE = _SVG_TEMPLATE.format(
     color="{color}",
@@ -294,12 +298,14 @@ class _ComboPopupDelegate(QStyledItemDelegate):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
+        option_state = cast(QStyle.StateFlag, option.state)
+        option_rect = cast(QRect, option.rect)
         is_active = index.row() == self._combo.currentIndex()
         is_hovered = bool(
-            option.state
+            option_state
             & (QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_MouseOver)
         )
-        item_rect = QRectF(option.rect).adjusted(2.0, 2.0, -2.0, -2.0)
+        item_rect = QRectF(option_rect).adjusted(2.0, 2.0, -2.0, -2.0)
 
         if is_active and is_hovered:
             painter.setBrush(QColor("#1E3A8A"))
@@ -329,7 +335,7 @@ class _ComboPopupDelegate(QStyledItemDelegate):
             painter.setBrush(QColor("#22D3EE"))
             painter.drawEllipse(dot, 3.0, 3.0)
 
-        item_font = QFont(option.font)
+        item_font = QFont(cast(QFont, option.font))
         item_font.setWeight(weight)
         painter.setFont(item_font)
         painter.setPen(text_color)
@@ -1038,8 +1044,8 @@ class RelationTableView(QTableWidget):
         detail_button.setCursor(Qt.CursorShape.PointingHandCursor)
         detail_button.setFixedHeight(27)
         detail_button.clicked.connect(
-            lambda _checked=False, rid=record.relation_id: (
-                self.detail_requested.emit(rid)
+            lambda _checked=False, rid=record.relation_id: self.detail_requested.emit(
+                rid
             )
         )
 
@@ -1058,8 +1064,8 @@ class RelationTableView(QTableWidget):
             else "Tidak ada sisa tagihan"
         )
         pay_button.clicked.connect(
-            lambda _checked=False, rid=record.relation_id: (
-                self.payment_requested.emit(rid)
+            lambda _checked=False, rid=record.relation_id: self.payment_requested.emit(
+                rid
             )
         )
 
@@ -1070,9 +1076,7 @@ class RelationTableView(QTableWidget):
         edit_button.setCursor(Qt.CursorShape.PointingHandCursor)
         edit_button.setFixedHeight(27)
         edit_button.clicked.connect(
-            lambda _checked=False, rid=record.relation_id: (
-                self.edit_requested.emit(rid)
-            )
+            lambda _checked=False, rid=record.relation_id: self.edit_requested.emit(rid)
         )
 
         archive_text = "Arsip" if record.is_active else "Aktifkan"
@@ -1133,7 +1137,7 @@ class RelationTableView(QTableWidget):
                 f"{record.transaction_count} nota · "
                 f"{format_rupiah(record.transaction_total)}"
             )
-            tx_text = (f"{record.transaction_count} nota")
+            tx_text = f"{record.transaction_count} nota"
             tx_item = self._create_text_item(tx_text, tooltip=tx_summary)
 
             self.setItem(row_index, self.COLUMN_NAME, name_item)
@@ -1255,7 +1259,9 @@ class RelationPanelWidget(QWidget):
         icon_holder.setFixedSize(64, 64)
         icon_holder.setAlignment(Qt.AlignmentFlag.AlignCenter)
         icon_holder.setPixmap(
-            render_svg_pixmap(_SVG_INBOX.replace("{color}", "#38BDF8"), size=30, dpr=2.0)
+            render_svg_pixmap(
+                _SVG_INBOX.replace("{color}", "#38BDF8"), size=30, dpr=2.0
+            )
         )
 
         title = QLabel(f"Belum ada data {entity_title.lower()} yang cocok", container)
@@ -1412,6 +1418,9 @@ class RelationManagementPage(QWidget):
     phone_copied = Signal(str, str)
     page_entered = Signal()
 
+    _relasi_helper: RelasiHelper
+    _relasi_backend: RelasiBackend
+
     def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi halaman RelationManagementPage lengkap dengan shortcut.
 
@@ -1488,7 +1497,9 @@ class RelationManagementPage(QWidget):
         self._add_button.setIcon(build_svg_icon(_SVG_USER_PLUS, "#022C22", 16))
         self._add_button.setIconSize(QSize(16, 16))
         self._add_button.setToolTip("Tambah data baru sesuai mode aktif (Ctrl+N)")
-        _apply_glow_effect(self._add_button, "#06B6D4", alpha=85, blur_radius=16.0, offset_y=2.0)
+        _apply_glow_effect(
+            self._add_button, "#06B6D4", alpha=85, blur_radius=16.0, offset_y=2.0
+        )
 
         header_layout.addWidget(self._header_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         header_layout.addLayout(title_column, 1)
@@ -1629,7 +1640,9 @@ class RelationManagementPage(QWidget):
         refresh_widget_style(self._header_badge)
         if is_customer:
             self._header_badge.setPixmap(
-                render_svg_pixmap(_SVG_USERS.replace("{color}", "#FFFFFF"), size=22, dpr=2.0)
+                render_svg_pixmap(
+                    _SVG_USERS.replace("{color}", "#FFFFFF"), size=22, dpr=2.0
+                )
             )
             self._subtitle_label.setText(
                 "Kelola profil pelanggan, pantau piutang berjalan, dan catat pelunasan."
@@ -1638,7 +1651,9 @@ class RelationManagementPage(QWidget):
             self._add_button.setIcon(build_svg_icon(_SVG_USER_PLUS, "#042F2E", 16))
         else:
             self._header_badge.setPixmap(
-                render_svg_pixmap(_SVG_TRUCK.replace("{color}", "#FFFFFF"), size=22, dpr=2.0)
+                render_svg_pixmap(
+                    _SVG_TRUCK.replace("{color}", "#FFFFFF"), size=22, dpr=2.0
+                )
             )
             self._subtitle_label.setText(
                 "Kelola data pemasok, pantau utang pembelian, dan jadwalkan pembayaran."
@@ -1652,7 +1667,9 @@ class RelationManagementPage(QWidget):
         """Memperbarui teks jumlah baris yang ditampilkan pada footer."""
         panel = self._panels[self._active_mode]
         entity = "pelanggan" if self._active_mode == "customer" else "supplier"
-        self._footer_count_label.setText(f"Menampilkan {panel.get_row_count()} {entity}")
+        self._footer_count_label.setText(
+            f"Menampilkan {panel.get_row_count()} {entity}"
+        )
 
     def toggle_mode(self) -> None:
         """Mengalihkan mode aktif secara bergantian antara Pelanggan dan Supplier."""
@@ -2273,5 +2290,3 @@ class RelationManagementWindow(FramelessMainWindow):
         """
         suffix = "Pelanggan" if relation_type == "customer" else "Supplier"
         self.setWindowTitle(f"Pelanggan & Supplier - {suffix}")
-
-

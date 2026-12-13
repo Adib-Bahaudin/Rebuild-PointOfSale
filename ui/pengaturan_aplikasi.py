@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import platform
 from datetime import date
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QSize, Qt, Signal, qVersion
 from PySide6.QtGui import QFont, QPixmap
@@ -41,15 +42,19 @@ from core.system.printer.models import (
     PrinterMode,
 )
 from core.system.system_config import SystemConfig
-from util.customtooltip import TooltipPosition, attach_tooltip, TooltipStyle
+from util.customtooltip import TooltipPosition, TooltipStyle, attach_tooltip
 from util.helper.svg_helper import build_svg_icon, render_svg_pixmap
+
+if TYPE_CHECKING:
+    from util.core.pengaturan_aplikasi_helper import PengaturanAplikasiHelper
 
 SVG_PRINTER = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
     'stroke="{color}" stroke-width="2" stroke-linecap="round" '
     'stroke-linejoin="round">'
     '<polyline points="6 9 6 2 18 2 18 9"/>'
-    '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>'
+    '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16'
+    'a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>'
     '<rect x="6" y="14" width="12" height="8"/>'
     "</svg>"
 )
@@ -60,13 +65,13 @@ SVG_APP_SETTINGS = (
     'stroke-linejoin="round">'
     '<circle cx="12" cy="12" r="3"/>'
     '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06'
-    'a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09'
-    'A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83'
-    'l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09'
-    'A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83'
-    'l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09'
-    'a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83'
-    'l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09'
+    "a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09"
+    "A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83"
+    "l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09"
+    "A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83"
+    "l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09"
+    "a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83"
+    "l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09"
     'a1.65 1.65 0 0 0-1.51 1Z"/>'
     "</svg>"
 )
@@ -114,7 +119,8 @@ SVG_DANGER_ALERT = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
     'stroke="{color}" stroke-width="2.1" stroke-linecap="round" '
     'stroke-linejoin="round">'
-    '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>'
+    '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94'
+    'a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>'
     '<line x1="12" y1="9" x2="12" y2="13"/>'
     '<line x1="12" y1="17" x2="12.01" y2="17"/>'
     "</svg>"
@@ -143,9 +149,9 @@ SVG_GITHUB = (
     'stroke="{color}" stroke-width="2" stroke-linecap="round" '
     'stroke-linejoin="round">'
     '<path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61'
-    'c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1'
-    'S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1'
-    'A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7'
+    "c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1"
+    "S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1"
+    "A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7"
     'A3.37 3.37 0 0 0 9 18.13V22"/>'
     "</svg>"
 )
@@ -162,13 +168,17 @@ SVG_DOWNLOAD = (
 
 
 class PengaturanAplikasiPage(QWidget):
-    """Halaman Pengaturan Aplikasi untuk konfigurasi printer thermal, sistem, dan informasi.
+    """Halaman pengaturan printer thermal, sistem, dan informasi aplikasi.
 
     Signals:
-        save_config_requested: Dipancarkan membawa objek PrinterConfig saat tombol Simpan ditekan.
-        save_system_config_requested: Dipancarkan membawa objek SystemConfig saat pengaturan sistem disimpan.
-        test_print_requested: Dipancarkan membawa objek PrinterConfig saat tombol Test Cetak ditekan.
-        refresh_printers_requested: Dipancarkan saat pengguna meminta pemindaian ulang printer.
+        save_config_requested: Dipancarkan membawa objek PrinterConfig saat tombol
+            Simpan ditekan.
+        save_system_config_requested: Dipancarkan membawa objek SystemConfig saat
+            pengaturan sistem disimpan.
+        test_print_requested: Dipancarkan membawa objek PrinterConfig saat tombol
+            Test Cetak ditekan.
+        refresh_printers_requested: Dipancarkan saat pengguna meminta pemindaian
+            ulang printer.
         page_entered: Dipancarkan saat halaman dibuka melalui navigasi MainShell.
     """
 
@@ -177,6 +187,8 @@ class PengaturanAplikasiPage(QWidget):
     test_print_requested = Signal(object)
     refresh_printers_requested = Signal()
     page_entered = Signal()
+
+    _pengaturan_aplikasi_helper: PengaturanAplikasiHelper
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Menginisialisasi halaman PengaturanAplikasiPage.
@@ -206,10 +218,10 @@ class PengaturanAplikasiPage(QWidget):
         )
         self._default_print_receipt_tooltip = attach_tooltip(
             self._default_print_receipt_check,
-            "Centang agar opsi 'Cetak Nota Transaksi' di kasir aktif secara bawaan setiap transaksi. "
-            "Hilangkan centang untuk mode bawaan tanpa nota.",
+            "Centang agar opsi 'Cetak Nota Transaksi' di kasir aktif secara bawaan "
+            "setiap transaksi. Hilangkan centang untuk mode bawaan tanpa nota.",
             position=TooltipPosition.TOP_LEFT,
-            style=TooltipStyle(max_width=1000)
+            style=TooltipStyle(max_width=1000),
         )
         self._auto_cut_check = QCheckBox(
             "Potong kertas otomatis (Auto-Cut ESC/POS)",
@@ -236,10 +248,11 @@ class PengaturanAplikasiPage(QWidget):
         )
         self._auto_backup_restore_tooltip = attach_tooltip(
             self._auto_backup_restore_check,
-            "KEPUTUSAN FATAL: Jika aktif, aplikasi membuat backup database tanpa enkripsi "
-            "sebelum proses update, memulihkan & mengunci kembali database sebelum login, "
-            "lalu menghapus file backup sementara setelah restore sukses. Jika dinonaktifkan, "
-            "update berjalan tanpa pemulihan database otomatis.",
+            "KEPUTUSAN FATAL: Jika aktif, aplikasi membuat backup database tanpa "
+            "enkripsi sebelum proses update, memulihkan & mengunci kembali database "
+            "sebelum login, lalu menghapus file backup sementara setelah restore "
+            "sukses. Jika dinonaktifkan, update berjalan tanpa pemulihan database "
+            "otomatis.",
             position=TooltipPosition.TOP_LEFT,
             style=TooltipStyle(max_width=520),
         )
@@ -336,7 +349,8 @@ class PengaturanAplikasiPage(QWidget):
         title_label.setObjectName("pageTitle")
 
         subtitle_label = QLabel(
-            "Kelola konfigurasi printer thermal kasir, sistem aplikasi, dan informasi versi.",
+            "Kelola konfigurasi printer thermal kasir, sistem aplikasi, dan informasi "
+            "versi.",
             header,
         )
         subtitle_label.setObjectName("pageSubtitle")
@@ -352,7 +366,8 @@ class PengaturanAplikasiPage(QWidget):
         """Membangun kartu konfigurasi perangkat printer thermal dan perilaku cetak.
 
         Returns:
-            Widget QFrame berisi kontrol mode cetak, pilihan printer, kertas, dan opsi ESC/POS.
+            Widget QFrame berisi kontrol mode cetak, pilihan printer, kertas, dan
+            opsi ESC/POS.
         """
         card = QFrame(self)
         card.setObjectName("surfaceCard")
@@ -438,7 +453,8 @@ class PengaturanAplikasiPage(QWidget):
         """Membangun kartu identitas toko pada nota, pratinjau struk, dan tombol aksi.
 
         Returns:
-            Widget QFrame berisi input header/footer nota, pratinjau, dan tombol aksi kanan.
+            Widget QFrame berisi input header/footer nota, pratinjau, dan tombol aksi
+            kanan.
         """
         card = QFrame(self)
         card.setObjectName("surfaceCard")
@@ -501,9 +517,7 @@ class PengaturanAplikasiPage(QWidget):
         self._save_button.setObjectName("primaryButton")
         self._save_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._save_button.setFixedHeight(38)
-        self._save_button.setIcon(
-            build_svg_icon(SVG_SAVE, color="#FFFFFF", size=16)
-        )
+        self._save_button.setIcon(build_svg_icon(SVG_SAVE, color="#FFFFFF", size=16))
         self._save_button.setIconSize(QSize(16, 16))
 
         action_row.addStretch(1)
@@ -569,13 +583,15 @@ class PengaturanAplikasiPage(QWidget):
         self._auto_backup_restore_check.setCursor(Qt.CursorShape.PointingHandCursor)
 
         danger_desc = QLabel(
-            "Mengaktifkan opsi ini akan membuat salinan backup database sementara TANPA ENKRIPSI "
-            "tepat sebelum prosedur update berjalan, kemudian memulihkan, mengunci kembali database "
-            "dengan enkripsi lokal sebelum halaman login ditampilkan, dan menghapus file backup sementara "
-            "setelah restore berhasil.\n\n"
-            "Perhatian: Mengubah pengaturan ini adalah keputusan fatal. Jika dinonaktifkan, pembaruan "
-            "berjalan tanpa pemulihan database otomatis bila terjadi perubahan struktur atau kunci enkripsi; "
-            "pastikan Anda selalu memiliki backup terenkripsi manual sebelum melakukan update.",
+            "Mengaktifkan opsi ini akan membuat salinan backup database sementara "
+            "TANPA ENKRIPSI tepat sebelum prosedur update berjalan, kemudian "
+            "memulihkan, mengunci kembali database dengan enkripsi lokal sebelum "
+            "halaman login ditampilkan, dan menghapus file backup sementara setelah "
+            "restore berhasil.\n\n"
+            "Perhatian: Mengubah pengaturan ini adalah keputusan fatal. Jika "
+            "dinonaktifkan, pembaruan berjalan tanpa pemulihan database otomatis bila "
+            "terjadi perubahan struktur atau kunci enkripsi; pastikan Anda selalu "
+            "memiliki backup terenkripsi manual sebelum melakukan update.",
             danger_box,
         )
         danger_desc.setObjectName("dangerDescription")
@@ -818,9 +834,7 @@ class PengaturanAplikasiPage(QWidget):
         label = QLabel(text, parent)
         label.setObjectName("infoValue")
         label.setWordWrap(True)
-        label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse
-        )
+        label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         return label
 
     def _create_info_link(self, url: str, text: str, parent: QWidget) -> QLabel:
@@ -842,8 +856,7 @@ class PengaturanAplikasiPage(QWidget):
         label.setOpenExternalLinks(True)
         label.setCursor(Qt.CursorShape.PointingHandCursor)
         label.setText(
-            f'<a href="{url}" style="color:#38BDF8; text-decoration:none;">'
-            f"{text}</a>"
+            f'<a href="{url}" style="color:#38BDF8; text-decoration:none;">{text}</a>'
         )
         return label
 
@@ -881,7 +894,7 @@ class PengaturanAplikasiPage(QWidget):
         )
 
     def _apply_styles(self) -> None:
-        """Menerapkan lembar gaya QSS tema gelap selaras dengan halaman aplikasi lain."""
+        """Menerapkan lembar gaya QSS tema gelap selaras halaman lain."""
         down_icon_path = get_asset_path("icons/icon_down.svg").as_posix()
         self.setStyleSheet(
             f"""
@@ -1181,7 +1194,7 @@ class PengaturanAplikasiPage(QWidget):
         printers: list[PrinterInfo],
         selected_name: str = "",
     ) -> None:
-        """Mengisi dropdown daftar printer dengan prioritas printer thermal di urutan atas.
+        """Mengisi dropdown printer dengan prioritas printer thermal di atas.
 
         Args:
             printers: Daftar PrinterInfo hasil deteksi sistem.
@@ -1293,9 +1306,7 @@ class PengaturanAplikasiPage(QWidget):
             is_busy: True ketika proses uji cetak sedang berlangsung.
         """
         self._test_print_button.setEnabled(not is_busy)
-        self._test_print_button.setText(
-            "  Mencetak..." if is_busy else "  Test Cetak"
-        )
+        self._test_print_button.setText("  Mencetak..." if is_busy else "  Test Cetak")
 
     def _get_selected_printer_name(self) -> str:
         """Mengambil nama printer yang sedang dipilih pada dropdown.
@@ -1306,10 +1317,12 @@ class PengaturanAplikasiPage(QWidget):
         return str(self._printer_combo.currentData() or "").strip()
 
     def _update_selected_printer_meta(self) -> None:
-        """Memperbarui keterangan driver, port, dan lebar kertas printer yang dipilih."""
+        """Memperbarui keterangan driver, port, dan lebar kertas printer."""
         selected = self._get_selected_printer_name()
         if not selected:
-            thermal_count = sum(1 for item in self._detected_printers if item.is_thermal)
+            thermal_count = sum(
+                1 for item in self._detected_printers if item.is_thermal
+            )
             total_count = len(self._detected_printers)
             self._printer_meta_label.setText(
                 f"Terdeteksi {total_count} printer fisik ({thermal_count} thermal)."
@@ -1347,9 +1360,7 @@ class PengaturanAplikasiPage(QWidget):
         Args:
             config: Objek SystemConfig yang dimuat dari penyimpanan.
         """
-        self._auto_backup_restore_check.setChecked(
-            config.auto_backup_restore_on_update
-        )
+        self._auto_backup_restore_check.setChecked(config.auto_backup_restore_on_update)
 
     def get_system_config(self) -> SystemConfig:
         """Membaca input pengaturan sistem saat ini dan membentuk objek SystemConfig.
@@ -1362,5 +1373,5 @@ class PengaturanAplikasiPage(QWidget):
         )
 
     def _emit_test_print(self) -> None:
-        """Memancarkan sinyal permintaan uji cetak menggunakan konfigurasi form saat ini."""
+        """Memancarkan sinyal permintaan uji cetak dari konfigurasi form."""
         self.test_print_requested.emit(self.get_config())

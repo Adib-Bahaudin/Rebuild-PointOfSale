@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 from functools import partial
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import (
     QByteArray,
@@ -70,6 +70,10 @@ from PySide6.QtWidgets import (
 
 from ui.customsidebar import Sidebar
 from util.helper.formatrupiah import format_rupiah
+
+if TYPE_CHECKING:
+    from core.transaksi_backend import TransactionController
+    from util.core.dashboard_transaksi_helper import DashboardTransaksiHelper
 
 SCROLLBAR_STYLE = """
 QScrollBar:vertical {
@@ -138,41 +142,53 @@ SVG_POS_EMBLEM = """
       <stop offset="100%" stop-color="#A855F7"/>
     </linearGradient>
   </defs>
-  <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#bgGrad)" stroke="url(#borderGrad)" stroke-width="2.5"/>
-  <rect x="14" y="15" width="36" height="22" rx="5" fill="#0B1120" stroke="url(#screenGrad)" stroke-width="2"/>
+  <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#bgGrad)"
+        stroke="url(#borderGrad)" stroke-width="2.5"/>
+  <rect x="14" y="15" width="36" height="22" rx="5" fill="#0B1120"
+        stroke="url(#screenGrad)" stroke-width="2"/>
   <rect x="18" y="19" width="16" height="5" rx="2.5" fill="url(#screenGrad)"/>
   <circle cx="43" cy="21.5" r="2.5" fill="#F472B6"/>
   <rect x="18" y="28" width="28" height="4" rx="2" fill="#334155"/>
   <rect x="18" y="28" width="14" height="4" rx="2" fill="url(#accentGrad)"/>
-  <path d="M16 42 L48 42 L51 49 C51.5 50.2 50.6 51.5 49.2 51.5 L14.8 51.5 C13.4 51.5 12.5 50.2 13 49 Z" fill="#1E293B" stroke="#38BDF8" stroke-width="1.6"/>
+  <path d="M16 42 L48 42 L51 49 C51.5 50.2 50.6 51.5 49.2 51.5
+           L14.8 51.5 C13.4 51.5 12.5 50.2 13 49 Z"
+        fill="#1E293B" stroke="#38BDF8" stroke-width="1.6"/>
   <rect x="24" y="45" width="16" height="3" rx="1.5" fill="#34D399"/>
   <circle cx="51" cy="13" r="3" fill="#22D3EE" opacity="0.9"/>
 </svg>
 """
 
 SVG_USER_BADGE = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+     fill="none" stroke="#34D399" stroke-width="2.2"
+     stroke-linecap="round" stroke-linejoin="round">
   <circle cx="12" cy="8" r="4"/>
   <path d="M4 20c1.6-3.8 4.8-5.5 8-5.5s6.4 1.7 8 5.5"/>
 </svg>
 """
 
 SVG_ROLE_BADGE = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+     fill="none" stroke="#C084FC" stroke-width="2.2"
+     stroke-linecap="round" stroke-linejoin="round">
   <path d="M12 3l7 3v5c0 4.8-3 8.5-7 10-4-1.5-7-5.2-7-10V6l7-3z"/>
   <path d="M9.5 12l1.8 1.8 3.7-3.8"/>
 </svg>
 """
 
 SVG_SEARCH = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+     fill="none" stroke="#38BDF8" stroke-width="2.3"
+     stroke-linecap="round" stroke-linejoin="round">
   <circle cx="11" cy="11" r="7"/>
   <line x1="20" y1="20" x2="16.2" y2="16.2"/>
 </svg>
 """
 
 SVG_CART_PLUS = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#042F2E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+     fill="none" stroke="#042F2E" stroke-width="2.4"
+     stroke-linecap="round" stroke-linejoin="round">
   <circle cx="9" cy="20" r="1.5" fill="#042F2E"/>
   <circle cx="18" cy="20" r="1.5" fill="#042F2E"/>
   <path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 1.9-1.4L22 7H6"/>
@@ -195,8 +211,11 @@ SVG_EMPTY_CART = """
       <stop offset="100%" stop-color="#34D399"/>
     </linearGradient>
   </defs>
-  <circle cx="60" cy="60" r="46" fill="url(#haloGrad)" stroke="#334155" stroke-width="1.2"/>
-  <path d="M28 38 L38 38 L46 74 L84 74 L92 48 L41 48" fill="none" stroke="url(#cartStroke)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="60" cy="60" r="46" fill="url(#haloGrad)"
+          stroke="#334155" stroke-width="1.2"/>
+  <path d="M28 38 L38 38 L46 74 L84 74 L92 48 L41 48" fill="none"
+        stroke="url(#cartStroke)" stroke-width="4"
+        stroke-linecap="round" stroke-linejoin="round"/>
   <circle cx="52" cy="86" r="5" fill="#0F172A" stroke="#38BDF8" stroke-width="3"/>
   <circle cx="78" cy="86" r="5" fill="#0F172A" stroke="#34D399" stroke-width="3"/>
   <circle cx="88" cy="30" r="4" fill="#F472B6"/>
@@ -206,7 +225,9 @@ SVG_EMPTY_CART = """
 """
 
 SVG_TRASH = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FB7185" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+     fill="none" stroke="#FB7185" stroke-width="2.2"
+     stroke-linecap="round" stroke-linejoin="round">
   <polyline points="3 6 5 6 21 6"/>
   <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
   <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
@@ -216,7 +237,9 @@ SVG_TRASH = """
 """
 
 SVG_RECEIPT = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+     fill="none" stroke="#34D399" stroke-width="2.2"
+     stroke-linecap="round" stroke-linejoin="round">
   <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/>
   <line x1="9" y1="8" x2="15" y2="8"/>
   <line x1="9" y1="12" x2="15" y2="12"/>
@@ -225,7 +248,9 @@ SVG_RECEIPT = """
 """
 
 SVG_COINS = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+     fill="none" stroke="#22D3EE" stroke-width="2.1"
+     stroke-linecap="round" stroke-linejoin="round">
   <ellipse cx="10" cy="8" rx="6" ry="3"/>
   <path d="M4 8v5c0 1.7 2.7 3 6 3s6-1.3 6-3V8"/>
   <path d="M4 13v4c0 1.7 2.7 3 6 3s6-1.3 6-3v-4"/>
@@ -234,14 +259,19 @@ SVG_COINS = """
 """
 
 SVG_DISCOUNT = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#1E1B4B" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M20.6 11.4l-8-8A2 2 0 0 0 11.2 3H5a2 2 0 0 0-2 2v6.2a2 2 0 0 0 .6 1.4l8 8a2 2 0 0 0 2.8 0l6.2-6.2a2 2 0 0 0 0-2.8z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+     fill="none" stroke="#1E1B4B" stroke-width="2.3"
+     stroke-linecap="round" stroke-linejoin="round">
+  <path d="M20.6 11.4l-8-8A2 2 0 0 0 11.2 3H5a2 2 0 0 0-2 2v6.2
+           a2 2 0 0 0 .6 1.4l8 8a2 2 0 0 0 2.8 0l6.2-6.2a2 2 0 0 0 0-2.8z"/>
   <circle cx="8" cy="8" r="1.4" fill="#1E1B4B"/>
 </svg>
 """
 
 SVG_ROUNDING = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+     fill="none" stroke="#FFFFFF" stroke-width="2.2"
+     stroke-linecap="round" stroke-linejoin="round">
   <line x1="4" y1="7" x2="20" y2="7"/>
   <circle cx="9" cy="7" r="2.2" fill="#38BDF8"/>
   <line x1="4" y1="17" x2="20" y2="17"/>
@@ -250,21 +280,27 @@ SVG_ROUNDING = """
 """
 
 SVG_TIP = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+     fill="none" stroke="#FFFFFF" stroke-width="2.2"
+     stroke-linecap="round" stroke-linejoin="round">
   <path d="M12 3l2.2 5.4L20 10.5l-5.8 2.1L12 18l-2.2-5.4L4 10.5l5.8-2.1L12 3z"/>
   <circle cx="19" cy="5" r="1.3" fill="#67E8F9"/>
 </svg>
 """
 
 SVG_PAY = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#042F2E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+     fill="none" stroke="#042F2E" stroke-width="2.5"
+     stroke-linecap="round" stroke-linejoin="round">
   <circle cx="12" cy="12" r="9"/>
   <polyline points="8.5 12.2 11 14.8 16 9.5"/>
 </svg>
 """
 
 SVG_CALENDAR = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FDA4AF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+     fill="none" stroke="#FDA4AF" stroke-width="2.2"
+     stroke-linecap="round" stroke-linejoin="round">
   <rect x="3" y="4" width="18" height="18" rx="2"/>
   <line x1="16" y1="2" x2="16" y2="6"/>
   <line x1="8" y1="2" x2="8" y2="6"/>
@@ -406,7 +442,9 @@ class ModernToggleCheckBox(QCheckBox):
         track_rect = QRectF(1.0, track_y, track_width, track_height)
 
         if self.isChecked():
-            track_grad = QLinearGradient(0.0, track_y, track_width, track_y + track_height)
+            track_grad = QLinearGradient(
+                0.0, track_y, track_width, track_y + track_height
+            )
             track_grad.setColorAt(0.0, QColor("#10B981"))
             track_grad.setColorAt(1.0, QColor("#06B6D4"))
             painter.setBrush(QBrush(track_grad))
@@ -426,7 +464,11 @@ class ModernToggleCheckBox(QCheckBox):
         painter.setBrush(QBrush(QColor("#F8FAFC")))
         painter.drawEllipse(QRectF(knob_x, knob_y, knob_diameter, knob_diameter))
 
-        text_color = QColor("#34D399") if (self.isChecked() or self.hasFocus()) else QColor("#CBD5E1")
+        text_color = (
+            QColor("#34D399")
+            if (self.isChecked() or self.hasFocus())
+            else QColor("#CBD5E1")
+        )
         painter.setPen(text_color)
         text_rect = QRectF(
             track_width + 10.0,
@@ -434,7 +476,9 @@ class ModernToggleCheckBox(QCheckBox):
             float(self.width()) - (track_width + 10.0),
             float(self.height()),
         )
-        text_option = QTextOption(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        text_option = QTextOption(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         painter.drawText(text_rect, self.text(), text_option)
         painter.end()
 
@@ -521,9 +565,7 @@ class TransactionHeader(QWidget):
         layout.addWidget(pos_icon)
 
         header_title = (
-            "SISIPKAN TRANSAKSI"
-            if self._allow_custom_date
-            else "TRANSAKSI PENJUALAN"
+            "SISIPKAN TRANSAKSI" if self._allow_custom_date else "TRANSAKSI PENJUALAN"
         )
         self.title_label = QLabel(header_title)
         self.title_label.setStyleSheet(
@@ -647,10 +689,14 @@ class TransactionHeader(QWidget):
             layout.addWidget(self._build_custom_date_card())
 
     def _build_custom_date_card(self) -> QFrame:
-        """Membangun kartu input tanggal dan waktu transaksi manual di sisi kanan header.
+        """Membangun kartu input tanggal dan waktu transaksi manual.
+
+        Kartu ditempatkan di sisi kanan header agar kasir dapat mengubah
+        waktu transaksi tanpa meninggalkan halaman.
 
         Returns:
-            Widget QFrame berisi pemilih tanggal transaksi dan tombol reset ke waktu saat ini.
+            Widget QFrame berisi pemilih tanggal transaksi dan tombol reset
+            ke waktu saat ini.
         """
         date_card = QFrame(self)
         date_card.setObjectName("customSaleDateCard")
@@ -827,7 +873,8 @@ class QuickSearchLineEdit(QLineEdit):
     """Input pencarian produk cepat yang dioptimalkan untuk keyboard dan autocomplete.
 
     Signals:
-        item_submitted: Dipancarkan saat Enter ditekan ketika popup autocomplete tidak terbuka.
+        item_submitted: Dipancarkan saat Enter ditekan ketika popup
+            autocomplete tidak terbuka.
     """
 
     item_submitted = Signal(str)
@@ -842,7 +889,7 @@ class QuickSearchLineEdit(QLineEdit):
         self.setClearButtonEnabled(True)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
-        """Menangani tombol Enter dan Panah Bawah agar tidak bentrok dengan popup completer.
+        """Menangani tombol Enter dan Panah Bawah tanpa bentrok popup completer.
 
         Args:
             event: Objek QKeyEvent dari sistem input Qt.
@@ -860,15 +907,16 @@ class QuickSearchLineEdit(QLineEdit):
             event.accept()
             return
 
-        if key == Qt.Key.Key_Down and not popup_visible:
-            if (
-                completer is not None
-                and self.text().strip()
-                and completer.completionCount() > 0
-            ):
-                completer.complete()
-                event.accept()
-                return
+        if (
+            key == Qt.Key.Key_Down
+            and not popup_visible
+            and completer is not None
+            and self.text().strip()
+            and completer.completionCount() > 0
+        ):
+            completer.complete()
+            event.accept()
+            return
 
         super().keyPressEvent(event)
 
@@ -913,7 +961,9 @@ class ProductSearchPanel(CardWidget):
         )
 
         self.category_combo = ModernComboBox()
-        self.category_combo.addItems(["Semua Produk", "Produk Satuan", "Produk Paket", "Jasa"])
+        self.category_combo.addItems(
+            ["Semua Produk", "Produk Satuan", "Produk Paket", "Jasa"]
+        )
         self.category_combo.setFixedWidth(200)
         self.category_combo.setMinimumHeight(40)
         self.category_combo.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
@@ -1044,7 +1094,7 @@ class ProductSearchPanel(CardWidget):
         )
 
     def _on_search_enter(self) -> None:
-        """Memancarkan sinyal saat pengguna menekan tombol Enter pada input pencarian."""
+        """Memancarkan sinyal saat pengguna menekan Enter pada input pencarian."""
         self.search_submitted.emit(
             self.search_input.text().strip(),
             self.category_combo.currentText(),
@@ -1076,7 +1126,7 @@ class ProductSearchPanel(CardWidget):
         self.category_combo.addItems(categories)
 
     def clear_search(self) -> None:
-        """Mengosongkan input pencarian dan mengembalikan teks bantuan ke kondisi awal."""
+        """Mengosongkan input pencarian dan mengembalikan teks bantuan awal."""
         self.search_input.clear()
         self.helper_label.setText("Cari produk berdasarkan SKU atau nama produk.")
         self.helper_label.setStyleSheet(
@@ -1093,12 +1143,13 @@ class ProductSearchPanel(CardWidget):
         self.helper_label.setText(text)
         color = "#FB7185" if is_error else "#94A3B8"
         self.helper_label.setStyleSheet(
-            f"color: {color}; font-size: 11px; font-weight: 600; background-color: transparent;"
+            f"color: {color}; font-size: 11px; font-weight: 600; "
+            "background-color: transparent;"
         )
 
 
 class QuantityControlWidget(QWidget):
-    """Widget pengontrol kuantitas item keranjang dengan tombol kurang, tambah, dan spinbox."""
+    """Widget pengontrol kuantitas item keranjang beserta tombol plus-minus."""
 
     quantity_changed = Signal(int)
 
@@ -1110,7 +1161,7 @@ class QuantityControlWidget(QWidget):
             parent: Objek widget induk opsional.
         """
         super().__init__(parent)
-        self._last_qty: int = int(initial_qty)
+        self._last_qty: int = initial_qty
         self._setup_ui(initial_qty)
 
     def _setup_ui(self, initial_qty: int) -> None:
@@ -1151,7 +1202,7 @@ class QuantityControlWidget(QWidget):
 
         self.qty_spin = QSpinBox()
         self.qty_spin.setRange(0, 99999)
-        self.qty_spin.setValue(int(initial_qty))
+        self.qty_spin.setValue(initial_qty)
         self.qty_spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.qty_spin.setFixedSize(48, 25)
         self.qty_spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
@@ -1249,8 +1300,8 @@ class QuantityControlWidget(QWidget):
         Args:
             value: Nilai integer kuantitas baru.
         """
-        self._last_qty = int(value)
-        self.qty_spin.setValue(int(value))
+        self._last_qty = value
+        self.qty_spin.setValue(value)
 
 
 class CartPanel(CardWidget):
@@ -1299,7 +1350,9 @@ class CartPanel(CardWidget):
             horizontal_header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
             horizontal_header.setSectionsClickable(False)
             horizontal_header.setHighlightSections(False)
-            horizontal_header.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            horizontal_header.setAttribute(
+                Qt.WidgetAttribute.WA_TransparentForMouseEvents, True
+            )
 
         self.table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
@@ -1353,10 +1406,13 @@ class CartPanel(CardWidget):
         self.empty_state_label = QLabel("Keranjang masih kosong.")
         self.empty_state_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty_state_label.setStyleSheet(
-            "color: #E2E8F0; font-size: 15px; font-weight: 700; background-color: transparent;"
+            "color: #E2E8F0; font-size: 15px; font-weight: 700; "
+            "background-color: transparent;"
         )
 
-        empty_hint = QLabel("Ketik nama produk atau scan SKU di atas untuk memulai transaksi.")
+        empty_hint = QLabel(
+            "Ketik nama produk atau scan SKU di atas untuk memulai transaksi."
+        )
         empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         empty_hint.setStyleSheet(
             "color: #64748B; font-size: 12px; background-color: transparent;"
@@ -1412,7 +1468,8 @@ class CartPanel(CardWidget):
     def _create_selectable_label(
         self,
         text: str,
-        alignment: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+        alignment: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignLeft
+        | Qt.AlignmentFlag.AlignVCenter,
         color: str = "#F1F5F9",
         bold: bool = False,
     ) -> QLabel:
@@ -1654,11 +1711,13 @@ class TransactionSummaryPanel(CardWidget):
             row_layout.setContentsMargins(2, 0, 2, 0)
             lbl = QLabel(label_text)
             lbl.setStyleSheet(
-                "color: #94A3B8; font-size: 12px; font-weight: 500; background-color: transparent;"
+                "color: #94A3B8; font-size: 12px; font-weight: 500; "
+                "background-color: transparent;"
             )
             val = QLabel(value_text)
             val.setStyleSheet(
-                f"color: {value_color}; font-size: 13px; font-weight: 700; background-color: transparent;"
+                f"color: {value_color}; font-size: 13px; font-weight: 700; "
+                "background-color: transparent;"
             )
             val.setAlignment(Qt.AlignmentFlag.AlignRight)
             row_layout.addWidget(lbl)
@@ -1845,7 +1904,8 @@ class PaymentPanel(CardWidget):
 
         common_input_style = self._build_input_style()
         field_label_style = (
-            "color: #CBD5E1; font-size: 12px; font-weight: 600; background-color: transparent;"
+            "color: #CBD5E1; font-size: 12px; font-weight: 600; "
+            "background-color: transparent;"
         )
 
         amount_layout = QHBoxLayout()
@@ -2038,14 +2098,15 @@ class PaymentPanel(CardWidget):
             if 0 < amount <= 1000:
                 return (
                     False,
-                    "Untuk metode 'Belum Lunas', nominal bayar harus Rp 0 (tanpa DP/tempo) "
-                    "atau lebih dari Rp 1.000 (uang muka / DP).",
+                    "Untuk metode 'Belum Lunas', nominal bayar harus Rp 0 "
+                    "(tanpa DP/tempo) atau lebih dari Rp 1.000 (uang muka / DP).",
                 )
             if not cust:
                 return (
                     False,
-                    "Nama Customer wajib diisi untuk transaksi 'Belum Lunas' (UNPAID / PARTIAL) "
-                    "agar piutang jelas tertagih ke pelanggan tertentu.",
+                    "Nama Customer wajib diisi untuk transaksi 'Belum Lunas' "
+                    "(UNPAID / PARTIAL) agar piutang jelas tertagih ke "
+                    "pelanggan tertentu.",
                 )
         elif status != "PAID" and not cust:
             return (
@@ -2135,15 +2196,16 @@ class PaymentPanel(CardWidget):
         """Mengatur status bawaan toggle cetak nota pada panel pembayaran.
 
         Args:
-            default_enabled: True untuk default cetak nota setiap transaksi, False untuk tanpa nota.
+            default_enabled: True untuk default cetak nota setiap transaksi,
+                False untuk tanpa nota.
             apply_now: Jika True, langsung menerapkan nilai bawaan ke toggle saat ini.
         """
-        self._default_print_receipt = bool(default_enabled)
+        self._default_print_receipt = default_enabled
         if apply_now:
             self.print_check.setChecked(self._default_print_receipt)
 
     def set_customers(self, customers: Sequence[str | dict[str, Any]]) -> None:
-        """Mengisi daftar pelanggan pada dropdown auto-completer tanpa menimpa ketikan aktif.
+        """Mengisi daftar pelanggan pada dropdown tanpa menimpa ketikan aktif.
 
         Args:
             customers: Daftar nama string atau dictionary pelanggan (id, name, phone).
@@ -2159,7 +2221,7 @@ class PaymentPanel(CardWidget):
                 cust_id = customer.get("id")
                 phone = str(customer.get("phone", "")).strip()
             else:
-                name = str(customer).strip()
+                name = customer.strip()
                 cust_id = None
                 phone = ""
 
@@ -2417,6 +2479,9 @@ class DashboardPOS(QWidget):
     payment_method_changed = Signal(str)
     page_entered = Signal()
 
+    _transaksi_helper: DashboardTransaksiHelper
+    _transaksi_controller: TransactionController
+
     def __init__(
         self,
         user_name: str = "KASIR",
@@ -2521,7 +2586,7 @@ class DashboardPOS(QWidget):
         main_layout.addWidget(right_widget)
 
     def _connect_signals(self) -> None:
-        """Menghubungkan sinyal-sinyal komponen sub-panel ke sinyal publik DashboardPOS."""
+        """Menghubungkan sinyal sub-panel ke sinyal publik DashboardPOS."""
         self.sidebar.nav_changed.connect(self.navigation_requested.emit)
         self.search_panel.search_submitted.connect(self.search_requested.emit)
         self.search_panel.add_requested.connect(self.add_to_cart_requested.emit)
@@ -2593,7 +2658,8 @@ class DashboardPOS(QWidget):
         """Memperbarui status bawaan toggle cetak nota pada panel pembayaran.
 
         Args:
-            default_enabled: True untuk default cetak nota setiap transaksi, False untuk tanpa nota.
+            default_enabled: True untuk default cetak nota setiap transaksi,
+                False untuk tanpa nota.
             apply_now: Jika True, langsung menerapkan nilai bawaan ke toggle saat ini.
         """
         self.payment_panel.set_default_print_receipt(
@@ -2675,7 +2741,7 @@ class DashboardPOS(QWidget):
         self.payment_panel.set_customers(customers)
 
     def on_page_entered(self) -> None:
-        """Hook siklus hidup yang dipanggil otomatis oleh MainShell saat halaman dibuka."""
+        """Hook siklus hidup yang dipanggil MainShell saat halaman dibuka."""
         self.page_entered.emit()
 
     def _on_amount_submitted(self) -> None:
@@ -2689,7 +2755,7 @@ class DashboardPOS(QWidget):
             self.action_panel.btn_bayar.animateClick()
 
     def clear_transaction(self) -> None:
-        """Mengosongkan keranjang belanja, ringkasan transaksi, dan formulir pembayaran."""
+        """Mengosongkan keranjang, ringkasan transaksi, dan formulir bayar."""
         self.cart_panel.clear_cart()
         self.summary_panel.reset_summary()
         self.payment_panel.clear_form()

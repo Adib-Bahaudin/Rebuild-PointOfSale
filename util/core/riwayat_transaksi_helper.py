@@ -15,8 +15,8 @@ Fasilitas yang disediakan meliputi:
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QLineEdit, QWidget
@@ -138,7 +138,9 @@ class RiwayatTransaksiHelper(QObject):
             else AsyncReceiptPrinter(parent=self)
         )
 
-        self._on_data_loaded_callbacks: list[Callable[[PaginatedTransactionsResult], None]] = []
+        self._on_data_loaded_callbacks: list[
+            Callable[[PaginatedTransactionsResult], None]
+        ] = []
         self._on_detail_callbacks: list[Callable[[TransactionFullDetail], None]] = []
         self._on_print_callbacks: list[Callable[[TransactionFullDetail], None]] = []
         self._on_export_callbacks: list[Callable[[str, str], None]] = []
@@ -154,8 +156,8 @@ class RiwayatTransaksiHelper(QObject):
 
     def _attach_references(self) -> None:
         """Menyimpan referensi helper dan backend pada atribut instance page."""
-        setattr(self.page, "_riwayat_helper", self)
-        setattr(self.page, "_riwayat_backend", self.backend)
+        self.page._riwayat_helper = self
+        self.page._riwayat_backend = self.backend
 
     def _setup_connections(self) -> None:
         """Menghubungkan sinyal-sinyal RiwayatBackend, halaman, dan printer asinkron ke handler."""
@@ -486,7 +488,9 @@ class RiwayatTransaksiHelper(QObject):
         """
         return self.backend.load_transactions(criteria=criteria, page=page)
 
-    def get_transaction_detail(self, invoice_number: str) -> TransactionFullDetail | None:
+    def get_transaction_detail(
+        self, invoice_number: str
+    ) -> TransactionFullDetail | None:
         """Mengambil detail transaksi lengkap berdasarkan nomor faktur.
 
         Args:
