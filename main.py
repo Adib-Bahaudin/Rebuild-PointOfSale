@@ -199,6 +199,15 @@ def main() -> int:
     active_user_id: int | None = None
     active_transitions: dict[QWidget, QPropertyAnimation] = {}
 
+    def release_window_transitions(target_win: QWidget) -> None:
+        """Menghentikan dan menghapus entri transisi yang terkait dengan jendela."""
+        for win, anim in list(active_transitions.items()):
+            if win is target_win or anim.targetObject() is target_win:
+                active_transitions.pop(win, None)
+                if anim.state() == QAbstractAnimation.State.Running:
+                    anim.stop()
+                anim.deleteLater()
+
     def animate_window_transition(show_win: QWidget, hide_win: QWidget) -> None:
         """Menjalankan animasi transisi antar jendela tanpa frame kosong.
 
@@ -209,12 +218,11 @@ def main() -> int:
 
         Jendela sumber hanya disembunyikan (hide) agar cache halaman tetap terjaga.
         """
-        previous_anim = active_transitions.get(show_win)
-        if (
-            previous_anim is not None
-            and previous_anim.state() == QAbstractAnimation.State.Running
-        ):
-            previous_anim.stop()
+        previous_anim = active_transitions.pop(show_win, None)
+        if previous_anim is not None:
+            if previous_anim.state() == QAbstractAnimation.State.Running:
+                previous_anim.stop()
+            previous_anim.deleteLater()
 
         hide_win.setWindowOpacity(1.0)
         show_win.setWindowOpacity(1.0)
@@ -231,6 +239,9 @@ def main() -> int:
         fade_out.setEasingCurve(QEasingCurve.Type.InCubic)
 
         def finish_transition() -> None:
+            if active_transitions.get(show_win) is fade_out:
+                active_transitions.pop(show_win, None)
+            fade_out.deleteLater()
             hide_win.hide()
             hide_win.setWindowOpacity(1.0)
             show_win.raise_()
@@ -275,7 +286,10 @@ def main() -> int:
                 return
 
             if dashboard_window is not None:
-                dashboard_window.close()
+                old_dashboard = dashboard_window
+                release_window_transitions(old_dashboard)
+                old_dashboard.close()
+                old_dashboard.deleteLater()
 
             active_user_id = user_id
             dashboard_window = MainShell(
