@@ -368,8 +368,8 @@ cdef void _validate_frames(object frames):
             terlarang, eksekusi kode dinamis, atau frame di luar aplikasi.
     """
     cdef list chain = list(frames)
-    cdef int total
-    cdef int index
+    cdef Py_ssize_t total
+    cdef Py_ssize_t index
     cdef object frame
     cdef object root
     cdef str module_name
