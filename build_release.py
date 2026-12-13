@@ -156,9 +156,9 @@ def _validate_release_artifacts(dist_dir: Path) -> None:
         raise RuntimeError("Ukuran modul brankas tidak sesuai dengan manifest.")
     if manifest.get("sha256") != _sha256_file(pyd_path):
         raise RuntimeError("Digest modul brankas tidak sesuai dengan manifest.")
-    dist_pyd = dist_dir / "database" / pyd_path.name
-    if dist_pyd.is_file() and manifest.get("sha256") != _sha256_file(dist_pyd):
-        raise RuntimeError("Digest modul brankas di bundle tidak sesuai manifest.")
+    dist_pyds = list((dist_dir / "database").glob("db_vault*.pyd"))
+    if len(dist_pyds) != 1 or manifest.get("sha256") != _sha256_file(dist_pyds[0]):
+        raise RuntimeError("Modul brankas di bundle hilang atau tidak sesuai manifest.")
 
 
 def _run_command(command: list[str], step_name: str) -> None:
@@ -171,8 +171,8 @@ def _run_command(command: list[str], step_name: str) -> None:
     Raises:
         RuntimeError: Jika proses eksternal keluar dengan kode status bukan nol.
     """
-    print(f"\n=== [{step_name}] ===")
-    print("Perintah:", " ".join(command))
+    print(f"\n=== [{step_name}] ===", flush=True)
+    print("Perintah:", " ".join(command), flush=True)
     completed = subprocess.run(command, cwd=ROOT_DIR, check=False)
     if completed.returncode != 0:
         raise RuntimeError(
@@ -331,6 +331,17 @@ def _pack_velopack_release(vpk_path: str, dist_dir: Path) -> None:
         "--outputDir",
         str(VELOPACK_OUTPUT_DIR),
     ]
+    thumbprint = os.environ.get("BPS_SIGN_CERT", "").strip()
+    if thumbprint:
+        timestamp_url = (
+            os.environ.get("BPS_TIMESTAMP_URL", "").strip() or DEFAULT_TIMESTAMP_URL
+        )
+        command.extend([
+            "--signParams",
+            f"/sha1 {thumbprint} /fd SHA256 /tr {timestamp_url} /td SHA256",
+            "--signExclude",
+            r"\.pyd$",
+        ])
     _run_command(command, "Pengemasan Velopack (vpk pack)")
 
 
