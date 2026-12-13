@@ -156,8 +156,8 @@ def _validate_release_artifacts(dist_dir: Path) -> None:
         raise RuntimeError("Ukuran modul brankas tidak sesuai dengan manifest.")
     if manifest.get("sha256") != _sha256_file(pyd_path):
         raise RuntimeError("Digest modul brankas tidak sesuai dengan manifest.")
-    dist_pyds = list((dist_dir / "database").glob("db_vault*.pyd"))
-    if len(dist_pyds) != 1 or manifest.get("sha256") != _sha256_file(dist_pyds[0]):
+    dist_pyd = dist_dir / "database" / str(manifest.get("pyd_name"))
+    if not dist_pyd.is_file() or manifest.get("sha256") != _sha256_file(dist_pyd):
         raise RuntimeError("Modul brankas di bundle hilang atau tidak sesuai manifest.")
 
 
@@ -358,6 +358,9 @@ def main() -> int:
         _sign_binary(pyd_path, "2/5 Authenticode brankas")
         _generate_vault_manifest(pyd_path)
         dist_dir = _build_nuitka_standalone()
+        dist_pyd = next((dist_dir / "database").glob("db_vault*.pyd"))
+        _generate_vault_manifest(dist_pyd)
+        shutil.copy2(MANIFEST_PATH, dist_dir / "database" / MANIFEST_PATH.name)
         _validate_release_artifacts(dist_dir)
         _pack_velopack_release(vpk_path, dist_dir)
     except Exception as exc:
