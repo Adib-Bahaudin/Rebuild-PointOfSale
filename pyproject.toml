@@ -1,6 +1,6 @@
 [project]
 name = "barokah-pos"
-version = "2.4.2"
+version = "2.4.3-alpha"
 description = "Aplikasi Point of Sale (POS) offline dengan enkripsi SQLCipher untuk UMKM."
 readme = "README.md"
 requires-python = ">=3.12"
