@@ -89,7 +89,7 @@ Ikuti tahap di bawah ini untuk membangun Entropy db_vault sebelum menjalankan ap
 > * `_SALT_MASKED`
 > * `RECOVERY_KEY_HEX` (64 karakter heksadesimal)
 > **Penting:** Simpan `RECOVERY_KEY_HEX` secara luring di tempat yang aman (misalnya pengelola sandi atau catatan cetak). Kunci ini diperlukan jika suatu saat Anda harus membuka atau memulihkan file `.db` diluar aplikasi ([*DB Browser for SQLite*]()).
-> ### B. Menyiapkan `util/helper/database/db_vault.pyx`
+> ### B. Menyiapkan `database/db_vault.pyx`
 > 1. Salin file templat `database/db_vault.pyx.example` dan ubah namanya menjadi `database/db_vault.pyx`.
 > 2. Buka `database/db_vault.pyx`, lalu ganti nilai `_MASK`, `_PART_A`, `_PART_B`, dan `_SALT_MASKED` dengan hasil dari Tahap A.
 > ```bash
@@ -117,54 +117,31 @@ Ikuti tahap di bawah ini untuk membangun Entropy db_vault sebelum menjalankan ap
 
 Jika semua langkah berhasil, file biner seperti `database/db_vault.cp312-win_amd64.pyd` akan muncul di dalam folder `database/`.
 
-## 3. Model Keamanan Database
+## 3. Setup Manifest dan tanda tangan rilis
+Membangun pertahanan berlapis pada modul brankas terkompilasi. `bootstrap_integrity.py` memverifikasi manifest SHA-256 dan tanda tangan Ed25519 db_vault sebelum modul aplikasi diimpor.
 
-Aplikasi memakai pertahanan berlapis pada modul brankas terkompilasi:
-
-- **Identitas host asli.** `db_vault` membaca executable host melalui `GetModuleFileNameW`, bukan `sys.executable` atau `sys.frozen`. Hanya `BarokahPOS.exe` (profil produksi) dan `python.exe`/`pythonw.exe` (profil pengembangan) yang dikenali.
-- **Rantai pemanggilan.** Setiap pembukaan database harus berasal dari `main.py` atau dari worker `_BackupRestoreWorker` pada modul `util.core.user_helper`. `python -c`, `python -m`, `runpy`, `exec`, REPL, debugger, dan skrip yang mengimpor `database.db_connection` langsung akan ditolak.
-- **Kebijakan pemanggil.** Factory koneksi, pembukaan koneksi, ekspor backup, dan probe brankas masing-masing memiliki daftar modul pemanggil yang diizinkan.
-- **Pemisahan data pengembangan.** Eksekusi sumber hanya boleh memakai `barokah_database.db` di akar repositori dan `vault.dev.bin`. Menyalin `vault.bin` produksi ke repositori tidak membuatnya dapat dipakai oleh `python main.py`.
-- **Integritas biner.** `bootstrap_integrity.py` memverifikasi manifest SHA-256 dan tanda tangan Ed25519 atas `database/db_vault*.pyd` sebelum modul aplikasi diimpor. Verifikasi Authenticode dapat diaktifkan lewat manifest.
-
-### Migrasi vault pengembangan
-
-Versi sebelumnya memakai `vault.bin` di akar repositori. Sekarang jalur pengembangan memakai `vault.dev.bin`:
-
-```powershell
-Rename-Item vault.bin vault.dev.bin
-```
-
-Jika Anda ingin mempertahankan `vault.bin` sebagai arsip, salin terlebih dahulu lalu ubah nama salinannya. Jangan menghapus vault lama sebelum memastikan database pengembangan dapat dibuka. Database pengembangan yang sudah ada memakai DEK yang sama, sehingga `vault.dev.bin` harus berasal dari vault lama, bukan vault acak baru.
-
-### Seeder data pengujian
-
-Seeder hanya dapat dijalankan melalui entry point aplikasi:
-
-```powershell
-python main.py --dev-seed
-python main.py --dev-seed D:\path\barokah_database.db
-BarokahPOS.exe --dev-seed
-```
-
-Seeder ditolak pada mode produksi dan menolak database di luar direktori proyek.
-
-### Manifest dan tanda tangan rilis
-
-1. Bangkitkan kunci Ed25519 sekali di luar repositori:
+### A. Bangkitkan kunci Ed25519 sekali di luar repositori:
 
    ```powershell
-   .\.venv\Scripts\python.exe tools\generate_signing_key.py --out D:\kunci\barokah_manifest.pem
+   python tools\generate_signing_key.py
    ```
 
-2. Tempelkan kunci publik base64 yang dicetak ke `_ED25519_PUBLIC_KEY_B64` di `bootstrap_integrity.py`.
-3. Saat build, set `BPS_MANIFEST_KEY` ke path kunci privat agar manifest ditandatangani. Tanpa variabel ini, build lokal menulis manifest tanpa tanda tangan.
-4. Untuk Authenticode, set `BPS_SIGN_CERT` (thumbprint sertifikat) dan pastikan `signtool` tersedia. Set `BPS_REQUIRE_AUTHENTICODE=1` bila verifikasi Authenticode wajib.
-5. `build_release.py` menolak pengemasan jika guard tidak ada di `db_vault.pyx`, manifest hilang, atau digest `.pyd` tidak cocok.
+Tempelkan kunci publik base64 yang dicetak ke `_ED25519_PUBLIC_KEY_B64` di `bootstrap_integrity.py`.
 
-### Batasan yang tidak diklaim
+### B. Buat dan Pasang Sertifikat `.crt` milikmu sendiri
 
-Guard ini tidak melindungi dari DLL injection ke proses yang sedang berjalan, dump memori, patching biner oleh pengguna dengan hak yang sama, atau penyerang dengan hak Administrator/SYSTEM. Guard juga bergantung pada frame Python asli; build Nuitka wajib memakai `--python-frames` dan harus diuji pada build standalone.
+Pasang kunci dan **THUMBPRINT** Sertifikatmu agar dapat ditemukan oleh `signtool`
+
+```powershell
+$env:BPS_MANIFEST_KEY = "$HOME\.barokahpos_keys\vault_manifest_ed25519.pem"
+$env:BPS_SIGN_CERT = "TEMPEL_THUMBPRINT_DI_SINI"
+```
+
+dan pastikan `signtool` tersedia. Set `BPS_REQUIRE_AUTHENTICODE=1` bila verifikasi Authenticode wajib.
+
+```powershell
+$env:BPS_REQUIRE_AUTHENTICODE = "1"
+```
 
 ## 4. App Siap
 Konfigurasi Dasar yang harus kamu tau
