@@ -6,6 +6,39 @@ from pathlib import Path
 
 from sqlcipher3 import dbapi2 as sqlcipher
 
+def _arm_application_session() -> None:
+    """Mengaktifkan sesi tepercaya aplikasi untuk operasi database.
+
+    Fungsi ini bersifat internal dan bukan bagian dari API publik yang stabil.
+
+    Raises:
+        RuntimeError: Jika host, bundle, atau rantai pemanggilan tidak sah.
+    """
+
+def _disarm_application_session() -> None:
+    """Menonaktifkan sesi dan menghapus token sesi dari memori.
+
+    Fungsi ini bersifat internal dan bukan bagian dari API publik yang stabil.
+    """
+
+def _assert_trusted_invocation(
+    policy: str,
+    db_path: object,
+    vault_path: object,
+) -> None:
+    """Memastikan operasi database dipanggil dari konteks aplikasi tepercaya.
+
+    Fungsi ini bersifat internal dan bukan bagian dari API publik yang stabil.
+
+    Args:
+        policy: Nama kebijakan operasi database.
+        db_path: Path database yang akan dibuka, atau None.
+        vault_path: Path brankas yang akan dipakai, atau None.
+
+    Raises:
+        RuntimeError: Jika pemanggilan tidak memenuhi kebijakan keamanan.
+    """
+
 def has_vault_key(vault_path: Path | None = None) -> bool:
     """Memeriksa apakah file brankas kunci lokal sudah tersedia di disk.
 

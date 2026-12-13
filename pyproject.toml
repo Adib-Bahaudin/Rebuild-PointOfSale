@@ -14,6 +14,7 @@ dependencies = [
     "setuptools",
     "velopack",
     "pywin32",
+    "cryptography>=42.0",
 ]
 
 [tool.ruff]
@@ -41,6 +42,9 @@ select = [
     "D",   # pydocstyle
 ]
 ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+"main.py" = ["E402"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

@@ -8,3 +8,4 @@ setuptools
 wheel
 velopack
 pywin32
+cryptography>=42.0

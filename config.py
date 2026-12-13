@@ -119,7 +119,7 @@ DEFAULT_DB_PATH: Final[Path] = (
     DATABASE_DIR / DATABASE_NAME if IS_PRODUCTION else APP_DATA_DIR / DATABASE_NAME
 )
 
-VAULT_KEY_NAME: Final[str] = "vault.bin"
+VAULT_KEY_NAME: Final[str] = "vault.bin" if IS_PRODUCTION else "vault.dev.bin"
 VAULT_KEY_PATH: Final[Path] = (
     DATABASE_DIR / VAULT_KEY_NAME if IS_PRODUCTION else APP_DATA_DIR / VAULT_KEY_NAME
 )

@@ -19,11 +19,43 @@ import sys
 import tempfile
 from typing import Any, Final, cast
 
+from libc.string cimport memcpy, memset
 from sqlcipher3 import dbapi2 as sqlcipher
 
-from config import VAULT_KEY_PATH
+from config import DATABASE_NAME, PROJECT_ROOT, VAULT_KEY_PATH
 
 logger = logging.getLogger(__name__)
+
+cdef bint _SESSION_ARMED = False
+cdef bint _SESSION_IS_DEV = False
+cdef unsigned long _SESSION_PID = 0
+cdef str _SESSION_HOST_PATH = ""
+cdef object _GETFRAME = sys._getframe
+cdef unsigned char _SESSION_TOKEN[32]
+
+cdef str _EXPECTED_EXE_STEM = "BarokahPOS"
+cdef tuple _DEV_EXE_STEMS = ("python", "pythonw")
+cdef tuple _APP_MODULE_PREFIXES = ("core.", "util.", "ui.", "database.")
+cdef tuple _TRANSPARENT_MODULES = ("contextlib",)
+cdef tuple _DENIED_MODULES = (
+    "runpy",
+    "importlib",
+    "pdb",
+    "bdb",
+    "code",
+    "IPython",
+    "pytest",
+    "_pytest",
+    "site",
+    "sitecustomize",
+    "usercustomize",
+)
+cdef tuple _DENIED_FRAME_NAMES = ("<string>", "<exec>", "<run_path>")
+cdef tuple _ALLOWED_THREAD_ROOTS = (("util.core.user_helper", "run"),)
+cdef int _MAX_FRAME_DEPTH = 64
+cdef str _DEV_DB_NAME = DATABASE_NAME
+cdef str _DEV_VAULT_NAME = "vault.dev.bin"
+cdef str _DEV_SEEDER_MODULE = "seed_inventory_testing"
 
 cdef int _MASK = 0x00
 cdef bytes _PART_A = bytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
@@ -51,6 +83,533 @@ class _DataBlob(ctypes.Structure):
         ("cbData", wintypes.DWORD),
         ("pbData", ctypes.POINTER(ctypes.c_char)),
     ]
+
+
+cdef bint _module_matches_prefix(str module_name, str prefix):
+    """Memeriksa apakah nama modul sama dengan atau berada di bawah prefix tertentu.
+
+    Args:
+        module_name: Nama modul yang sedang diperiksa.
+        prefix: Nama modul induk tanpa akhiran titik.
+
+    Returns:
+        True jika modul identik dengan prefix atau merupakan submodulnya.
+    """
+    return module_name == prefix or module_name.startswith(prefix + ".")
+
+
+cdef bint _is_app_module(str module_name):
+    """Memeriksa apakah modul termasuk lapisan resmi aplikasi.
+
+    Args:
+        module_name: Nama modul yang sedang diperiksa.
+
+    Returns:
+        True jika modul berada di bawah prefix aplikasi, merupakan modul
+        transparan yang diizinkan, atau merupakan seeder pengembangan.
+    """
+    cdef str prefix
+    for prefix in _APP_MODULE_PREFIXES:
+        if module_name.startswith(prefix):
+            return True
+    if _SESSION_IS_DEV and module_name == _DEV_SEEDER_MODULE:
+        return True
+    return module_name in _TRANSPARENT_MODULES
+
+
+cdef bint _is_denied_module(str module_name):
+    """Memeriksa apakah modul termasuk daftar modul yang dilarang.
+
+    Args:
+        module_name: Nama modul yang sedang diperiksa.
+
+    Returns:
+        True jika modul cocok dengan salah satu nama atau prefix terlarang.
+    """
+    cdef str denied
+    for denied in _DENIED_MODULES:
+        if _module_matches_prefix(module_name, denied):
+            return True
+    return False
+
+
+cdef bint _module_allowed(str module_name):
+    """Memeriksa apakah modul boleh muncul pada rantai pemanggilan tepercaya.
+
+    Args:
+        module_name: Nama modul yang sedang diperiksa.
+
+    Returns:
+        True jika modul adalah __main__ atau modul aplikasi yang tidak dilarang.
+    """
+    if module_name == "__main__":
+        return not _is_denied_module(module_name)
+    if not _is_app_module(module_name):
+        return False
+    return not _is_denied_module(module_name)
+
+
+cdef bint _is_dev_host(str exe_stem):
+    """Memeriksa apakah nama executable host adalah interpreter Python.
+
+    Args:
+        exe_stem: Nama executable tanpa ekstensi.
+
+    Returns:
+        True jika host merupakan python.exe atau pythonw.exe.
+    """
+    return exe_stem.lower() in _DEV_EXE_STEMS
+
+
+cdef str _native_host_executable():
+    """Membaca path executable host langsung dari Win32 GetModuleFileNameW.
+
+    Returns:
+        Path absolut executable yang sedang menjalankan proses.
+
+    Raises:
+        RuntimeError: Jika platform bukan Windows atau path gagal dibaca.
+    """
+    cdef object kernel32
+    cdef object buffer
+    cdef int length
+    if sys.platform != "win32":
+        raise RuntimeError("Identitas host hanya dapat diperiksa pada Windows.")
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetModuleFileNameW.argtypes = [
+        wintypes.HMODULE,
+        wintypes.LPWSTR,
+        wintypes.DWORD,
+    ]
+    kernel32.GetModuleFileNameW.restype = wintypes.DWORD
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = int(kernel32.GetModuleFileNameW(None, buffer, 32768))
+    if length <= 0 or length >= 32768 or not buffer.value:
+        raise RuntimeError("Gagal membaca path executable host.")
+    return str(Path(buffer.value).resolve())
+
+
+cdef bint _is_under(object path, object root):
+    """Memeriksa apakah sebuah path berada di bawah direktori akar.
+
+    Args:
+        path: Path yang akan diperiksa.
+        root: Direktori akar yang menjadi batas kepercayaan.
+
+    Returns:
+        True jika path berada di dalam root setelah resolusi simbolik.
+    """
+    try:
+        Path(str(path)).resolve().relative_to(Path(str(root)).resolve())
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+cdef str _module_file_path(str module_name):
+    """Mengambil path berkas modul yang sudah dimuat.
+
+    Args:
+        module_name: Nama modul yang sudah ada di sys.modules.
+
+    Returns:
+        Path absolut berkas modul.
+
+    Raises:
+        RuntimeError: Jika modul belum dimuat atau lokasinya tidak diketahui.
+    """
+    cdef object module = sys.modules.get(module_name)
+    cdef object file_value
+    if module is None:
+        raise RuntimeError(f"Modul {module_name} belum dimuat.")
+    file_value = getattr(module, "__file__", None)
+    if not file_value:
+        raise RuntimeError(f"Lokasi modul {module_name} tidak dapat ditentukan.")
+    return str(Path(str(file_value)).resolve())
+
+
+cdef void _validate_bundle_origin():
+    """Memvalidasi bahwa modul inti dimuat dari direktori bundle yang sah.
+
+    Raises:
+        RuntimeError: Jika host tidak dikenali atau modul inti dimuat dari luar
+            direktori bundle maupun direktori proyek pengembangan.
+    """
+    cdef str host_path = _native_host_executable()
+    cdef str stem = Path(host_path).stem
+    cdef object root
+    cdef str module_name
+    cdef tuple required_modules = ("database", "config", "sqlcipher3")
+    if stem == _EXPECTED_EXE_STEM:
+        root = Path(host_path).parent
+    elif _is_dev_host(stem):
+        root = Path(str(PROJECT_ROOT)).resolve()
+    else:
+        raise RuntimeError("Executable host tidak dikenali.")
+    for module_name in required_modules:
+        if not _is_under(_module_file_path(module_name), root):
+            raise RuntimeError(
+                f"Modul {module_name} berada di luar direktori tepercaya."
+            )
+
+
+cdef void _validate_dev_paths(object db_path, object vault_path):
+    """Memastikan eksekusi sumber hanya menyentuh data pengembangan.
+
+    Args:
+        db_path: Path database yang akan dibuka, atau None untuk operasi brankas.
+        vault_path: Path brankas yang akan dipakai, atau None untuk default.
+
+    Raises:
+        RuntimeError: Jika database berada di luar proyek, namanya bukan nama
+            database pengembangan, atau brankas bukan vault.dev.bin.
+    """
+    cdef object root = Path(str(PROJECT_ROOT)).resolve()
+    cdef object resolved_db
+    cdef object resolved_vault
+    if db_path is not None:
+        resolved_db = Path(str(db_path)).resolve()
+        if not _is_under(resolved_db, root):
+            raise RuntimeError(
+                "Path database pengembangan berada di luar direktori proyek."
+            )
+        if resolved_db.name != _DEV_DB_NAME:
+            raise RuntimeError(
+                "Nama database pengembangan tidak sesuai konfigurasi."
+            )
+    resolved_vault = Path(
+        str(vault_path if vault_path is not None else VAULT_KEY_PATH)
+    ).resolve()
+    if not _is_under(resolved_vault, root):
+        raise RuntimeError(
+            "Path brankas pengembangan berada di luar direktori proyek."
+        )
+    if resolved_vault.name != _DEV_VAULT_NAME:
+        raise RuntimeError("Pengembangan hanya boleh memakai vault.dev.bin.")
+
+
+cdef str _frame_module(object frame):
+    """Mengambil nama modul dari sebuah frame Python.
+
+    Args:
+        frame: Objek frame yang sedang diperiksa.
+
+    Returns:
+        Nilai __name__ pada global frame, atau string kosong jika tidak ada.
+    """
+    cdef object name = frame.f_globals.get("__name__")
+    return str(name) if name is not None else ""
+
+
+cdef str _frame_name(object frame):
+    """Mengambil nama kode dari sebuah frame Python.
+
+    Args:
+        frame: Objek frame yang sedang diperiksa.
+
+    Returns:
+        Nama fungsi atau kode yang sedang berjalan pada frame tersebut.
+    """
+    return str(frame.f_code.co_name)
+
+
+cdef str _frame_filename(object frame):
+    """Mengambil nama berkas sumber dari sebuah frame Python.
+
+    Args:
+        frame: Objek frame yang sedang diperiksa.
+
+    Returns:
+        Path berkas sumber yang tercatat pada objek kode.
+    """
+    return str(frame.f_code.co_filename)
+
+
+cdef list _collect_frames():
+    """Mengumpulkan rantai frame pemanggil hingga batas kedalaman aman.
+
+    Returns:
+        Daftar frame dari yang paling dalam menuju yang paling luar.
+    """
+    cdef list frames = []
+    cdef object frame = _GETFRAME(0)
+    cdef int depth = 0
+    while frame is not None and depth < _MAX_FRAME_DEPTH:
+        frames.append(frame)
+        frame = frame.f_back
+        depth += 1
+    return frames
+
+
+cdef void _validate_argv_environment():
+    """Menolak mode eksekusi dinamis dan debugger yang aktif.
+
+    Raises:
+        RuntimeError: Jika argumen asli memuat -c atau -m, atau debugger aktif.
+    """
+    cdef object orig_argv = getattr(sys, "orig_argv", None)
+    cdef object argument
+    if orig_argv is not None:
+        for argument in list(orig_argv)[1:]:
+            if str(argument) in ("-c", "-m"):
+                raise RuntimeError("Mode eksekusi baris perintah tidak diizinkan.")
+    if sys.gettrace() is not None:
+        raise RuntimeError("Debugger aktif tidak diizinkan.")
+
+
+cdef void _validate_frames(object frames):
+    """Memvalidasi bahwa seluruh rantai frame berasal dari aplikasi.
+
+    Args:
+        frames: Daftar frame dari yang paling dalam menuju yang paling luar.
+
+    Raises:
+        RuntimeError: Jika pola entry point tidak dikenali, terdapat modul
+            terlarang, eksekusi kode dinamis, atau frame di luar aplikasi.
+    """
+    cdef list chain = list(frames)
+    cdef int total
+    cdef int index
+    cdef object frame
+    cdef object root
+    cdef str module_name
+    cdef str code_name
+    cdef str root_module
+    cdef str root_name
+    cdef bint entry_pattern = False
+    if not chain:
+        raise RuntimeError("Rantai pemanggilan tidak dapat dibaca.")
+    total = len(chain)
+    root = chain[total - 1]
+    root_module = _frame_module(root)
+    root_name = _frame_name(root)
+    if (
+        root_module == "__main__"
+        and root_name == "<module>"
+        and Path(_frame_filename(root)).name == "main.py"
+    ):
+        if total < 2:
+            raise RuntimeError("Rantai entry point aplikasi tidak lengkap.")
+        if (
+            _frame_module(chain[total - 2]) != "__main__"
+            or _frame_name(chain[total - 2]) != "main"
+        ):
+            raise RuntimeError("Entry point aplikasi tidak valid.")
+        entry_pattern = True
+    elif (
+        root_module != "__main__"
+        and _is_app_module(root_module)
+        and (root_module, root_name) in _ALLOWED_THREAD_ROOTS
+    ):
+        entry_pattern = True
+    if not entry_pattern:
+        raise RuntimeError(
+            "Rantai pemanggilan bukan berasal dari entry point aplikasi."
+        )
+    for index, frame in enumerate(chain):
+        module_name = _frame_module(frame)
+        code_name = _frame_name(frame)
+        if _is_denied_module(module_name):
+            raise RuntimeError(f"Modul terlarang terdeteksi: {module_name}.")
+        if not _module_allowed(module_name):
+            raise RuntimeError(
+                f"Modul di luar aplikasi terdeteksi: {module_name}."
+            )
+        if code_name in _DENIED_FRAME_NAMES:
+            raise RuntimeError("Eksekusi kode dinamis tidak diizinkan.")
+        if index != total - 1:
+            if code_name == "<module>":
+                raise RuntimeError(
+                    "Modul dinamis tidak boleh berada di tengah rantai."
+                )
+            if (
+                module_name == "__main__"
+                and Path(_frame_filename(frame)).name != "main.py"
+            ):
+                raise RuntimeError("Frame utama harus berasal dari main.py.")
+
+
+cdef void _validate_frame_chain():
+    """Memvalidasi argumen lingkungan dan rantai frame pemanggil.
+
+    Raises:
+        RuntimeError: Jika lingkungan eksekusi atau rantai frame tidak sah.
+    """
+    _validate_argv_environment()
+    _validate_frames(_collect_frames())
+
+
+cdef object _first_external_frame(object frames):
+    """Mencari frame pertama yang bukan bagian dari modul brankas.
+
+    Args:
+        frames: Daftar frame dari yang paling dalam menuju yang paling luar.
+
+    Returns:
+        Frame pemanggil pertama di luar database.db_vault, atau None.
+    """
+    cdef object frame
+    for frame in frames:
+        if _frame_module(frame) != "database.db_vault":
+            return frame
+    return None
+
+
+cdef void _validate_caller_policy(
+    str policy,
+    object frames,
+    object db_path,
+    object vault_path,
+):
+    """Memastikan pemanggil langsung sesuai dengan kebijakan operasi.
+
+    Args:
+        policy: Nama kebijakan operasi database yang sedang dijalankan.
+        frames: Daftar frame dari yang paling dalam menuju yang paling luar.
+        db_path: Path database yang akan dibuka, atau None.
+        vault_path: Path brankas yang akan dipakai, atau None.
+
+    Raises:
+        RuntimeError: Jika modul pemanggil tidak diizinkan untuk kebijakan ini.
+    """
+    cdef object external = _first_external_frame(frames)
+    cdef str module_name
+    if external is None:
+        raise RuntimeError("Pemanggil tidak dapat diidentifikasi.")
+    module_name = _frame_module(external)
+    if policy == "connection_factory":
+        if module_name == "__main__":
+            raise RuntimeError(
+                "Pemanggilan langsung dari __main__ tidak diizinkan."
+            )
+        if not _is_app_module(module_name):
+            raise RuntimeError(
+                "Factory koneksi hanya boleh dipanggil modul aplikasi."
+            )
+        return
+    if policy == "open_connection":
+        if module_name == "database.db_connection":
+            return
+        if _module_matches_prefix(module_name, "core.system.backup_backend"):
+            return
+        raise RuntimeError(
+            "Pembukaan koneksi hanya boleh dari modul koneksi atau backup."
+        )
+    if policy == "export_connection":
+        if _module_matches_prefix(module_name, "core.system.backup_backend"):
+            return
+        raise RuntimeError("Ekspor koneksi hanya boleh dari modul backup.")
+    if policy == "vault_probe":
+        if module_name.startswith("ui.") or module_name.startswith("util.core."):
+            return
+        raise RuntimeError("Probe brankas hanya boleh dari lapisan antarmuka.")
+    raise RuntimeError(f"Kebijakan akses tidak dikenal: {policy}.")
+
+
+cdef void _validate_armed_session():
+    """Memastikan sesi aplikasi aktif pada proses dan host yang sama.
+
+    Raises:
+        RuntimeError: Jika sesi belum diaktifkan, PID berbeda, atau host berubah.
+    """
+    cdef str host_path
+    if not _SESSION_ARMED:
+        raise RuntimeError("Sesi aplikasi belum diaktifkan.")
+    if _SESSION_PID == 0 or _SESSION_PID != <unsigned long>os.getpid():
+        raise RuntimeError("Sesi aplikasi tidak cocok dengan proses aktif.")
+    host_path = os.path.normcase(_native_host_executable())
+    if _SESSION_HOST_PATH != host_path:
+        raise RuntimeError("Host eksekusi berubah setelah sesi diaktifkan.")
+
+
+cdef void _log_rejection(str reason):
+    """Mencatat penolakan akses database tanpa membocorkan kunci.
+
+    Args:
+        reason: Ringkasan alasan penolakan yang aman untuk log.
+    """
+    logger.warning("Akses database ditolak: %s", reason)
+
+
+def _arm_application_session() -> None:
+    """Mengaktifkan sesi tepercaya aplikasi untuk operasi database.
+
+    Raises:
+        RuntimeError: Jika sesi sudah aktif, host atau bundle tidak sah, atau
+            rantai pemanggilan bukan berasal dari main.py aplikasi.
+    """
+    global _SESSION_ARMED
+    global _SESSION_IS_DEV
+    global _SESSION_PID
+    global _SESSION_HOST_PATH
+    cdef str host_path
+    cdef bytes material
+    if _SESSION_ARMED:
+        raise RuntimeError("Sesi aplikasi sudah diaktifkan.")
+    _validate_bundle_origin()
+    _validate_frame_chain()
+    host_path = _native_host_executable()
+    _SESSION_IS_DEV = _is_dev_host(Path(host_path).stem)
+    _SESSION_HOST_PATH = os.path.normcase(host_path)
+    _SESSION_PID = <unsigned long>os.getpid()
+    material = os.urandom(32)
+    memcpy(&_SESSION_TOKEN[0], <const char*>material, 32)
+    del material
+    _SESSION_ARMED = True
+
+
+def _disarm_application_session() -> None:
+    """Menonaktifkan sesi dan menghapus token sesi dari memori."""
+    global _SESSION_ARMED
+    global _SESSION_IS_DEV
+    global _SESSION_PID
+    global _SESSION_HOST_PATH
+    memset(&_SESSION_TOKEN[0], 0, 32)
+    _SESSION_ARMED = False
+    _SESSION_IS_DEV = False
+    _SESSION_PID = 0
+    _SESSION_HOST_PATH = ""
+
+
+def _assert_trusted_invocation(
+    policy: str,
+    db_path: object,
+    vault_path: object,
+) -> None:
+    """Memastikan operasi database dipanggil dari konteks aplikasi tepercaya.
+
+    Args:
+        policy: Nama kebijakan operasi, misalnya open_connection atau
+            connection_factory.
+        db_path: Path database yang akan dibuka, atau None untuk operasi brankas.
+        vault_path: Path brankas yang akan dipakai, atau None untuk default.
+
+    Raises:
+        RuntimeError: Jika sesi belum aktif atau pemanggilan tidak memenuhi
+            seluruh kebijakan keamanan.
+    """
+    cdef bint is_dev = False
+    cdef object frames
+    try:
+        is_dev = _is_dev_host(Path(_native_host_executable()).stem)
+    except RuntimeError:
+        is_dev = False
+    try:
+        _validate_armed_session()
+        _validate_bundle_origin()
+        if is_dev:
+            _validate_dev_paths(db_path, vault_path)
+        frames = _collect_frames()
+        _validate_argv_environment()
+        _validate_frames(frames)
+        _validate_caller_policy(policy, frames, db_path, vault_path)
+    except RuntimeError as exc:
+        _log_rejection(
+            str(exc) if is_dev else "Pelanggaran kebijakan akses database."
+        )
+        if is_dev:
+            raise RuntimeError(f"Akses database ditolak: {exc}") from exc
+        raise RuntimeError("Akses database ditolak.") from exc
 
 
 cdef object _ensure_windows_platform():
@@ -333,8 +892,12 @@ def has_vault_key(vault_path: Path | None = None) -> bool:
 
     Returns:
         True jika file brankas ada dan merupakan file valid, False jika belum.
+
+    Raises:
+        RuntimeError: Jika operasi tidak dipanggil dari konteks aplikasi tepercaya.
     """
-    target = vault_path if vault_path is not None else VAULT_KEY_PATH
+    cdef object target = vault_path if vault_path is not None else VAULT_KEY_PATH
+    _assert_trusted_invocation("vault_probe", None, target)
     return target.exists() and target.is_file()
 
 
@@ -358,8 +921,11 @@ def open_encrypted_connection(
     Raises:
         FileNotFoundError: Jika file vault.bin tidak ditemukan saat
             allow_create_key bernilai False.
-        RuntimeError: Jika dekripsi DPAPI atau validasi skema database gagal.
+        RuntimeError: Jika dekripsi DPAPI atau validasi skema database gagal,
+            atau pemanggilan tidak berasal dari konteks aplikasi tepercaya.
     """
+    cdef object target = vault_path if vault_path is not None else VAULT_KEY_PATH
+    _assert_trusted_invocation("open_connection", db_path, target)
     cdef str hex_key = _get_or_create_database_key(vault_path, allow_create_key)
     cdef str pragma_sql = f"PRAGMA key = \"x'{hex_key}'\";"
     del hex_key
@@ -396,9 +962,14 @@ def export_connection_to_local_db(
 
     Raises:
         FileNotFoundError: Jika file vault.bin belum ada dan allow_create_key False.
-        RuntimeError: Jika proses DPAPI atau pembuatan DEK gagal.
+        RuntimeError: Jika proses DPAPI atau pembuatan DEK gagal, atau
+            pemanggilan tidak berasal dari konteks aplikasi tepercaya.
         sqlcipher.Error: Jika operasi ATTACH, sqlcipher_export, atau DETACH gagal.
     """
+    cdef object target_vault = (
+        vault_path if vault_path is not None else VAULT_KEY_PATH
+    )
+    _assert_trusted_invocation("export_connection", None, target_vault)
     cdef str local_hex_key = _get_or_create_database_key(vault_path, allow_create_key)
     cdef str attach_sql = f"ATTACH DATABASE ? AS restored_db KEY \"x'{local_hex_key}'\";"
     del local_hex_key

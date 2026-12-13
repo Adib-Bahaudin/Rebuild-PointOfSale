@@ -8,7 +8,6 @@ stok awal pada tabel inventory_layers dan stock_movements untuk pengujian FIFO.
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -1078,11 +1077,8 @@ class InventoryTestingSeeder:
 
 
 if __name__ == "__main__":
-    target_db = sys.argv[1] if len(sys.argv) > 1 else str(DEFAULT_DB_PATH)
-    seeder = InventoryTestingSeeder(db_path=target_db)
-    result = seeder.run()
-
-    print(f"Seeding selesai pada database: {Path(target_db).resolve()}")
-    print("-" * 45)
-    for table_name, total_rows in result.items():
-        print(f"{table_name:<22}: {total_rows} baris")
+    print(
+        "Seeder data pengujian hanya dapat dijalankan melalui aplikasi.\n"
+        "Gunakan: python main.py --dev-seed [path_database]\n"
+        "atau:   BarokahPOS.exe --dev-seed [path_database]"
+    )

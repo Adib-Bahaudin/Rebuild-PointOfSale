@@ -1,0 +1,4 @@
+# Dependensi pengembangan dan pengujian keamanan.
+-r requirements.txt
+
+pytest>=8.0
