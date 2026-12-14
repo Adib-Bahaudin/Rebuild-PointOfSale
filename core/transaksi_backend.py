@@ -660,7 +660,7 @@ class TransactionRepository:
         conn: sqlite3.Connection,
         sale_dt: datetime,
     ) -> str:
-        """Membuat nomor faktur penjualan unik dengan format INV-YYYYMMDD-XXXX.
+        """Membuat nomor faktur dengan format INV-{timestamp}-BC{counter}.
 
         Args:
             conn: Koneksi aktif database SQLite.
@@ -669,8 +669,8 @@ class TransactionRepository:
         Returns:
             String nomor invoice unik yang belum digunakan pada tabel sales.
         """
-        date_prefix = sale_dt.strftime("%Y%m%d")
-        prefix = f"INV-{date_prefix}-"
+        timestamp = str(int(sale_dt.timestamp()))
+        prefix = f"INV-{timestamp}-BC"
         rows = conn.execute(
             """
             SELECT invoice_number
@@ -689,7 +689,7 @@ class TransactionRepository:
             if suffix.isascii() and suffix.isdigit():
                 max_sequence = max(max_sequence, int(suffix))
 
-        return f"{prefix}{max_sequence + 1:04d}"
+        return f"{prefix}{max_sequence + 1:02d}"
 
     def _build_sale_notes(
         self,
