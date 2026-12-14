@@ -49,7 +49,7 @@ Import-Certificate -FilePath $crt -CertStoreLocation Cert:\LocalMachine\TrustedP
 > lakukan hanya sekali, tidak perlu dilakukan setiap update atau install ulang
 
  2. Download dan Install `.exe` versi terbaru
-<p><!-- APP_VERSION_START -->Versi stabil - 2.4.2 - <a href="https://github.com/Adib-Bahaudin/Rebuild-PointOfSale/releases/tag/v2.4.2">Release</a><!-- APP_VERSION_END --></p>
+<p><!-- APP_VERSION_START -->Versi stabil - 2.4.3-alpha - <a href="https://github.com/Adib-Bahaudin/Rebuild-PointOfSale/releases/tag/v2.4.3-alpha">Release</a><!-- APP_VERSION_END --></p>
 
 > **Catatan Pengembangan:** Fitur auto update tidak dapat dimatikan. untuk memastikan pengguna selalu menggunakan versi terbaru.
 
