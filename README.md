@@ -38,7 +38,7 @@
 # Download
 ![Status Build](https://img.shields.io/badge/Windows_.exe-Release-orange?style=for-the-badge)
 
-1. Download [`codesign.crt`]() kemudian import sekali saja dengan **PowerShell Administrator**
+1. Download [`codesign.crt`](https://github.com/Adib-Bahaudin/Rebuild-PointOfSale/assets/Certifikat/codesign.crt) kemudian import sekali saja dengan **PowerShell Administrator**
 
 ```powershell
 $crt = "$Home\.barokahpos_keys\codesign.crt"
