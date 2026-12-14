@@ -144,12 +144,13 @@ $env:BPS_REQUIRE_AUTHENTICODE = "1"
 ```
 
 ## 4. App Siap
-Konfigurasi Dasar yang harus kamu tau
-* mengganti ikon taskbar buka `main.py` line ~102
-* mengganti ikon & title titlebar buka `customwindowtitlebar.py` line ~365-367
-
-lalu jalankan
+- Testing dan Development
 ```bash
 python main.py
 ```
 **Build sesuka hati dengan tetap menghormati [lisensi GPL.3-0](https://github.com/Adib-Bahaudin/Rebuild-POS#GPL-3.0-1-ov-file)**
+
+- Build Production
+```python
+python build_release.py
+```
