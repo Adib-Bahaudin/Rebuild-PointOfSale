@@ -556,7 +556,7 @@ class ItemFormDialog(CustomDialog):
             else "Tambah Barang Baru"
         )
         self.setMinimumWidth(740)
-        self.resize(780, 560 if not is_edit else 470)
+        self.resize(780, 650 if not is_edit else 525)
 
         self._sku_input = QLineEdit(self)
         self._name_input = QLineEdit(self)
