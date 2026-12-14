@@ -669,23 +669,34 @@ class TransactionRepository:
         Returns:
             String nomor invoice unik yang belum digunakan pada tabel sales.
         """
+        local_dt = sale_dt.astimezone() if sale_dt.tzinfo is not None else sale_dt
         timestamp = str(int(sale_dt.timestamp()))
+
+        start_of_day = local_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+        end_of_day = start_of_day + timedelta(days=1)
+
+        start_str = start_of_day.strftime("%Y-%m-%d %H:%M:%S")
+        end_str = end_of_day.strftime("%Y-%m-%d %H:%M:%S")
+
         prefix = f"INV-{timestamp}-BC"
         rows = conn.execute(
             """
             SELECT invoice_number
             FROM sales
-            WHERE invoice_number LIKE ?;
+            WHERE created_at >= ? AND created_at < ?;
             """,
-            (f"{prefix}%",),
+            (start_str, end_str),
         ).fetchall()
 
         max_sequence = 0
+        marker = "-BC"
         for row in rows:
             invoice_number = str(row["invoice_number"])
-            if not invoice_number.startswith(prefix):
+            marker_idx = invoice_number.rfind(marker)
+            if marker_idx == -1:
                 continue
-            suffix = invoice_number[len(prefix) :]
+
+            suffix = invoice_number[marker_idx + len(marker) :]
             if suffix.isascii() and suffix.isdigit():
                 max_sequence = max(max_sequence, int(suffix))
 

@@ -4,8 +4,6 @@ on:
   push:
     tags:
       - "v*"
-    branches:
-      - "Developing-Security-Patch-3---2.4.3"
   workflow_dispatch:
 
 permissions:
