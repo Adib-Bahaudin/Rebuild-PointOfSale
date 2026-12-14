@@ -24,6 +24,9 @@ GITHUB_REPO_NAME: Final[str] = "Rebuild-PointOfSale"
 GITHUB_REPO_URL: Final[str] = (
     f"https://github.com/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}"
 )
+GITHUB_REPO_PROFILE: Final[str] = (
+    f"https://github.com/{GITHUB_REPO_OWNER}"
+)
 UPDATE_FEED_URL: Final[str] = GITHUB_REPO_URL
 MANUAL_RELEASE_URL: Final[str] = f"{GITHUB_REPO_URL}/releases/latest/"
 
