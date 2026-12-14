@@ -17,12 +17,15 @@ from PySide6.QtCore import QCoreApplication, QStandardPaths
 APP_NAME: Final[str] = "BarokahPOS"
 APP_ID: Final[str] = "BarokahPOS"
 ORGANIZATION_NAME: Final[str] = "Barokah"
-APP_VERSION: Final[str] = "2.4.2"
+APP_VERSION: Final[str] = "2.4.3-alpha"
 
 GITHUB_REPO_OWNER: Final[str] = "Adib-Bahaudin"
 GITHUB_REPO_NAME: Final[str] = "Rebuild-PointOfSale"
 GITHUB_REPO_URL: Final[str] = (
     f"https://github.com/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}"
+)
+GITHUB_REPO_PROFILE: Final[str] = (
+    f"https://github.com/{GITHUB_REPO_OWNER}"
 )
 UPDATE_FEED_URL: Final[str] = GITHUB_REPO_URL
 MANUAL_RELEASE_URL: Final[str] = f"{GITHUB_REPO_URL}/releases/latest/"
@@ -119,7 +122,7 @@ DEFAULT_DB_PATH: Final[Path] = (
     DATABASE_DIR / DATABASE_NAME if IS_PRODUCTION else APP_DATA_DIR / DATABASE_NAME
 )
 
-VAULT_KEY_NAME: Final[str] = "vault.bin"
+VAULT_KEY_NAME: Final[str] = "vault.bin" if IS_PRODUCTION else "vault.dev.bin"
 VAULT_KEY_PATH: Final[Path] = (
     DATABASE_DIR / VAULT_KEY_NAME if IS_PRODUCTION else APP_DATA_DIR / VAULT_KEY_NAME
 )

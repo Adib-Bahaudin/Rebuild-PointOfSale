@@ -38,6 +38,17 @@
 # Download
 ![Status Build](https://img.shields.io/badge/Windows_.exe-Release-orange?style=for-the-badge)
 
+1. Download [`codesign.crt`](https://github.com/Adib-Bahaudin/Rebuild-PointOfSale/assets/Certifikat/codesign.crt) kemudian import sekali saja dengan **PowerShell Administrator**
+
+```powershell
+$crt = "$Home\.barokahpos_keys\codesign.crt"
+Import-Certificate -FilePath $crt -CertStoreLocation Cert:\LocalMachine\Root
+Import-Certificate -FilePath $crt -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
+```
+
+> lakukan hanya sekali, tidak perlu dilakukan setiap update atau install ulang
+
+ 2. Download dan Install `.exe` versi terbaru
 <p><!-- APP_VERSION_START -->Versi stabil - 2.4.2 - <a href="https://github.com/Adib-Bahaudin/Rebuild-PointOfSale/releases/tag/v2.4.2">Release</a><!-- APP_VERSION_END --></p>
 
 > **Catatan Pengembangan:** Fitur auto update tidak dapat dimatikan. untuk memastikan pengguna selalu menggunakan versi terbaru.
@@ -89,7 +100,7 @@ Ikuti tahap di bawah ini untuk membangun Entropy db_vault sebelum menjalankan ap
 > * `_SALT_MASKED`
 > * `RECOVERY_KEY_HEX` (64 karakter heksadesimal)
 > **Penting:** Simpan `RECOVERY_KEY_HEX` secara luring di tempat yang aman (misalnya pengelola sandi atau catatan cetak). Kunci ini diperlukan jika suatu saat Anda harus membuka atau memulihkan file `.db` diluar aplikasi ([*DB Browser for SQLite*]()).
-> ### B. Menyiapkan `util/helper/database/db_vault.pyx`
+> ### B. Menyiapkan `database/db_vault.pyx`
 > 1. Salin file templat `database/db_vault.pyx.example` dan ubah namanya menjadi `database/db_vault.pyx`.
 > 2. Buka `database/db_vault.pyx`, lalu ganti nilai `_MASK`, `_PART_A`, `_PART_B`, dan `_SALT_MASKED` dengan hasil dari Tahap A.
 > ```bash
@@ -117,13 +128,40 @@ Ikuti tahap di bawah ini untuk membangun Entropy db_vault sebelum menjalankan ap
 
 Jika semua langkah berhasil, file biner seperti `database/db_vault.cp312-win_amd64.pyd` akan muncul di dalam folder `database/`.
 
-## 3. App Siap
-Konfigurasi Dasar yang harus kamu tau
-* mengganti ikon taskbar buka `main.py` line ~102
-* mengganti ikon & title titlebar buka `customwindowtitlebar.py` line ~365-367
+## 3. Setup Manifest dan tanda tangan rilis
+Membangun pertahanan berlapis pada modul brankas terkompilasi. `bootstrap_integrity.py` memverifikasi manifest SHA-256 dan tanda tangan Ed25519 db_vault sebelum modul aplikasi diimpor.
 
-lalu jalankan
+### A. Bangkitkan kunci Ed25519 sekali di luar repositori:
+
+   ```powershell
+   python tools\generate_signing_key.py
+   ```
+
+Tempelkan kunci publik base64 yang dicetak ke `_ED25519_PUBLIC_KEY_B64` di `bootstrap_integrity.py`.
+
+### B. Buat dan Pasang Sertifikat `.crt` milikmu sendiri
+
+Pasang kunci dan **THUMBPRINT** Sertifikatmu agar dapat ditemukan oleh `signtool`
+
+```powershell
+$env:BPS_MANIFEST_KEY = "$HOME\.barokahpos_keys\vault_manifest_ed25519.pem"
+$env:BPS_SIGN_CERT = "TEMPEL_THUMBPRINT_DI_SINI"
+```
+
+dan pastikan `signtool` tersedia. Set `BPS_REQUIRE_AUTHENTICODE=1` bila verifikasi Authenticode wajib.
+
+```powershell
+$env:BPS_REQUIRE_AUTHENTICODE = "1"
+```
+
+## 4. App Siap
+- Testing dan Development
 ```bash
 python main.py
 ```
 **Build sesuka hati dengan tetap menghormati [lisensi GPL.3-0](https://github.com/Adib-Bahaudin/Rebuild-POS#GPL-3.0-1-ov-file)**
+
+- Build Production
+```python
+python build_release.py
+```

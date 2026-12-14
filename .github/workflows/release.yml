@@ -90,6 +90,65 @@ jobs:
           output_path.write_text(content, encoding="utf-8")
           print("File database/db_vault.pyx berhasil dibuat.")
 
+      - name: Siapkan kunci manifest dari Secrets
+        shell: python
+        env:
+          MANIFEST_KEY_PEM_B64: ${{ secrets.MANIFEST_KEY_PEM_B64 }}
+        run: |
+          import base64, os, re
+          from pathlib import Path
+          from cryptography.hazmat.primitives import serialization
+
+          encoded = os.environ.get("MANIFEST_KEY_PEM_B64", "").strip()
+          if not encoded:
+              raise ValueError("Secret MANIFEST_KEY_PEM_B64 kosong.")
+          pem = base64.b64decode(encoded)
+          key = serialization.load_pem_private_key(pem, password=None)
+          public_b64 = base64.b64encode(key.public_key().public_bytes(
+              serialization.Encoding.Raw, serialization.PublicFormat.Raw)).decode()
+
+          key_path = Path(os.environ["RUNNER_TEMP"]) / "vault_manifest_ed25519.pem"
+          key_path.write_bytes(pem)
+
+          target = Path("bootstrap_integrity.py")
+          content, count = re.subn(
+              r'(_ED25519_PUBLIC_KEY_B64\s*:\s*Final\[str\]\s*=\s*)"[^"]*"',
+              rf'\g<1>"{public_b64}"', target.read_text(encoding="utf-8"), count=1)
+          if count != 1:
+              raise ValueError("Konstanta kunci publik tidak ditemukan.")
+          target.write_text(content, encoding="utf-8")
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write(f"BPS_MANIFEST_KEY={key_path}\n")
+
+      - name: Siapkan sertifikat Authenticode
+        shell: pwsh
+        env:
+          PFX_B64: ${{ secrets.CODESIGN_PFX_B64 }}
+          PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          $cer = Join-Path $env:RUNNER_TEMP "codesign.cer"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_B64))
+          $pw = ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force
+          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $pw
+          Remove-Item $pfx
+
+          # Percayai sertifikat self-signed di runner
+          Export-Certificate -Cert $cert -FilePath $cer | Out-Null
+          Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null
+
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+            Select-Object -First 1
+          if (-not $signtool) { throw "signtool tidak ditemukan." }
+
+          "BPS_SIGNTOOL=$($signtool.FullName)" >> $env:GITHUB_ENV
+          "BPS_SIGN_CERT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
+          "BPS_REQUIRE_AUTHENTICODE=1" >> $env:GITHUB_ENV
+
       - name: Unduh rilis sebelumnya untuk membuat paket Delta
         continue-on-error: true
         run: |
@@ -98,15 +157,22 @@ jobs:
       - name: Jalankan build_release.py (Cython + Nuitka + Velopack)
         run: python build_release.py
 
-      - name: Hapus file sumber sensitif sementara (.pyx dan .c)
+      - name: Hapus file sumber sensitif sementara (.pyx, .c, dan kunci privat)
         if: always()
         shell: python
         run: |
+          import os
           from pathlib import Path
-          for file_path in [
+
+          files_to_remove = [
               Path("database/db_vault.pyx"),
               Path("database/db_vault.c"),
-          ]:
+          ]
+          runner_temp = os.environ.get("RUNNER_TEMP", "").strip()
+          if runner_temp:
+              files_to_remove.append(Path(runner_temp) / "vault_manifest_ed25519.pem")
+
+          for file_path in files_to_remove:
               file_path.unlink(missing_ok=True)
 
       - name: Upload hasil build Velopack sebagai Artifact
@@ -129,6 +195,12 @@ jobs:
             --tag "${{ github.ref_name }}" `
             --releaseName "Release ${{ github.ref_name }}" `
             --publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          gh release upload "${{ github.ref_name }}" "assets/Certifikat/codesign.crt" `
+            --repo "${{ github.repository }}" `
+            --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Sinkronkan versi README.md dari config.py dan pertahankan status centang commit
         if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'

@@ -382,7 +382,8 @@ def run_superuser_in_cmd(db_path: str | Path | None = None) -> None:
     Pada mode Production terkompilasi (Nuitka/PyInstaller), menjalankan executable
     aplikasi sebagai proses anak terpisah dengan flag ``--init-superuser`` agar
     jendela CMD tertutup otomatis saat proses anak selesai.
-    Pada mode Development, menjalankan skrip pada proses CMD terpisah.
+    Pada mode Development, menjalankan ``main.py --init-superuser`` pada proses
+    CMD terpisah agar rantai pemanggilan tetap melewati entry point aplikasi.
     Jika jendela ditutup paksa atau proses gagal, aplikasi utama akan dihentikan.
 
     Args:
@@ -408,7 +409,12 @@ def run_superuser_in_cmd(db_path: str | Path | None = None) -> None:
             env["PYTHONPATH"] = str(proj_root) + os.pathsep + env.get("PYTHONPATH", "")
 
             result = subprocess.run(
-                [sys.executable, str(script_path), str(resolved_db_path)],
+                [
+                    sys.executable,
+                    str(proj_root / "main.py"),
+                    "--init-superuser",
+                    str(resolved_db_path),
+                ],
                 cwd=str(proj_root),
                 env=env,
                 creationflags=subprocess.CREATE_NEW_CONSOLE,

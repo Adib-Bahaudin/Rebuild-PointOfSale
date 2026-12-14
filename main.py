@@ -12,7 +12,12 @@ import importlib
 import logging
 import sys
 import traceback
+from pathlib import Path
 from types import TracebackType
+
+from bootstrap_integrity import enforce_vault_integrity
+
+enforce_vault_integrity()
 
 from PySide6.QtCore import (
     QAbstractAnimation,
@@ -31,6 +36,7 @@ from config import (
     DEFAULT_DB_PATH,
     IS_PRODUCTION,
     ORGANIZATION_NAME,
+    PROJECT_ROOT,
     ensure_app_directories,
     get_asset_path,
 )
@@ -108,6 +114,53 @@ def handle_unhandled_exception(
     )
 
 
+def _run_dev_seed(target: str | None) -> int:
+    """Menjalankan seeder inventaris pengembangan pada database proyek.
+
+    Args:
+        target: Path database opsional dari argumen --dev-seed.
+
+    Returns:
+        Kode status keluar, nol jika seeding berhasil.
+    """
+    if IS_PRODUCTION:
+        logger.error("Seeder pengembangan ditolak pada mode produksi.")
+        print("[GAGAL] Seeder pengembangan tidak tersedia pada mode produksi.")
+        return 1
+    target_path = (
+        Path(target).resolve() if target else Path(DEFAULT_DB_PATH).resolve()
+    )
+    try:
+        target_path.relative_to(Path(PROJECT_ROOT).resolve())
+    except ValueError:
+        logger.error("Path seeder berada di luar direktori proyek: %s", target_path)
+        print(
+            "[GAGAL] Path database seeder harus berada di dalam direktori proyek.",
+            file=sys.stderr,
+        )
+        return 1
+    if not target_path.is_file():
+        logger.error("Database seeder tidak ditemukan: %s", target_path)
+        print(
+            f"[GAGAL] Database tidak ditemukan di: {target_path}",
+            file=sys.stderr,
+        )
+        return 1
+    from seed_inventory_testing import InventoryTestingSeeder
+
+    try:
+        summary = InventoryTestingSeeder(db_path=target_path).run()
+    except Exception as exc:
+        logger.exception("Seeder pengembangan gagal dijalankan")
+        print(f"[GAGAL] Seeder pengembangan gagal: {exc}", file=sys.stderr)
+        return 1
+    print(f"Seeding selesai pada database: {target_path}")
+    print("-" * 45)
+    for table_name, total_rows in summary.items():
+        print(f"{table_name:<22}: {total_rows} baris")
+    return 0
+
+
 def main() -> int:
     """Titik masuk utama untuk menjalankan aplikasi POS.
 
@@ -128,6 +181,17 @@ def main() -> int:
     if IS_PRODUCTION:
         sys.excepthook = handle_unhandled_exception
 
+    from database.db_vault import (
+        _arm_application_session,
+        _disarm_application_session,
+    )
+
+    try:
+        _arm_application_session()
+    except Exception as exc:
+        logger.critical("Gagal mengaktifkan sesi database tepercaya: %s", exc)
+        return 1
+
     if "--init-superuser" in sys.argv:
         from util.helper.database.init.initsuperuser import run_superuser_cli_process
 
@@ -137,7 +201,22 @@ def main() -> int:
             if flag_idx + 1 < len(sys.argv) and sys.argv[flag_idx + 1].strip()
             else DEFAULT_DB_PATH
         )
-        return run_superuser_cli_process(target_db)
+        try:
+            return run_superuser_cli_process(target_db)
+        finally:
+            _disarm_application_session()
+
+    if "--dev-seed" in sys.argv:
+        flag_idx = sys.argv.index("--dev-seed")
+        seed_target = (
+            sys.argv[flag_idx + 1]
+            if flag_idx + 1 < len(sys.argv) and sys.argv[flag_idx + 1].strip()
+            else None
+        )
+        try:
+            return _run_dev_seed(seed_target)
+        finally:
+            _disarm_application_session()
 
     logger.info(
         "Aplikasi POS v%s dimulai [Mode: %s]",
@@ -160,6 +239,7 @@ def main() -> int:
         logger.info(
             "Instans aplikasi sudah berjalan. Mengalihkan fokus ke instans aktif dan keluar."
         )
+        _disarm_application_session()
         return 0
 
     icon_path = get_asset_path("icons/B_Logo.svg")
@@ -180,6 +260,7 @@ def main() -> int:
             ),
         )
         if not DEFAULT_DB_PATH.exists():
+            _disarm_application_session()
             single_instance.release()
             return 1
 
@@ -429,6 +510,7 @@ def main() -> int:
     finally:
         if dashboard_window is not None:
             dashboard_window.close()
+        _disarm_application_session()
         single_instance.release()
     logger.info("Aplikasi POS dihentikan dengan kode: %d", exit_code)
 

@@ -63,8 +63,10 @@ from core.manajemen_produk_backend import (
     ItemEditData,
     ItemFormPayload,
     ItemUnitPayload,
+    ManajemenProdukBackend,
     UnitRecord,
 )
+from ui.dialog.dialogeditkategoriunit import MasterCategoryUnitDialog
 from ui.manajemenproduk import CategoryOption
 from util.customdialog import CustomDialog
 from util.helper.dialog_form_helper import show_inline_error
@@ -554,12 +556,13 @@ class ItemFormDialog(CustomDialog):
             else "Tambah Barang Baru"
         )
         self.setMinimumWidth(740)
-        self.resize(780, 560 if not is_edit else 470)
+        self.resize(780, 650 if not is_edit else 525)
 
         self._sku_input = QLineEdit(self)
         self._name_input = QLineEdit(self)
         self._category_combo = QComboBox(self)
         self._base_unit_combo = QComboBox(self)
+        self._add_master_unit_btn = QPushButton("+ Unit Satuan", self)
         self._desc_input = QLineEdit(self)
         self._active_checkbox: QCheckBox = _ToggleSwitch("Aktif di Katalog Kasir", self)
 
@@ -793,7 +796,15 @@ class ItemFormDialog(CustomDialog):
         grid.addWidget(self._make_field_label("Kategori *"), 3, 0)
         grid.addWidget(self._make_field_label("Satuan Dasar *"), 3, 1)
         grid.addWidget(self._category_combo, 4, 0)
-        grid.addWidget(self._base_unit_combo, 4, 1)
+        unit_field_layout = QHBoxLayout()
+        unit_field_layout.setContentsMargins(0, 0, 0, 0)
+        unit_field_layout.setSpacing(6)
+        self._add_master_unit_btn.setObjectName("AddMasterUnitBtn")
+        self._add_master_unit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._add_master_unit_btn.setFixedHeight(25)
+        unit_field_layout.addWidget(self._base_unit_combo, 1)
+        unit_field_layout.addWidget(self._add_master_unit_btn)
+        grid.addLayout(unit_field_layout, 4, 1)
         grid.setRowMinimumHeight(5, 3)
 
         grid.addWidget(self._make_field_label("Deskripsi"), 6, 1)
@@ -1334,6 +1345,22 @@ class ItemFormDialog(CustomDialog):
             QPushButton#AddUnitBtn:pressed {
                 background-color: @MAUVE_B@;
             }
+            QPushButton#AddMasterUnitBtn {
+                background-color: @BLUE_A@;
+                color: @BLUE@;
+                border: 1px solid @BLUE_B@;
+                border-radius: 7px;
+                padding: 4px 9px;
+                font-size: 10px;
+                font-weight: 700;
+            }
+            QPushButton#AddMasterUnitBtn:hover {
+                background-color: @BLUE_H@;
+                border-color: @BLUE@;
+            }
+            QPushButton#AddMasterUnitBtn:pressed {
+                background-color: @BLUE_B@;
+            }
             QPushButton#RemoveRowBtn {
                 background-color: rgba(243, 139, 168, 0.10);
                 border: 1px solid rgba(243, 139, 168, 0.25);
@@ -1418,6 +1445,7 @@ class ItemFormDialog(CustomDialog):
             "@TEXT@": _C.TEXT,
             "@BLUE_A@": _rgba(_C.BLUE, 0.18),
             "@BLUE_B@": _rgba(_C.BLUE, 0.30),
+            "@BLUE_H@": _rgba(_C.BLUE, 0.26),
             "@BLUE@": _C.BLUE,
             "@MAUVE_A@": _rgba(_C.MAUVE, 0.14),
             "@MAUVE_B@": _rgba(_C.MAUVE, 0.35),
@@ -1448,8 +1476,29 @@ class ItemFormDialog(CustomDialog):
                 unit.unit_id,
             )
 
-    def _load_initial_data(self) -> None:
-        """Mengisi formulir edit atau baris satuan awal barang baru."""
+    def _load_initial_data(
+        self,
+        master_data_only: bool = False,
+        category_id: int | None = None,
+        base_unit_id: int | None = None,
+    ) -> None:
+        """Mengisi formulir awal atau menyelaraskan pilihan kategori dan satuan.
+
+        Args:
+            master_data_only: Jika True, hanya menyelaraskan pilihan kategori dan
+                satuan setelah data master berubah.
+            category_id: ID kategori yang perlu dipilih kembali.
+            base_unit_id: ID satuan dasar yang perlu dipilih kembali.
+        """
+        if master_data_only:
+            category_idx = self._category_combo.findData(category_id)
+            if category_idx >= 0:
+                self._category_combo.setCurrentIndex(category_idx)
+            unit_idx = self._base_unit_combo.findData(base_unit_id)
+            if unit_idx >= 0:
+                self._base_unit_combo.setCurrentIndex(unit_idx)
+            return
+
         if self._edit_data is None:
             default_unit_id = self._units[0].unit_id if self._units else 0
             self._add_unit_row(
@@ -1505,10 +1554,41 @@ class ItemFormDialog(CustomDialog):
         self._sku_input.textEdited.connect(self._on_sku_text_edited)
         self._name_input.textEdited.connect(self._on_name_text_edited)
         self._add_unit_btn.clicked.connect(self._handle_add_empty_unit_row)
+        self._add_master_unit_btn.clicked.connect(self._open_master_unit_dialog)
         self._cancel_btn.clicked.connect(self.reject)
         self._save_btn.clicked.connect(self._handle_save_clicked)
         self._opening_qty_spin.valueChanged.connect(self._update_opening_estimate)
         self._opening_cost_spin.valueChanged.connect(self._update_opening_estimate)
+
+    def _open_master_unit_dialog(self) -> None:
+        """Membuka pengelolaan kategori dan satuan lalu memuat ulang opsinya."""
+        page: QWidget | None = self.parentWidget()
+        backend: ManajemenProdukBackend | None = None
+        while page is not None:
+            helper = getattr(page, "_produk_helper", None)
+            candidate = getattr(helper, "backend", None)
+            if isinstance(candidate, ManajemenProdukBackend):
+                backend = candidate
+                break
+            page = page.parentWidget()
+        if not isinstance(backend, ManajemenProdukBackend):
+            return
+
+        category_id = self._category_combo.currentData()
+        base_unit_id = self._base_unit_combo.currentData()
+        master_dialog = MasterCategoryUnitDialog(backend=backend, parent=self)
+        master_dialog.exec()
+
+        self._categories = backend.repository.fetch_category_options(
+            include_inactive=self._edit_data is not None
+        )
+        self._units = backend.repository.fetch_units()
+        self._populate_master_combos()
+        self._load_initial_data(
+            master_data_only=True,
+            category_id=category_id if isinstance(category_id, int) else None,
+            base_unit_id=base_unit_id if isinstance(base_unit_id, int) else None,
+        )
 
     @staticmethod
     def _apply_line_edit_case(

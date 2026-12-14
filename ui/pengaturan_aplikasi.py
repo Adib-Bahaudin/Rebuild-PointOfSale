@@ -29,6 +29,7 @@ from config import (
     APP_NAME,
     APP_VERSION,
     GITHUB_REPO_OWNER,
+    GITHUB_REPO_PROFILE,
     GITHUB_REPO_URL,
     IS_PRODUCTION,
     MANUAL_RELEASE_URL,
@@ -692,7 +693,7 @@ class PengaturanAplikasiPage(QWidget):
         author_prefix.setObjectName("mutedMetaLabel")
 
         author_link = self._create_info_link(
-            GITHUB_REPO_URL,
+            GITHUB_REPO_PROFILE,
             self._get_author_display_name(),
             card,
         )
@@ -741,7 +742,7 @@ class PengaturanAplikasiPage(QWidget):
                 SVG_USER,
                 "#A855F7",
                 "Author",
-                self._create_info_link(GITHUB_REPO_URL, author_name, card),
+                self._create_info_link(GITHUB_REPO_PROFILE, author_name, card),
             ),
             (
                 SVG_GITHUB,

@@ -41,10 +41,12 @@ releases/
 .env
 dev.py
 vault.bin
+vault.dev.bin
 database/db_vault.pyx
 database/db_vault.c
 database/*.pyd
 database/*.so
+database/vault_manifest.json
 build/
 *.db
 *.db-journal
@@ -72,4 +74,8 @@ ehthumbs.db
 config/*
 logs/*
 *.lock
-tests
+tests/*
+!tests/security/
+!tests/security/**
+tests/security/_dev_fixture/
+*.pyc

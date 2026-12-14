@@ -11,7 +11,6 @@ from __future__ import annotations
 from typing import Generator
 import csv
 import logging
-from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
