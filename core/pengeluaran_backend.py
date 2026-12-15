@@ -218,7 +218,10 @@ class PengeluaranRepository:
         if date_to < date_from:
             date_from, date_to = date_to, date_from
 
-        conditions: list[str] = ["date(ft.transaction_date) BETWEEN ? AND ?"]
+        conditions: list[str] = [
+            "fc.direction = 'OUT'",
+            "date(ft.transaction_date) BETWEEN ? AND ?",
+        ]
         params: list[str | int] = [date_from.isoformat(), date_to.isoformat()]
 
         category_id = filter_data["category_id"]
@@ -461,7 +464,7 @@ class PengeluaranRepository:
                 ft.void_reason
             FROM finance_transactions AS ft
             JOIN finance_categories AS fc ON fc.id = ft.category_id
-            WHERE ft.id = ?
+            WHERE ft.id = ? AND fc.direction = 'OUT'
             LIMIT 1;
             """,
             (transaction_id,),
@@ -656,9 +659,10 @@ class PengeluaranRepository:
         with closing(self._connect()) as conn:
             existing = conn.execute(
                 """
-                SELECT id, is_void
-                FROM finance_transactions
-                WHERE id = ?
+                SELECT ft.id, ft.is_void
+                FROM finance_transactions AS ft
+                JOIN finance_categories AS fc ON fc.id = ft.category_id
+                WHERE ft.id = ? AND fc.direction = 'OUT'
                 LIMIT 1;
                 """,
                 (transaction_id,),
